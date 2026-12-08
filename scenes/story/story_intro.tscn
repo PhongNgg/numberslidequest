@@ -1,0 +1,214 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/story/story_intro.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/textures/01_backdrops/bg_story_ice_planet.webp" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/koro_idle.webp" id="3_koro"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/koro_portrait.webp" id="4_portrait"]
+[ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_blue_pill.webp" id="5_blue_pill"]
+[ext_resource type="Texture2D" path="res://assets/textures/04_story_map_victory_ribbons/ribbon_story_gold.webp" id="6_ribbon"]
+[ext_resource type="Texture2D" path="res://assets/textures/01_chat_box/chat_box_ice.webp" id="7_chatbox"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait_mask"]
+bg_color = Color(0.10, 0.24, 0.40, 0.85)
+corner_radius_top_left = 90
+corner_radius_top_right = 90
+corner_radius_bottom_right = 90
+corner_radius_bottom_left = 90
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_skip"]
+texture = ExtResource("5_blue_pill")
+content_margin_left = 26.0
+content_margin_top = 10.0
+content_margin_right = 26.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_skip_pressed"]
+texture = ExtResource("5_blue_pill")
+content_margin_left = 26.0
+content_margin_top = 12.0
+content_margin_right = 26.0
+content_margin_bottom = 10.0
+modulate_color = Color(0.82, 0.90, 1.0, 1)
+
+[node name="StoryIntro" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="BgRect" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset = Vector2(540, 960)
+mouse_filter = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="KoroRect" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -230.0
+offset_top = -180.0
+offset_right = 230.0
+offset_bottom = 500.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_koro")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StoryRibbon" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -430.0
+offset_top = 34.0
+offset_right = 430.0
+offset_bottom = 250.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = ExtResource("6_ribbon")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="StoryTitle" type="Label" parent="StoryRibbon"]
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.10
+anchor_top = 0.22
+anchor_right = 0.90
+anchor_bottom = 0.78
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.66, 1)
+theme_override_colors/font_outline_color = Color(0.10, 0.07, 0.04, 1)
+theme_override_constants/outline_size = 12
+theme_override_font_sizes/font_size = 50
+text = "HÀNH TRÌNH CỦA KORO"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SkipBtn" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -150.0
+offset_top = -114.0
+offset_right = 150.0
+offset_bottom = -40.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.12, 0.24, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxTexture_skip")
+theme_override_styles/hover = SubResource("StyleBoxTexture_skip")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_skip_pressed")
+text = "Bỏ qua"
+
+[node name="DialoguePanel" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = -542.0
+offset_right = -36.0
+offset_bottom = -132.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+texture = ExtResource("7_chatbox")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="PortraitFrame" type="PanelContainer" parent="DialoguePanel"]
+clip_children = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.044
+anchor_top = 0.075
+anchor_right = 0.186
+anchor_bottom = 0.405
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_portrait_mask")
+
+[node name="Portrait" type="TextureRect" parent="DialoguePanel/PortraitFrame"]
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("4_portrait")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SpeakerLabel" type="Label" parent="DialoguePanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.02
+anchor_top = 0.44
+anchor_right = 0.21
+anchor_bottom = 0.58
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.02, 0.14, 0.30, 1)
+theme_override_colors/font_outline_color = Color(0.98, 1, 1, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 34
+text = "KORO"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TextVBox" type="VBoxContainer" parent="DialoguePanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.22
+anchor_top = 0.15
+anchor_right = 0.90
+anchor_bottom = 0.87
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="StoryLabel" type="RichTextLabel" parent="DialoguePanel/TextVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_colors/default_color = Color(0.02, 0.08, 0.18, 1)
+theme_override_colors/font_outline_color = Color(0.98, 0.99, 1, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/normal_font_size = 40
+bbcode_enabled = true
+text = "..."
+fit_content = false
+
+[node name="ContinueHint" type="Label" parent="DialoguePanel/TextVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.03, 0.15, 0.32, 1)
+theme_override_colors/font_outline_color = Color(0.98, 1, 1, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+text = "Chạm để tiếp tục"
+horizontal_alignment = 2
+
+[connection signal="pressed" from="SkipBtn" to="." method="_on_skip_pressed"]

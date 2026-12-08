@@ -1,0 +1,292 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/map/planet_map_3d.gd" id="1_map"]
+[ext_resource type="Texture2D" path="res://assets/textures/01_backdrops/bg_planet_map.webp" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/textures/03_planets/planet_bang.webp" id="3_ice"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/koro_idle.webp" id="4_koro"]
+[ext_resource type="Shader" path="res://shaders/planet_aura.gdshader" id="5_aura"]
+[ext_resource type="Texture2D" path="res://assets/textures/04_story_map_victory_ribbons/ribbon_map_winged.webp" id="6_banner"]
+[ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_blue_pill.webp" id="7_blue_pill"]
+[ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_green_pill.webp" id="8_green_pill"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/key_elemental.webp" id="9_key"]
+[ext_resource type="Script" path="res://scripts/ui/curved_ribbon_label.gd" id="10_curved"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_aura"]
+shader = ExtResource("5_aura")
+shader_parameter/aura_color_inner = Color(1, 0.88, 0.42, 1)
+shader_parameter/aura_color_outer = Color(0.35, 0.92, 1, 1)
+shader_parameter/pulse_speed = 2.6
+shader_parameter/intensity = 1.45
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill"]
+bg_color = Color(0.09, 0.18, 0.34, 0.86)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 4
+border_color = Color(0.96, 0.77, 0.32, 0.95)
+corner_radius_top_left = 26
+corner_radius_top_right = 26
+corner_radius_bottom_right = 26
+corner_radius_bottom_left = 26
+shadow_color = Color(0, 0, 0, 0.4)
+shadow_size = 8
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 20.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_green"]
+texture = ExtResource("8_green_pill")
+content_margin_left = 42.0
+content_margin_top = 14.0
+content_margin_right = 42.0
+content_margin_bottom = 18.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_green_pressed"]
+texture = ExtResource("8_green_pill")
+content_margin_left = 42.0
+content_margin_top = 16.0
+content_margin_right = 42.0
+content_margin_bottom = 16.0
+modulate_color = Color(0.84, 0.94, 0.84, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_blue"]
+texture = ExtResource("7_blue_pill")
+content_margin_left = 26.0
+content_margin_top = 10.0
+content_margin_right = 26.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_blue_pressed"]
+texture = ExtResource("7_blue_pill")
+content_margin_left = 26.0
+content_margin_top = 12.0
+content_margin_right = 26.0
+content_margin_bottom = 10.0
+modulate_color = Color(0.82, 0.90, 1.0, 1)
+
+[node name="PlanetMap3D" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_map")
+
+[node name="BgRect" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="MapCanvas" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="IceHomePlanet" type="TextureRect" parent="MapCanvas"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -125.0
+offset_top = -450.0
+offset_right = 125.0
+offset_bottom = -210.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+texture = ExtResource("3_ice")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IceLabel" type="Label" parent="MapCanvas/IceHomePlanet"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -10.0
+offset_right = 220.0
+offset_bottom = 34.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.76, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.10, 0.22, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
+text = "Hành tinh Băng"
+horizontal_alignment = 1
+
+[node name="ActiveAura" type="ColorRect" parent="MapCanvas"]
+material = SubResource("ShaderMaterial_aura")
+layout_mode = 0
+offset_right = 410.0
+offset_bottom = 410.0
+mouse_filter = 2
+
+[node name="KoroMarker" type="TextureRect" parent="MapCanvas"]
+layout_mode = 0
+offset_right = 156.0
+offset_bottom = 196.0
+pivot_offset = Vector2(78, 98)
+mouse_filter = 2
+texture = ExtResource("4_koro")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 36
+
+[node name="VBox" type="VBoxContainer" parent="SafeMargin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="HeaderBanner" type="TextureRect" parent="SafeMargin/VBox"]
+custom_minimum_size = Vector2(920, 260)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+texture = ExtResource("6_banner")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Control" parent="SafeMargin/VBox/HeaderBanner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.16
+anchor_top = 0.34
+anchor_right = 0.84
+anchor_bottom = 0.76
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("10_curved")
+text = "BẢN ĐỒ HÀNH TRÌNH"
+max_font_size = 50
+min_font_size = 24
+font_color = Color(1, 0.90, 0.50, 1)
+outline_color = Color(0.04, 0.09, 0.16, 1)
+outline_size = 12
+arch_ratio = 0.14
+
+[node name="TopSubBar" type="HBoxContainer" parent="SafeMargin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="StoryBtn" type="Button" parent="SafeMargin/VBox/TopSubBar"]
+custom_minimum_size = Vector2(260, 74)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.12, 0.24, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 25
+theme_override_styles/normal = SubResource("StyleBoxTexture_blue")
+theme_override_styles/hover = SubResource("StyleBoxTexture_blue")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_blue_pressed")
+text = "📖 Dẫn chuyện"
+
+[node name="MidSpacer" type="Control" parent="SafeMargin/VBox/TopSubBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="KeysBadge" type="PanelContainer" parent="SafeMargin/VBox/TopSubBar"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="KeysHBox" type="HBoxContainer" parent="SafeMargin/VBox/TopSubBar/KeysBadge"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="KeyMiniIcon" type="TextureRect" parent="SafeMargin/VBox/TopSubBar/KeysBadge/KeysHBox"]
+custom_minimum_size = Vector2(30, 38)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("9_key")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="KeysLabel" type="Label" parent="SafeMargin/VBox/TopSubBar/KeysBadge/KeysHBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.93, 0.56, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.10, 0.18, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 25
+text = "Chìa khóa: 0 / 6"
+
+[node name="MapSpacer" type="Control" parent="SafeMargin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="BottomBar" type="VBoxContainer" parent="SafeMargin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="ReviveBtn" type="Button" parent="SafeMargin/VBox/BottomBar"]
+visible = false
+custom_minimum_size = Vector2(560, 84)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 0.94, 0.64, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.12, 0.24, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxTexture_blue")
+theme_override_styles/hover = SubResource("StyleBoxTexture_blue")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_blue_pressed")
+text = "✨ Hồi Sinh Hành Tinh Băng"
+
+[node name="ContinueBtn" type="Button" parent="SafeMargin/VBox/BottomBar"]
+custom_minimum_size = Vector2(540, 128)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.26, 0.10, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("StyleBoxTexture_green")
+theme_override_styles/hover = SubResource("StyleBoxTexture_green")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pressed")
+text = "TIẾP TỤC HÀNH TRÌNH ▶"
+
+[connection signal="pressed" from="SafeMargin/VBox/TopSubBar/StoryBtn" to="." method="_on_story_btn_pressed"]
+[connection signal="pressed" from="SafeMargin/VBox/BottomBar/ReviveBtn" to="." method="_on_revive_btn_pressed"]
+[connection signal="pressed" from="SafeMargin/VBox/BottomBar/ContinueBtn" to="." method="_on_continue_btn_pressed"]

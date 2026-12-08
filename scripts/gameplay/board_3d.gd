@@ -1,0 +1,657 @@
+class_name Board3D
+extends Node3D
+
+signal move_made(moves: int, remaining_limit: int)
+signal board_solved(moves: int, stars: int)
+signal board_failed_limit()
+signal status_toast(message: String)
+
+const BOARD_WORLD_SPAN: float = 6.1
+
+var grid_size: int = 4
+var tile_size: float = 1.5
+var moves_count: int = 0
+var par_moves: int = 20
+var move_limit: int = -1
+var is_ice_planet: bool = false
+var input_enabled: bool = true
+
+var _grid: Array = []
+var _empty_pos: Vector2i = Vector2i.ZERO
+var _tiles_root: Node3D
+var _frame_root: Node3D
+var _particles: GPUParticles3D
+var _planet_meta: Dictionary = {}
+var _current_planet_id: String = ""
+var _tile_base_colors: Dictionary = {}
+var _tile_base_textures: Dictionary = {}
+var _tex_cache: Dictionary = {}
+
+var _touch_active: bool = false
+var _active_touch_index: int = -1
+var _touch_start_screen: Vector2 = Vector2.ZERO
+var _touch_tile_pos: Vector2i = Vector2i(-1, -1)
+var _hint_tile: Tile3D = null
+var _undo_stack: Array = []
+var undo_charges: int = -1  # -1 = unlimited, 3 = limited on Fire/Gaia move-limit stages
+
+
+func _ready() -> void:
+	_frame_root = Node3D.new()
+	add_child(_frame_root)
+	_tiles_root = Node3D.new()
+	add_child(_tiles_root)
+	_setup_particles()
+
+
+func _setup_particles() -> void:
+	_particles = GPUParticles3D.new()
+	_particles.emitting = false
+	_particles.one_shot = true
+	_particles.amount = 32
+	_particles.lifetime = 0.6
+	_particles.explosiveness = 0.9
+	var pmat := ParticleProcessMaterial.new()
+	pmat.direction = Vector3(0, 1, 0)
+	pmat.spread = 68.0
+	pmat.initial_velocity_min = 1.8
+	pmat.initial_velocity_max = 4.2
+	pmat.gravity = Vector3(0, -5.5, 0)
+	pmat.scale_min = 0.08
+	pmat.scale_max = 0.19
+	_particles.process_material = pmat
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.5
+	sphere.height = 1.0
+	sphere.radial_segments = 8
+	sphere.rings = 4
+	var smat := StandardMaterial3D.new()
+	smat.emission_enabled = true
+	smat.emission = Color(1.0, 0.9, 0.45)
+	smat.emission_energy_multiplier = 2.4
+	sphere.material = smat
+	_particles.draw_pass_1 = sphere
+	add_child(_particles)
+
+
+func _load_tex(path: String) -> Texture2D:
+	if path.is_empty():
+		return null
+	if not _tex_cache.has(path):
+		if ResourceLoader.exists(path):
+			_tex_cache[path] = load(path) as Texture2D
+		else:
+			_tex_cache[path] = null
+	return _tex_cache[path] as Texture2D
+
+
+func load_level(planet_id: String, level_data: Dictionary, animate_transition: bool = false) -> void:
+	input_enabled = false
+	_hint_tile = null
+	if planet_id != _current_planet_id:
+		_current_planet_id = planet_id
+		_tex_cache.clear()
+	_planet_meta = GameState.get_planet_meta(planet_id)
+	_tile_base_colors.clear()
+	_tile_base_textures.clear()
+
+	if animate_transition and _tiles_root.get_child_count() > 0:
+		var idx := 0
+		for child in _tiles_root.get_children():
+			if child is Tile3D:
+				child.play_flip_out(idx * 0.008)
+				idx += 1
+		await get_tree().create_timer(0.28).timeout
+
+	_clear_board()
+
+	grid_size = int(level_data.get("size", 4))
+	tile_size = BOARD_WORLD_SPAN / float(grid_size)
+	par_moves = int(level_data.get("par_moves", 20))
+	var mods: Dictionary = level_data.get("modifiers", {})
+	move_limit = int(mods.get("move_limit", -1))
+	is_ice_planet = bool(mods.get("ice_slide", false))
+	moves_count = 0
+	_undo_stack.clear()
+	undo_charges = 3 if move_limit > 0 else -1
+
+	var locked_list: Array = mods.get("locked_tiles", [])
+	var heavy_axes: Dictionary = mods.get("heavy_axes", {})
+
+	_build_board_frame()
+
+	var raw_board: Array = level_data.get("board", [])
+	_grid.resize(grid_size * grid_size)
+	var palette: Array = _planet_meta.get("tile_palette", [Color(0.8, 0.7, 0.4)])
+	var tile_tex_paths: Array = _planet_meta.get("tile_textures", [])
+	var locked_tex := _load_tex(str(_planet_meta.get("locked_texture", "")))
+	var obstacle_tex := _load_tex(str(_planet_meta.get("obstacle_texture", "")))
+	var heavy_tex := _load_tex(str(_planet_meta.get("heavy_texture", "")))
+	var num_col: Color = _planet_meta.get("number_color", Color(1.0, 0.98, 0.90))
+	var num_outline: Color = _planet_meta.get("number_outline", Color(0.14, 0.08, 0.03, 0.98))
+	var accent: Color = _planet_meta.get("accent", Color(1, 0.9, 0.4))
+	var metallic: float = float(_planet_meta.get("metallic", 0.2))
+	var roughness: float = float(_planet_meta.get("roughness", 0.35))
+
+	for i in range(grid_size * grid_size):
+		var val := int(raw_board[i]) if i < raw_board.size() else 0
+		var gx := i % grid_size
+		var gy := i / grid_size
+		var gpos := Vector2i(gx, gy)
+		if val == 0:
+			_grid[i] = null
+			_empty_pos = gpos
+		else:
+			var tile := Tile3D.new()
+			var col: Color = palette[(val + gx + gy) % palette.size()]
+			_tile_base_colors[val] = col
+			var base_tex: Texture2D = null
+			if not tile_tex_paths.is_empty():
+				var tidx := absi(val + gx + gy) % tile_tex_paths.size()
+				base_tex = _load_tex(str(tile_tex_paths[tidx]))
+			_tile_base_textures[val] = base_tex
+			var ax: String = str(heavy_axes.get(str(val), ""))
+			var is_obs := (val == -1)
+			var is_lck := locked_list.has(val)
+			var chosen_tex: Texture2D = base_tex
+			if is_obs and obstacle_tex != null:
+				chosen_tex = obstacle_tex
+			elif is_lck and locked_tex != null:
+				chosen_tex = locked_tex
+			elif ax != "" and heavy_tex != null:
+				chosen_tex = heavy_tex
+			tile.setup(
+				val,
+				gpos,
+				grid_size,
+				tile_size,
+				col,
+				accent,
+				metallic,
+				roughness,
+				is_obs,
+				is_lck,
+				ax,
+				chosen_tex,
+				num_col,
+				num_outline
+			)
+			_tiles_root.add_child(tile)
+			_grid[i] = tile
+			tile.play_drop_in(grid_to_world(gpos), float(gx + gy) * 0.032)
+
+	if _particles.draw_pass_1 and _particles.draw_pass_1.material:
+		_particles.draw_pass_1.material.emission = accent
+
+	AudioManager.play_sfx("new_level", 1.0, -4.0)
+	_check_metal_unlocks()
+	move_made.emit(moves_count, move_limit)
+	await get_tree().create_timer(0.38).timeout
+	input_enabled = true
+
+
+func _clear_board() -> void:
+	for c in _tiles_root.get_children():
+		c.queue_free()
+	for c in _frame_root.get_children():
+		c.queue_free()
+	_grid.clear()
+
+
+func _build_board_frame() -> void:
+	var frame_col: Color = _planet_meta.get("frame_color", Color(0.7, 0.55, 0.25))
+	var tray_col: Color = _planet_meta.get("tray_color", frame_col.darkened(0.62))
+	var accent_col: Color = _planet_meta.get("accent", Color(1.0, 0.85, 0.4))
+	var frame_tex := _load_tex(str(_planet_meta.get("frame_texture", "")))
+
+	var base_mat := StandardMaterial3D.new()
+	base_mat.albedo_color = tray_col
+	base_mat.roughness = 0.78
+
+	# Recessed dark tray floor visible in the empty sliding slot
+	var tray := MeshInstance3D.new()
+	var tmesh := BoxMesh.new()
+	tmesh.size = Vector3(BOARD_WORLD_SPAN + 0.24, 0.26, BOARD_WORLD_SPAN + 0.24)
+	tray.mesh = tmesh
+	tray.material_override = base_mat
+	tray.position = Vector3(0, -0.22, 0)
+	_frame_root.add_child(tray)
+
+	if frame_tex != null:
+		# Subtle 3D outer skirt underneath for sculptural depth & shadow from tilted camera
+		var skirt_mat := StandardMaterial3D.new()
+		skirt_mat.albedo_color = frame_col.darkened(0.45)
+		skirt_mat.metallic = float(_planet_meta.get("metallic", 0.2)) * 0.5
+		skirt_mat.roughness = 0.55
+		var skirt := MeshInstance3D.new()
+		var smesh := BoxMesh.new()
+		smesh.size = Vector3(BOARD_WORLD_SPAN + 0.88, 0.34, BOARD_WORLD_SPAN + 0.88)
+		skirt.mesh = smesh
+		skirt.material_override = skirt_mat
+		skirt.position = Vector3(0, -0.27, 0)
+		_frame_root.add_child(skirt)
+
+		# Hand-painted ornate planet frame overlay sized so its transparent cutout hugs BOARD_WORLD_SPAN
+		var inner_ratio := clampf(float(_planet_meta.get("frame_inner_ratio", 0.70)), 0.50, 0.92)
+		var plane_span := (BOARD_WORLD_SPAN + 0.14) / inner_ratio
+		var frame_plane := MeshInstance3D.new()
+		var pmesh := PlaneMesh.new()
+		pmesh.size = Vector2(plane_span, plane_span)
+		frame_plane.mesh = pmesh
+		var ftex_mat := StandardMaterial3D.new()
+		ftex_mat.albedo_texture = frame_tex
+		ftex_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ftex_mat.metallic = float(_planet_meta.get("metallic", 0.2)) * 0.4
+		ftex_mat.roughness = 0.42
+		ftex_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		frame_plane.material_override = ftex_mat
+		frame_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		frame_plane.position = Vector3(0, 0.20, 0)
+		_frame_root.add_child(frame_plane)
+		return
+
+	# Fallback procedural 3D rails if no frame texture is provided
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = frame_col
+	fmat.metallic = float(_planet_meta.get("metallic", 0.3))
+	fmat.roughness = float(_planet_meta.get("roughness", 0.35))
+	var corner_mat := StandardMaterial3D.new()
+	corner_mat.albedo_color = accent_col
+	corner_mat.metallic = 0.65
+	corner_mat.roughness = 0.25
+
+	var total_w := BOARD_WORLD_SPAN + 0.62
+	var rail_t := 0.31
+	var rail_h := 0.38
+	var half := BOARD_WORLD_SPAN * 0.5 + rail_t * 0.5
+	var rails := [
+		[Vector3(total_w, rail_h, rail_t), Vector3(0, -0.02, -half)],
+		[Vector3(total_w, rail_h, rail_t), Vector3(0, -0.02, half)],
+		[Vector3(rail_t, rail_h, BOARD_WORLD_SPAN), Vector3(-half, -0.02, 0)],
+		[Vector3(rail_t, rail_h, BOARD_WORLD_SPAN), Vector3(half, -0.02, 0)],
+	]
+	for r in rails:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = r[0]
+		mi.mesh = bm
+		mi.material_override = fmat
+		mi.position = r[1]
+		_frame_root.add_child(mi)
+
+	var stud_mesh := BoxMesh.new()
+	stud_mesh.size = Vector3(0.42, 0.44, 0.42)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var stud := MeshInstance3D.new()
+			stud.mesh = stud_mesh
+			stud.material_override = corner_mat
+			stud.position = Vector3(sx * half, 0.0, sz * half)
+			_frame_root.add_child(stud)
+
+
+func grid_to_world(gpos: Vector2i) -> Vector3:
+	var origin := -BOARD_WORLD_SPAN * 0.5 + tile_size * 0.5
+	return Vector3(origin + float(gpos.x) * tile_size, 0.08, origin + float(gpos.y) * tile_size)
+
+
+func world_to_grid(wpos: Vector3) -> Vector2i:
+	var half := BOARD_WORLD_SPAN * 0.5
+	var gx := int(floor((wpos.x + half) / tile_size))
+	var gy := int(floor((wpos.z + half) / tile_size))
+	if gx < 0 or gx >= grid_size or gy < 0 or gy >= grid_size:
+		return Vector2i(-1, -1)
+	return Vector2i(gx, gy)
+
+
+func handle_screen_input(event: InputEvent, cam: Camera3D) -> void:
+	if not input_enabled or cam == null:
+		return
+
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed and not _touch_active:
+			var hit := _raycast_board(cam, touch.position)
+			if hit != Vector2i(-1, -1):
+				_touch_active = true
+				_active_touch_index = touch.index
+				_touch_start_screen = touch.position
+				_touch_tile_pos = hit
+		elif (not touch.pressed) and _touch_active and touch.index == _active_touch_index:
+			var delta := touch.position - _touch_start_screen
+			if delta.length() < 32.0:
+				_try_slide_from(_touch_tile_pos)
+			else:
+				_try_slide_from(_touch_tile_pos)
+			_touch_active = false
+			_active_touch_index = -1
+
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		if _touch_active and drag.index == _active_touch_index:
+			var delta := drag.position - _touch_start_screen
+			if delta.length() >= 36.0:
+				_try_slide_from(_touch_tile_pos)
+				_touch_active = false
+				_active_touch_index = -1
+
+
+func _raycast_board(cam: Camera3D, screen_pos: Vector2) -> Vector2i:
+	var vp_pos := screen_pos
+	var sub_vp := cam.get_viewport()
+	if sub_vp != null:
+		var container := sub_vp.get_parent() as Control
+		if container != null and container.size.x > 0.0 and container.size.y > 0.0:
+			var local_in_container := screen_pos - container.global_position
+			var sub_size := Vector2(sub_vp.size)
+			vp_pos = Vector2(
+				local_in_container.x * (sub_size.x / container.size.x),
+				local_in_container.y * (sub_size.y / container.size.y)
+			)
+	var ray_origin := cam.project_ray_origin(vp_pos)
+	var ray_dir := cam.project_ray_normal(vp_pos)
+	var plane_y := global_position.y + 0.08 + tile_size * 0.14
+	var plane := Plane(Vector3.UP, plane_y)
+	var hit = plane.intersects_ray(ray_origin, ray_dir)
+	if hit == null:
+		return Vector2i(-1, -1)
+	var local_hit := to_local(hit as Vector3)
+	return world_to_grid(local_hit)
+
+
+
+
+func _try_slide_from(tile_pos: Vector2i) -> bool:
+	if tile_pos == _empty_pos or tile_pos.x < 0:
+		return false
+	if tile_pos.x != _empty_pos.x and tile_pos.y != _empty_pos.y:
+		return false
+
+	if _hint_tile != null:
+		_hint_tile.set_hint_highlight(false)
+		_hint_tile = null
+
+	var step := Vector2i(sign(_empty_pos.x - tile_pos.x), sign(_empty_pos.y - tile_pos.y))
+	var chain: Array[Vector2i] = []
+	var cur := tile_pos
+	while cur != _empty_pos:
+		var t: Tile3D = _grid[cur.y * grid_size + cur.x]
+		if t == null:
+			return false
+		if t.is_obstacle:
+			t.play_blocked_shake()
+			status_toast.emit("Gốc cây cổ thụ ✕ không thể dịch chuyển!")
+			return false
+		if t.is_locked:
+			t.play_blocked_shake()
+			status_toast.emit("Xếp khối %d về đúng chỗ để mở khóa 🔒!" % max(1, t.tile_value - 1))
+			return false
+		if t.heavy_axis == "H" and step.y != 0:
+			t.play_blocked_shake()
+			status_toast.emit("Đá nặng ⇄ chỉ trượt được theo phương NGANG!")
+			return false
+		if t.heavy_axis == "V" and step.x != 0:
+			t.play_blocked_shake()
+			status_toast.emit("Đá nặng ⇅ chỉ trượt được theo phương DỌC!")
+			return false
+		chain.append(cur)
+		cur += step
+
+	for i in range(chain.size() - 1, -1, -1):
+		var src := chain[i]
+		var dst := src + step
+		var tile: Tile3D = _grid[src.y * grid_size + src.x]
+		_grid[dst.y * grid_size + dst.x] = tile
+		_grid[src.y * grid_size + src.x] = null
+		tile.grid_pos = dst
+		tile.slide_to(grid_to_world(dst), step, is_ice_planet)
+
+	_undo_stack.append({"from": tile_pos, "old_empty": _empty_pos, "step": step})
+	_empty_pos = tile_pos
+	moves_count += 1
+	AudioManager.play_slide(is_ice_planet)
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(12)
+
+	_check_metal_unlocks()
+
+	var remaining := -1 if move_limit < 0 else maxi(0, move_limit - moves_count)
+	move_made.emit(moves_count, remaining)
+
+	if _check_solved():
+		input_enabled = false
+		_trigger_victory()
+	elif move_limit > 0 and moves_count >= move_limit:
+		input_enabled = false
+		board_failed_limit.emit()
+
+	return true
+
+
+func _check_metal_unlocks() -> void:
+	# Unlock any metal-locked tile whose predecessor (val - 1) is in its correct slot
+	for t in _grid:
+		if t is Tile3D and t.is_locked:
+			var req_val: int = max(1, t.tile_value - 1)
+			var req_idx := req_val - 1
+			if req_idx >= 0 and req_idx < _grid.size():
+				var req_tile = _grid[req_idx]
+				if req_tile is Tile3D and req_tile.tile_value == req_val:
+					t.unlock_metal_seal(
+						_tile_base_colors.get(t.tile_value, Color(0.88, 0.72, 0.32)),
+						_tile_base_textures.get(t.tile_value, null)
+					)
+					status_toast.emit("Đã mở khóa khối %d!" % t.tile_value)
+
+
+func _check_solved() -> bool:
+	for i in range(grid_size * grid_size - 1):
+		var t: Tile3D = _grid[i]
+		if t == null:
+			return false
+		if not t.is_obstacle and t.tile_value != i + 1:
+			return false
+	return _grid[grid_size * grid_size - 1] == null
+
+
+func _trigger_victory() -> void:
+	AudioManager.play_sfx("win", 1.0, -2.0)
+	_particles.position = Vector3(0, 0.5, 0)
+	_particles.restart()
+	_particles.emitting = true
+
+	for gy in range(grid_size):
+		for gx in range(grid_size):
+			var t: Tile3D = _grid[gy * grid_size + gx]
+			if t != null:
+				t.play_victory_ripple(float(gx + gy) * 0.045)
+
+	var stars := 3
+	if moves_count > int(par_moves * 1.35):
+		stars = 2
+	if moves_count > int(par_moves * 2.0):
+		stars = 1
+
+	await get_tree().create_timer(0.55 + float(grid_size) * 0.08).timeout
+	board_solved.emit(moves_count, stars)
+
+
+func show_smart_hint() -> bool:
+	if not input_enabled:
+		return false
+
+	var vals := PackedInt32Array()
+	vals.resize(_grid.size())
+	var locked_set: Dictionary = {}
+	var heavy_map: Dictionary = {}
+	for i in range(_grid.size()):
+		var t = _grid[i]
+		if t == null:
+			vals[i] = 0
+		elif t.is_obstacle:
+			vals[i] = -1
+		else:
+			vals[i] = t.tile_value
+			if t.is_locked:
+				locked_set[t.tile_value] = true
+			if t.heavy_axis != "":
+				heavy_map[t.tile_value] = t.heavy_axis
+
+	var best_pos := PuzzleSolver.find_best_next_tile(vals, grid_size, _empty_pos, locked_set, heavy_map, 420)
+	if best_pos == Vector2i(-1, -1):
+		return false
+
+	var target_tile: Tile3D = _grid[best_pos.y * grid_size + best_pos.x]
+	if target_tile != null:
+		if _hint_tile != null:
+			_hint_tile.set_hint_highlight(false)
+		_hint_tile = target_tile
+		_hint_tile.set_hint_highlight(true)
+		AudioManager.play_sfx("hint", 1.0, -3.0)
+		return true
+	return false
+
+
+func undo_last_move() -> bool:
+	if not input_enabled or _undo_stack.is_empty():
+		return false
+	if undo_charges == 0:
+		status_toast.emit("Đã hết lượt Hoàn tác ở màn giới hạn bước này!")
+		return false
+
+	var rec: Dictionary = _undo_stack.pop_back()
+	var old_tile_pos: Vector2i = rec["from"]
+	var old_empty: Vector2i = rec["old_empty"]
+	var step: Vector2i = rec["step"]
+	var rev_step := -step
+
+	# Slide tiles back from old_empty toward old_tile_pos (current _empty_pos)
+	var cur := old_empty
+	var chain: Array[Vector2i] = []
+	while cur != _empty_pos:
+		chain.append(cur)
+		cur += rev_step
+
+	for i in range(chain.size() - 1, -1, -1):
+		var src := chain[i]
+		var dst := src + rev_step
+		var tile: Tile3D = _grid[src.y * grid_size + src.x]
+		_grid[dst.y * grid_size + dst.x] = tile
+		_grid[src.y * grid_size + src.x] = null
+		if tile != null:
+			tile.grid_pos = dst
+			tile.slide_to(grid_to_world(dst), rev_step, is_ice_planet)
+
+	_empty_pos = old_empty
+	moves_count = maxi(0, moves_count - 1)
+	if undo_charges > 0:
+		undo_charges -= 1
+	AudioManager.play_sfx("undo", 1.0, -3.5)
+	var remaining := -1 if move_limit < 0 else maxi(0, move_limit - moves_count)
+	move_made.emit(moves_count, remaining)
+	return true
+
+
+func activate_key_surge(planet_id: String) -> bool:
+	if not input_enabled:
+		return false
+	input_enabled = false
+	AudioManager.play_sfx("surge", 1.0, -2.0)
+
+	_particles.position = Vector3(0, 0.6, 0)
+	_particles.restart()
+	_particles.emitting = true
+
+	# Chapter-specific elemental counter-power (uses the Key earned from the PREVIOUS chapter!)
+	if planet_id == "hoa" and move_limit > 0:
+		move_limit += 12
+		move_made.emit(moves_count, max(0, move_limit - moves_count))
+
+	elif planet_id == "tho":
+		for t in _grid:
+			if t is Tile3D and t.heavy_axis != "":
+				t.melt_heavy_axis(Color(1.0, 0.55, 0.18))
+
+	elif planet_id == "trai_dat":
+		# Five-Elements Auto-Solve Spectacle: 6 rapid solver slides + swirling snap to full solved state!
+		await _run_auto_slides(6, 0.085)
+		await _snap_all_tiles_to_solved()
+		return true
+
+	# For Moc / Thuy / Hoa / Tho: execute rapid animated auto-slides (blocks slide themselves!)
+	var auto_steps := 6 if planet_id in ["moc", "thuy"] else 5
+	await _run_auto_slides(auto_steps, 0.105)
+
+	if _check_solved():
+		_trigger_victory()
+	else:
+		input_enabled = true
+	return true
+
+
+func _run_auto_slides(steps: int, step_delay: float) -> void:
+	for _s in range(steps):
+		if _check_solved():
+			break
+		var vals := PackedInt32Array()
+		vals.resize(_grid.size())
+		var locked_set: Dictionary = {}
+		var heavy_map: Dictionary = {}
+		for i in range(_grid.size()):
+			var t = _grid[i]
+			if t == null:
+				vals[i] = 0
+			elif t.is_obstacle:
+				vals[i] = -1
+			else:
+				vals[i] = t.tile_value
+				if t.is_locked:
+					locked_set[t.tile_value] = true
+				if t.heavy_axis != "":
+					heavy_map[t.tile_value] = t.heavy_axis
+
+		var next_pos := PuzzleSolver.find_best_next_tile(vals, grid_size, _empty_pos, locked_set, heavy_map, 320)
+		if next_pos == Vector2i(-1, -1):
+			break
+
+		var step_dir := Vector2i(sign(_empty_pos.x - next_pos.x), sign(_empty_pos.y - next_pos.y))
+		var tile: Tile3D = _grid[next_pos.y * grid_size + next_pos.x]
+		if tile == null or tile.is_obstacle:
+			break
+		_grid[_empty_pos.y * grid_size + _empty_pos.x] = tile
+		_grid[next_pos.y * grid_size + next_pos.x] = null
+		tile.grid_pos = _empty_pos
+		tile.slide_to(grid_to_world(_empty_pos), step_dir, true)
+		_empty_pos = next_pos
+		AudioManager.play_slide(true)
+		_check_metal_unlocks()
+		await get_tree().create_timer(step_delay).timeout
+
+
+func _snap_all_tiles_to_solved() -> void:
+	var new_grid: Array = []
+	new_grid.resize(grid_size * grid_size)
+	for i in range(new_grid.size()):
+		new_grid[i] = null
+
+	var delay_idx := 0
+	for t in _grid:
+		if t is Tile3D:
+			var tile := t as Tile3D
+			if tile.is_obstacle:
+				new_grid[tile.grid_pos.y * grid_size + tile.grid_pos.x] = tile
+			else:
+				var target_idx := tile.tile_value - 1
+				var target_pos := Vector2i(target_idx % grid_size, target_idx / grid_size)
+				tile.is_locked = false
+				tile.heavy_axis = ""
+				tile.grid_pos = target_pos
+				new_grid[target_idx] = tile
+				tile.fly_to_solved_slot(grid_to_world(target_pos), float(delay_idx) * 0.025)
+				delay_idx += 1
+
+	_grid = new_grid
+	_empty_pos = Vector2i(grid_size - 1, grid_size - 1)
+	AudioManager.play_sfx("revive", 1.15, -3.0)
+	await get_tree().create_timer(0.55 + float(delay_idx) * 0.025).timeout
+	_trigger_victory()

@@ -1,0 +1,866 @@
+[gd_scene load_steps=40 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/gameplay_controller.gd" id="1_ctrl"]
+[ext_resource type="Script" path="res://scripts/gameplay/board_3d.gd" id="2_board"]
+[ext_resource type="Texture2D" path="res://assets/textures/01_backdrops/bg_planet_kim.webp" id="3_bg"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/koro_idle.webp" id="4_koro"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/key_elemental.webp" id="5_key"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/koro_portrait.webp" id="6_portrait"]
+[ext_resource type="Texture2D" path="res://assets/textures/03_chapter_ribbons/ribbon_ch1_kim.webp" id="7_banner"]
+[ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_gold_round.webp" id="8_gold_round"]
+[ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_blue_pill.webp" id="9_blue_pill"]
+[ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_green_pill.webp" id="10_green_pill"]
+[ext_resource type="Texture2D" path="res://assets/textures/04_story_map_victory_ribbons/ribbon_victory_red.webp" id="11_ribbon"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_icon_buttons/btn_hint_lightbulb.webp" id="12_btn_hint"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_icon_buttons/btn_reset_arrows.webp" id="13_btn_reset"]
+[ext_resource type="Script" path="res://scripts/ui/curved_ribbon_label.gd" id="14_curved"]
+[ext_resource type="Texture2D" path="res://assets/textures/popup_victory_frame.webp" id="15_popup_victory"]
+[ext_resource type="Texture2D" path="res://assets/textures/popup_hint_frame.webp" id="16_popup_hint"]
+[ext_resource type="Texture2D" path="res://assets/textures/popup_btn_close_x.webp" id="17_popup_close_x"]
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 0
+ambient_light_source = 2
+ambient_light_color = Color(0.95, 0.94, 0.90, 1)
+ambient_light_energy = 0.88
+glow_enabled = false
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
+bg_color = Color(0.05, 0.09, 0.17, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.88, 0.72, 0.34, 0.85)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_fill"]
+bg_color = Color(1.0, 0.84, 0.28, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill"]
+bg_color = Color(0.11, 0.22, 0.36, 0.84)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 3
+border_color = Color(0.55, 0.78, 0.94, 0.90)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+shadow_color = Color(0, 0, 0, 0.35)
+shadow_size = 6
+content_margin_left = 22.0
+content_margin_top = 7.0
+content_margin_right = 22.0
+content_margin_bottom = 7.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dock"]
+bg_color = Color(0.12, 0.22, 0.36, 0.76)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 4
+border_color = Color(0.58, 0.78, 0.94, 0.86)
+corner_radius_top_left = 56
+corner_radius_top_right = 56
+corner_radius_bottom_right = 56
+corner_radius_bottom_left = 56
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 12
+content_margin_left = 22.0
+content_margin_top = 10.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_gold_round"]
+texture = ExtResource("8_gold_round")
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_gold_round_pressed"]
+texture = ExtResource("8_gold_round")
+content_margin_left = 8.0
+content_margin_top = 10.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+modulate_color = Color(0.86, 0.80, 0.70, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_hint_btn"]
+texture = ExtResource("12_btn_hint")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_hint_btn_pressed"]
+texture = ExtResource("12_btn_hint")
+modulate_color = Color(0.84, 0.78, 0.68, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_reset_btn"]
+texture = ExtResource("13_btn_reset")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_reset_btn_pressed"]
+texture = ExtResource("13_btn_reset")
+modulate_color = Color(0.84, 0.78, 0.68, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hint_badge"]
+bg_color = Color(0.76, 0.14, 0.18, 0.98)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.90, 0.48, 1)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 4
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_blue_pill"]
+texture = ExtResource("9_blue_pill")
+content_margin_left = 26.0
+content_margin_top = 12.0
+content_margin_right = 26.0
+content_margin_bottom = 14.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_blue_pill_pressed"]
+texture = ExtResource("9_blue_pill")
+content_margin_left = 26.0
+content_margin_top = 14.0
+content_margin_right = 26.0
+content_margin_bottom = 12.0
+modulate_color = Color(0.82, 0.90, 1.0, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_green_pill"]
+texture = ExtResource("10_green_pill")
+content_margin_left = 36.0
+content_margin_top = 14.0
+content_margin_right = 36.0
+content_margin_bottom = 18.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_green_pill_pressed"]
+texture = ExtResource("10_green_pill")
+content_margin_left = 36.0
+content_margin_top = 16.0
+content_margin_right = 36.0
+content_margin_bottom = 16.0
+modulate_color = Color(0.84, 0.94, 0.84, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_victory_card"]
+texture = ExtResource("15_popup_victory")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_hint_card"]
+texture = ExtResource("16_popup_hint")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_close_x"]
+texture = ExtResource("17_popup_close_x")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_close_x_pressed"]
+texture = ExtResource("17_popup_close_x")
+modulate_color = Color(0.84, 0.78, 0.72, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait_ring"]
+bg_color = Color(0.08, 0.20, 0.34, 0.95)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.96, 0.80, 0.38, 1)
+corner_radius_top_left = 78
+corner_radius_top_right = 78
+corner_radius_bottom_right = 78
+corner_radius_bottom_left = 78
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_reward_plaque"]
+bg_color = Color(0.56, 0.42, 0.20, 0.92)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 6
+border_color = Color(0.98, 0.82, 0.38, 1)
+corner_radius_top_left = 26
+corner_radius_top_right = 26
+corner_radius_bottom_right = 26
+corner_radius_bottom_left = 26
+shadow_color = Color(0.95, 0.72, 0.20, 0.30)
+shadow_size = 12
+content_margin_left = 24.0
+content_margin_top = 14.0
+content_margin_right = 24.0
+content_margin_bottom = 14.0
+
+[node name="Gameplay3D" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_ctrl")
+
+[node name="BgRect" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="ViewportContainer" type="SubViewportContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+stretch = true
+
+[node name="SubViewport" type="SubViewport" parent="ViewportContainer"]
+transparent_bg = true
+handle_input_locally = false
+msaa_3d = 1
+size = Vector2i(1080, 1920)
+render_target_update_mode = 4
+
+[node name="World3D" type="Node3D" parent="ViewportContainer/SubViewport"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="ViewportContainer/SubViewport/World3D"]
+environment = SubResource("Environment_1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="ViewportContainer/SubViewport/World3D"]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 4, 10, 6)
+light_energy = 1.35
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 18.0
+
+[node name="Camera3D" type="Camera3D" parent="ViewportContainer/SubViewport/World3D"]
+transform = Transform3D(1, 0, 0, 0, 0.422618, 0.906308, 0, -0.906308, 0.422618, 0, 9.0, 4.0)
+fov = 40.0
+
+[node name="Board3D" type="Node3D" parent="ViewportContainer/SubViewport/World3D"]
+position = Vector3(0, 0, 0.72)
+script = ExtResource("2_board")
+
+[node name="KoroSprite3D" type="Sprite3D" parent="ViewportContainer/SubViewport/World3D"]
+position = Vector3(0, 1.15, -4.35)
+pixel_size = 0.00255
+billboard = 1
+texture = ExtResource("4_koro")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="SafeMargin" type="MarginContainer" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 36
+
+[node name="RootVBox" type="VBoxContainer" parent="HUD/SafeMargin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="TopRow" type="HBoxContainer" parent="HUD/SafeMargin/RootVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="MapBtn" type="Button" parent="HUD/SafeMargin/RootVBox/TopRow"]
+custom_minimum_size = Vector2(86, 86)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.18, 0.08, 0.01, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("StyleBoxTexture_gold_round")
+theme_override_styles/hover = SubResource("StyleBoxTexture_gold_round")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_gold_round_pressed")
+text = "🗺"
+
+[node name="HeaderBanner" type="TextureRect" parent="HUD/SafeMargin/RootVBox/TopRow"]
+custom_minimum_size = Vector2(0, 236)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+texture = ExtResource("7_banner")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ChapterLabel" type="Control" parent="HUD/SafeMargin/RootVBox/TopRow/HeaderBanner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.16
+anchor_top = 0.30
+anchor_right = 0.84
+anchor_bottom = 0.70
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("14_curved")
+text = "HÀNH TINH KIM"
+max_font_size = 56
+min_font_size = 26
+font_color = Color(1, 0.96, 0.76, 1)
+outline_color = Color(0.06, 0.13, 0.20, 1)
+outline_size = 12
+arch_ratio = 0.18
+
+[node name="SoundBtn" type="Button" parent="HUD/SafeMargin/RootVBox/TopRow"]
+custom_minimum_size = Vector2(86, 86)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.18, 0.08, 0.01, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxTexture_gold_round")
+theme_override_styles/hover = SubResource("StyleBoxTexture_gold_round")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_gold_round_pressed")
+text = "🔊"
+
+[node name="KeyEnergyRow" type="HBoxContainer" parent="HUD/SafeMargin/RootVBox"]
+custom_minimum_size = Vector2(560, 32)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="KeyProgressBar" type="ProgressBar" parent="HUD/SafeMargin/RootVBox/KeyEnergyRow"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
+show_percentage = false
+
+[node name="KeyGoalIcon" type="TextureRect" parent="HUD/SafeMargin/RootVBox/KeyEnergyRow"]
+custom_minimum_size = Vector2(28, 34)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("5_key")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MechanicHint" type="Label" parent="HUD/SafeMargin/RootVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.82, 0.96)
+theme_override_colors/font_outline_color = Color(0.05, 0.08, 0.14, 0.95)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 24
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Spacer" type="Control" parent="HUD/SafeMargin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="BottomDock" type="PanelContainer" parent="HUD/SafeMargin/RootVBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dock")
+
+[node name="BottomBar" type="HBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="SurgeBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
+visible = false
+custom_minimum_size = Vector2(246, 84)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.82, 0.90, 1.0, 0.72)
+theme_override_colors/font_outline_color = Color(0.04, 0.14, 0.28, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("StyleBoxTexture_blue_pill")
+theme_override_styles/hover = SubResource("StyleBoxTexture_blue_pill")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_blue_pill_pressed")
+text = "⚡ Chìa (2)"
+
+[node name="GuideCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="GuideBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/GuideCol"]
+custom_minimum_size = Vector2(100, 100)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.18, 0.08, 0.01, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 42
+theme_override_styles/normal = SubResource("StyleBoxTexture_gold_round")
+theme_override_styles/hover = SubResource("StyleBoxTexture_gold_round")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_gold_round_pressed")
+text = "?"
+
+[node name="GuideCap" type="Label" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/GuideCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.08, 0.14, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 21
+text = "Hướng dẫn"
+horizontal_alignment = 1
+
+[node name="HintCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="HintBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol"]
+custom_minimum_size = Vector2(100, 100)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_override_styles/normal = SubResource("StyleBoxTexture_hint_btn")
+theme_override_styles/hover = SubResource("StyleBoxTexture_hint_btn")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_hint_btn_pressed")
+text = ""
+
+[node name="HintBadge" type="PanelContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -36.0
+offset_top = -6.0
+offset_right = 8.0
+offset_bottom = 32.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hint_badge")
+
+[node name="HintCountLabel" type="Label" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn/HintBadge"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.90, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.04, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 20
+text = "5"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HintCap" type="Label" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.08, 0.14, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 21
+text = "Gợi ý"
+horizontal_alignment = 1
+
+[node name="UndoCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="UndoBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/UndoCol"]
+custom_minimum_size = Vector2(100, 100)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.18, 0.08, 0.01, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 38
+theme_override_styles/normal = SubResource("StyleBoxTexture_gold_round")
+theme_override_styles/hover = SubResource("StyleBoxTexture_gold_round")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_gold_round_pressed")
+text = "↩"
+
+[node name="UndoCap" type="Label" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/UndoCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.08, 0.14, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 21
+text = "Hoàn tác"
+horizontal_alignment = 1
+
+[node name="ResetCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="ResetBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/ResetCol"]
+custom_minimum_size = Vector2(100, 100)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_override_styles/normal = SubResource("StyleBoxTexture_reset_btn")
+theme_override_styles/hover = SubResource("StyleBoxTexture_reset_btn")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_reset_btn_pressed")
+text = ""
+
+[node name="ResetCap" type="Label" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/ResetCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.08, 0.14, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 21
+text = "Làm lại"
+horizontal_alignment = 1
+
+[node name="GuideOverlay" type="ColorRect" parent="HUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.09, 0.78)
+
+[node name="Card" type="Panel" parent="HUD/GuideOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -470.0
+offset_top = -380.0
+offset_right = 470.0
+offset_bottom = 380.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_hint_card")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/GuideOverlay/Card"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 108.0
+offset_top = 104.0
+offset_right = -108.0
+offset_bottom = -102.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="PortraitFrame" type="PanelContainer" parent="HUD/GuideOverlay/Card/VBox"]
+clip_children = 2
+custom_minimum_size = Vector2(128, 128)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_portrait_ring")
+
+[node name="Portrait" type="TextureRect" parent="HUD/GuideOverlay/Card/VBox/PortraitFrame"]
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("6_portrait")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GuideTitle" type="Label" parent="HUD/GuideOverlay/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.52, 1)
+theme_override_colors/font_outline_color = Color(0.16, 0.08, 0.02, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 34
+text = "HƯỚNG DẪN"
+horizontal_alignment = 1
+
+[node name="GuideBody" type="RichTextLabel" parent="HUD/GuideOverlay/Card/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/default_color = Color(0.96, 0.98, 1, 1)
+theme_override_font_sizes/normal_font_size = 27
+text = "..."
+
+[node name="CloseGuideBtn" type="Button" parent="HUD/GuideOverlay/Card/VBox"]
+custom_minimum_size = Vector2(460, 110)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.26, 0.10, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxTexture_green_pill")
+theme_override_styles/hover = SubResource("StyleBoxTexture_green_pill")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pill_pressed")
+text = "ĐÃ HIỂU, BẮT ĐẦU!"
+
+[node name="CloseXBtn" type="Button" parent="HUD/GuideOverlay/Card"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -104.0
+offset_top = 18.0
+offset_right = -18.0
+offset_bottom = 104.0
+grow_horizontal = 0
+theme_override_styles/normal = SubResource("StyleBoxTexture_close_x")
+theme_override_styles/hover = SubResource("StyleBoxTexture_close_x")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_close_x_pressed")
+text = ""
+
+[node name="AdHintOverlay" type="ColorRect" parent="HUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.09, 0.78)
+
+[node name="Card" type="Panel" parent="HUD/AdHintOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -470.0
+offset_top = -346.0
+offset_right = 470.0
+offset_bottom = 346.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_hint_card")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/AdHintOverlay/Card"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 108.0
+offset_top = 104.0
+offset_right = -108.0
+offset_bottom = -102.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="Title" type="Label" parent="HUD/AdHintOverlay/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.52, 1)
+theme_override_colors/font_outline_color = Color(0.16, 0.08, 0.02, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 40
+text = "HẾT LƯỢT GỢI Ý"
+horizontal_alignment = 1
+
+[node name="Desc" type="Label" parent="HUD/AdHintOverlay/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 29
+text = "Nhận thêm +3 lượt Gợi ý thông minh (sẵn sàng gắn quảng cáo thưởng sau này)."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="WatchAdBtn" type="Button" parent="HUD/AdHintOverlay/Card/VBox"]
+custom_minimum_size = Vector2(500, 120)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.26, 0.10, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxTexture_green_pill")
+theme_override_styles/hover = SubResource("StyleBoxTexture_green_pill")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pill_pressed")
+text = "🎬 NHẬN +3 LƯỢT GỢI Ý"
+
+[node name="CloseXBtn" type="Button" parent="HUD/AdHintOverlay/Card"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -104.0
+offset_top = 18.0
+offset_right = -18.0
+offset_bottom = 104.0
+grow_horizontal = 0
+theme_override_styles/normal = SubResource("StyleBoxTexture_close_x")
+theme_override_styles/hover = SubResource("StyleBoxTexture_close_x")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_close_x_pressed")
+text = ""
+
+[node name="VictoryOverlay" type="ColorRect" parent="HUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.09, 0.76)
+
+[node name="Card" type="Panel" parent="HUD/VictoryOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -450.0
+offset_top = -580.0
+offset_right = 450.0
+offset_bottom = 580.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_victory_card")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/VictoryOverlay/Card"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 132.0
+offset_top = 156.0
+offset_right = -132.0
+offset_bottom = -138.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="VictoryRibbon" type="TextureRect" parent="HUD/VictoryOverlay/Card/VBox"]
+custom_minimum_size = Vector2(0, 196)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("11_ribbon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Control" parent="HUD/VictoryOverlay/Card/VBox/VictoryRibbon"]
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.19
+anchor_top = 0.26
+anchor_right = 0.81
+anchor_bottom = 0.58
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("14_curved")
+text = "HOÀN THÀNH!"
+max_font_size = 58
+min_font_size = 28
+font_color = Color(1, 0.90, 0.47, 1)
+outline_color = Color(0.23, 0.03, 0.04, 1)
+outline_size = 12
+arch_ratio = 0.22
+
+[node name="StarsLabel" type="Label" parent="HUD/VictoryOverlay/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.34, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.14, 0.02, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 66
+text = "★★★"
+horizontal_alignment = 1
+
+[node name="StatsLabel" type="Label" parent="HUD/VictoryOverlay/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 30
+text = "Hoàn thành sau 18 lượt đi"
+horizontal_alignment = 1
+
+[node name="KeyRewardBox" type="PanelContainer" parent="HUD/VictoryOverlay/Card/VBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_reward_plaque")
+
+[node name="KeyHBox" type="HBoxContainer" parent="HUD/VictoryOverlay/Card/VBox/KeyRewardBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="KeyLabel" type="Label" parent="HUD/VictoryOverlay/Card/VBox/KeyRewardBox/KeyHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.98, 0.90, 1)
+theme_override_colors/font_outline_color = Color(0.20, 0.10, 0.02, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+text = "Nhận Chìa Khóa Hành Tinh Kim!"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="KeyIcon" type="TextureRect" parent="HUD/VictoryOverlay/Card/VBox/KeyRewardBox/KeyHBox"]
+custom_minimum_size = Vector2(96, 128)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("5_key")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NextBtn" type="Button" parent="HUD/VictoryOverlay/Card/VBox"]
+custom_minimum_size = Vector2(470, 122)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.26, 0.10, 1)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("StyleBoxTexture_green_pill")
+theme_override_styles/hover = SubResource("StyleBoxTexture_green_pill")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pill_pressed")
+text = "TIẾP TỤC ▶"
+
+[connection signal="pressed" from="HUD/SafeMargin/RootVBox/TopRow/MapBtn" to="." method="_on_map_pressed"]
+[connection signal="pressed" from="HUD/SafeMargin/RootVBox/TopRow/SoundBtn" to="." method="_on_sound_btn_pressed"]
+[connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/GuideCol/GuideBtn" to="." method="_on_guide_btn_pressed"]
+[connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/SurgeBtn" to="." method="_on_surge_pressed"]
+[connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn" to="." method="_on_hint_pressed"]
+[connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/UndoCol/UndoBtn" to="." method="_on_undo_pressed"]
+[connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/ResetCol/ResetBtn" to="." method="_on_reset_pressed"]
+[connection signal="pressed" from="HUD/GuideOverlay/Card/VBox/CloseGuideBtn" to="." method="_on_close_guide_pressed"]
+[connection signal="pressed" from="HUD/GuideOverlay/Card/CloseXBtn" to="." method="_on_close_guide_pressed"]
+[connection signal="pressed" from="HUD/AdHintOverlay/Card/VBox/WatchAdBtn" to="." method="_on_watch_ad_btn_pressed"]
+[connection signal="pressed" from="HUD/AdHintOverlay/Card/CloseXBtn" to="." method="_on_close_ad_modal_pressed"]
+[connection signal="pressed" from="HUD/VictoryOverlay/Card/VBox/NextBtn" to="." method="_on_next_btn_pressed"]

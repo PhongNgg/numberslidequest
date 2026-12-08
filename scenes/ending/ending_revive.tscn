@@ -1,0 +1,235 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/ending/ending_revive.gd" id="1_end"]
+[ext_resource type="Texture2D" path="res://assets/textures/01_backdrops/bg_ending_revived.webp" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/koro_celebrate.webp" id="3_koro"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/seed_of_life.webp" id="4_seed"]
+[ext_resource type="Texture2D" path="res://assets/textures/04_story_map_victory_ribbons/ribbon_story_gold.webp" id="5_ribbon"]
+
+[sub_resource type="Environment" id="Environment_end"]
+background_mode = 1
+background_color = Color(0.05, 0.10, 0.20, 1)
+ambient_light_source = 2
+ambient_light_energy = 0.85
+glow_enabled = true
+glow_intensity = 0.95
+glow_bloom = 0.30
+
+[sub_resource type="SphereMesh" id="SphereMesh_planet"]
+radius = 1.85
+height = 3.7
+radial_segments = 48
+rings = 24
+
+[sub_resource type="SphereMesh" id="SphereMesh_orb"]
+radius = 0.16
+height = 0.32
+radial_segments = 16
+rings = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_banner"]
+bg_color = Color(0.19, 0.13, 0.07, 0.80)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 5
+border_color = Color(0.95, 0.78, 0.42, 0.96)
+corner_radius_top_left = 28
+corner_radius_top_right = 28
+corner_radius_bottom_right = 28
+corner_radius_bottom_left = 28
+shadow_color = Color(0.95, 0.72, 0.25, 0.32)
+shadow_size = 16
+content_margin_left = 30.0
+content_margin_top = 24.0
+content_margin_right = 30.0
+content_margin_bottom = 24.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_finish"]
+bg_color = Color(0.96, 0.74, 0.22, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 8
+border_color = Color(1, 0.95, 0.68, 1)
+corner_radius_top_left = 44
+corner_radius_top_right = 44
+corner_radius_bottom_right = 44
+corner_radius_bottom_left = 44
+shadow_color = Color(0.95, 0.68, 0.12, 0.50)
+shadow_size = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_finish_pressed"]
+bg_color = Color(0.84, 0.60, 0.14, 1)
+border_width_left = 4
+border_width_top = 6
+border_width_right = 4
+border_width_bottom = 2
+border_color = Color(1, 0.90, 0.56, 1)
+corner_radius_top_left = 44
+corner_radius_top_right = 44
+corner_radius_bottom_right = 44
+corner_radius_bottom_left = 44
+
+[node name="EndingRevive" type="Node3D"]
+script = ExtResource("1_end")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_end")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.35, 0.35, 0, 0.71, 0.71, -0.5, -0.61, 0.61, 4, 6, 5)
+light_energy = 1.5
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0, 0.5, 9.2)
+fov = 40.0
+
+[node name="IcePlanet3D" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.8, 0)
+mesh = SubResource("SphereMesh_planet")
+
+[node name="ElementalOrbs" type="Node3D" parent="."]
+position = Vector3(0, 0.8, 0)
+
+[node name="OrbKim" type="MeshInstance3D" parent="ElementalOrbs"]
+position = Vector3(2.4, 0.2, 0)
+mesh = SubResource("SphereMesh_orb")
+
+[node name="OrbMoc" type="MeshInstance3D" parent="ElementalOrbs"]
+position = Vector3(0.74, 0.6, 2.28)
+mesh = SubResource("SphereMesh_orb")
+
+[node name="OrbThuy" type="MeshInstance3D" parent="ElementalOrbs"]
+position = Vector3(-1.94, -0.3, 1.41)
+mesh = SubResource("SphereMesh_orb")
+
+[node name="OrbHoa" type="MeshInstance3D" parent="ElementalOrbs"]
+position = Vector3(-1.94, 0.5, -1.41)
+mesh = SubResource("SphereMesh_orb")
+
+[node name="OrbTho" type="MeshInstance3D" parent="ElementalOrbs"]
+position = Vector3(0.74, -0.4, -2.28)
+mesh = SubResource("SphereMesh_orb")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="BgRevived" type="TextureRect" parent="UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="EndingRibbon" type="TextureRect" parent="UI"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -440.0
+offset_top = 36.0
+offset_right = 440.0
+offset_bottom = 252.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = ExtResource("5_ribbon")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="EndingTitle" type="Label" parent="UI/EndingRibbon"]
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.10
+anchor_top = 0.22
+anchor_right = 0.90
+anchor_bottom = 0.78
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.66, 1)
+theme_override_colors/font_outline_color = Color(0.10, 0.07, 0.04, 1)
+theme_override_constants/outline_size = 11
+theme_override_font_sizes/font_size = 48
+text = "HÀNH TINH BĂNG HỒI SINH!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SeedOrbRect" type="TextureRect" parent="UI"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -120.0
+offset_top = -340.0
+offset_right = 120.0
+offset_bottom = -100.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset = Vector2(120, 120)
+mouse_filter = 2
+texture = ExtResource("4_seed")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="KoroRect" type="TextureRect" parent="UI"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -60.0
+offset_right = 220.0
+offset_bottom = 500.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_koro")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BannerPanel" type="PanelContainer" parent="UI"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = -350.0
+offset_right = -36.0
+offset_bottom = -64.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_banner")
+
+[node name="VBox" type="VBoxContainer" parent="UI/BannerPanel"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="EpilogueLabel" type="RichTextLabel" parent="UI/BannerPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/default_color = Color(1, 0.99, 0.95, 1)
+theme_override_colors/font_shadow_color = Color(0.10, 0.06, 0.02, 0.85)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/normal_font_size = 33
+bbcode_enabled = true
+text = "[center]Hành tinh Băng đã hồi sinh rực rỡ![/center]"
+
+[node name="FinishBtn" type="Button" parent="UI/BannerPanel/VBox"]
+custom_minimum_size = Vector2(560, 96)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.24, 0.12, 0.02, 1)
+theme_override_colors/font_outline_color = Color(1, 0.96, 0.78, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("StyleBoxFlat_finish")
+theme_override_styles/hover = SubResource("StyleBoxFlat_finish")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_finish_pressed")
+text = "HOÀN THÀNH HÀNH TRÌNH"
+
+[connection signal="pressed" from="UI/BannerPanel/VBox/FinishBtn" to="." method="_on_finish_btn_pressed"]

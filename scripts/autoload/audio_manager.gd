@@ -1,0 +1,113 @@
+extends Node
+
+const SFX_PATHS: Dictionary = {
+	"slide_1": "res://assets/audio/sfx_slide_1.wav",
+	"slide_2": "res://assets/audio/sfx_slide_2.wav",
+	"slide_3": "res://assets/audio/sfx_slide_3.wav",
+	"snap": "res://assets/audio/sfx_snap.wav",
+	"blocked": "res://assets/audio/sfx_blocked.wav",
+	"hint": "res://assets/audio/sfx_hint.wav",
+	"undo": "res://assets/audio/sfx_undo.wav",
+	"new_level": "res://assets/audio/sfx_new_level.wav",
+	"star": "res://assets/audio/sfx_star.wav",
+	"win": "res://assets/audio/sfx_win.wav",
+	"key": "res://assets/audio/sfx_key.wav",
+	"surge": "res://assets/audio/sfx_surge.wav",
+	"type": "res://assets/audio/sfx_type.wav",
+	"revive": "res://assets/audio/sfx_revive.wav",
+}
+
+const BGM_PATHS: Dictionary = {
+	"space": "res://assets/audio/bgm_space_story.ogg",
+	"puzzle": "res://assets/audio/bgm_puzzle_chill.ogg",
+}
+
+const PENTATONIC_PITCHES: Array[float] = [1.0, 1.122, 1.260, 1.498, 1.682]
+
+var _sfx_streams: Dictionary = {}
+var _bgm_streams: Dictionary = {}
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _bgm_a: AudioStreamPlayer
+var _bgm_b: AudioStreamPlayer
+var _using_a: bool = true
+var _current_bgm: String = ""
+var _next_idx: int = 0
+var _last_slide_variant: int = 0
+var audio_muted: bool = false
+
+
+func _ready() -> void:
+	for k in SFX_PATHS.keys():
+		if ResourceLoader.exists(SFX_PATHS[k]):
+			_sfx_streams[k] = load(SFX_PATHS[k])
+	for k in BGM_PATHS.keys():
+		if ResourceLoader.exists(BGM_PATHS[k]):
+			var s = load(BGM_PATHS[k])
+			if s is AudioStreamOggVorbis:
+				s.loop = true
+			_bgm_streams[k] = s
+
+	for i in range(10):
+		var p := AudioStreamPlayer.new()
+		p.bus = &"SFX"
+		add_child(p)
+		_sfx_players.append(p)
+
+	_bgm_a = AudioStreamPlayer.new()
+	_bgm_a.bus = &"Music"
+	add_child(_bgm_a)
+
+	_bgm_b = AudioStreamPlayer.new()
+	_bgm_b.bus = &"Music"
+	add_child(_bgm_b)
+
+
+func play_bgm(track_name: String, fade_time: float = 1.0) -> void:
+	if track_name == _current_bgm or not _bgm_streams.has(track_name):
+		return
+	_current_bgm = track_name
+	var incoming := _bgm_a if _using_a else _bgm_b
+	var outgoing := _bgm_b if _using_a else _bgm_a
+	_using_a = not _using_a
+
+	incoming.stream = _bgm_streams[track_name]
+	incoming.volume_db = -36.0
+	incoming.play()
+
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(incoming, "volume_db", 0.0, fade_time).set_trans(Tween.TRANS_SINE)
+	if outgoing.playing:
+		tw.tween_property(outgoing, "volume_db", -36.0, fade_time).set_trans(Tween.TRANS_SINE)
+		tw.chain().tween_callback(outgoing.stop)
+
+
+func play_sfx(sfx_name: String, pitch_scale: float = 1.0, volume_db: float = -2.0) -> void:
+	if audio_muted or not _sfx_streams.has(sfx_name):
+		return
+	var p := _sfx_players[_next_idx]
+	_next_idx = (_next_idx + 1) % _sfx_players.size()
+	p.stream = _sfx_streams[sfx_name]
+	p.pitch_scale = pitch_scale
+	p.volume_db = volume_db
+	p.play()
+
+
+func play_slide(fast_ice: bool = false) -> void:
+	# Rotate across 3 tactile wood/ceramic variants to prevent ear fatigue
+	_last_slide_variant = (_last_slide_variant + randi_range(1, 2)) % 3
+	var key := "slide_%d" % (_last_slide_variant + 1)
+	var pitch := randf_range(1.04, 1.14) if fast_ice else randf_range(0.96, 1.05)
+	play_sfx(key, pitch, -2.5)
+
+
+func play_snap(tile_num: int) -> void:
+	var p := PENTATONIC_PITCHES[tile_num % PENTATONIC_PITCHES.size()]
+	play_sfx("snap", p, -4.0)
+
+
+func toggle_mute() -> bool:
+	audio_muted = not audio_muted
+	var master_idx := AudioServer.get_bus_index(&"Master")
+	if master_idx >= 0:
+		AudioServer.set_bus_mute(master_idx, audio_muted)
+	return audio_muted

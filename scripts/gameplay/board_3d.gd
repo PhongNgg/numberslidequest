@@ -38,6 +38,9 @@ var _undo_stack: Array = []
 var _player_move_history: Array[Vector2i] = []
 var _initial_solution_path: Array = []
 var undo_charges: int = -1  # -1 = unlimited, 3 = limited on Fire/Gaia move-limit stages
+var _load_gen: int = 0
+var _target_beacon: MeshInstance3D = null
+var _target_beacon_tween: Tween = null
 
 
 func _ready() -> void:
@@ -90,6 +93,8 @@ func _load_tex(path: String) -> Texture2D:
 
 
 func load_level(planet_id: String, level_data: Dictionary, animate_transition: bool = false) -> void:
+	_load_gen += 1
+	var my_gen := _load_gen
 	is_auto_solving = false
 	input_enabled = false
 	_touch_active = false
@@ -109,6 +114,8 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 				child.play_flip_out(idx * 0.008)
 				idx += 1
 		await get_tree().create_timer(0.28).timeout
+		if not is_inside_tree() or my_gen != _load_gen:
+			return
 
 	_clear_board()
 
@@ -124,7 +131,9 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 	_initial_solution_path = level_data.get("solution_path", [])
 	undo_charges = 3 if move_limit > 0 else -1
 
-	var locked_list: Array = mods.get("locked_tiles", [])
+	var locked_set: Dictionary = {}
+	for lv in mods.get("locked_tiles", []):
+		locked_set[int(lv)] = true
 	var heavy_axes: Dictionary = mods.get("heavy_axes", {})
 
 	_build_board_frame()
@@ -161,7 +170,7 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 			_tile_base_textures[val] = base_tex
 			var ax: String = str(heavy_axes.get(str(val), ""))
 			var is_obs := (val == -1)
-			var is_lck := locked_list.has(val)
+			var is_lck := locked_set.has(val)
 			var chosen_tex: Texture2D = base_tex
 			if is_obs and base_tex == null and obstacle_tex != null:
 				chosen_tex = obstacle_tex
@@ -194,15 +203,30 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 	_check_metal_unlocks()
 	move_made.emit(moves_count, move_limit)
 	await get_tree().create_timer(0.38).timeout
+	if not is_inside_tree() or my_gen != _load_gen:
+		return
 	input_enabled = true
 
 
 func _clear_board() -> void:
+	if _target_beacon_tween and _target_beacon_tween.is_running():
+		_target_beacon_tween.kill()
+	if _target_beacon != null and is_instance_valid(_target_beacon):
+		_target_beacon.queue_free()
+	_target_beacon = null
 	for c in _tiles_root.get_children():
 		c.queue_free()
 	for c in _frame_root.get_children():
 		c.queue_free()
 	_grid.clear()
+
+
+func get_top_rim_world_z() -> float:
+	var inner_ratio := clampf(float(_planet_meta.get("frame_inner_ratio", 0.70)), 0.50, 0.92)
+	var plane_span := (BOARD_WORLD_SPAN + 0.14) / inner_ratio
+	# Place Koro right on the upper edge of the ornate planet frame above the top row
+	var rim_half := lerpf(BOARD_WORLD_SPAN * 0.5 + 0.35, plane_span * 0.5, 0.80)
+	return global_position.z - rim_half
 
 
 func _build_board_frame() -> void:
@@ -368,14 +392,54 @@ func _raycast_board(cam: Camera3D, screen_pos: Vector2) -> Vector2i:
 
 
 
+func _flash_target_slot_beacon(target_gpos: Vector2i) -> void:
+	if target_gpos.x < 0 or target_gpos.x >= grid_size or target_gpos.y < 0 or target_gpos.y >= grid_size:
+		return
+	if _target_beacon_tween and _target_beacon_tween.is_running():
+		_target_beacon_tween.kill()
+	if _target_beacon != null and is_instance_valid(_target_beacon):
+		_target_beacon.queue_free()
+		_target_beacon = null
+
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(tile_size * 0.96, tile_size * 0.96)
+	mi.mesh = pm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.86, 0.20, 0.58)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	var wpos := grid_to_world(target_gpos)
+	mi.position = Vector3(wpos.x, wpos.y + tile_size * 0.195, wpos.z)
+	_frame_root.add_child(mi)
+	_target_beacon = mi
+
+	_target_beacon_tween = create_tween()
+	_target_beacon_tween.tween_property(mat, "albedo_color:a", 0.16, 0.24).set_trans(Tween.TRANS_SINE)
+	_target_beacon_tween.tween_property(mat, "albedo_color:a", 0.62, 0.24).set_trans(Tween.TRANS_SINE)
+	_target_beacon_tween.tween_property(mat, "albedo_color:a", 0.16, 0.24).set_trans(Tween.TRANS_SINE)
+	_target_beacon_tween.tween_property(mat, "albedo_color:a", 0.0, 0.32).set_trans(Tween.TRANS_QUAD)
+	_target_beacon_tween.tween_callback(func():
+		if is_instance_valid(mi):
+			mi.queue_free()
+		if _target_beacon == mi:
+			_target_beacon = null
+	)
+
+
 func _notify_locked_tile_blocked(locked_tile: Tile3D) -> void:
 	locked_tile.play_blocked_shake()
 	var prereq_val: int = maxi(1, locked_tile.tile_value - 1)
+	var target_idx := prereq_val - 1
+	var target_gpos := Vector2i(target_idx % grid_size, target_idx / grid_size)
+	_flash_target_slot_beacon(target_gpos)
 	for candidate in _grid:
 		if candidate is Tile3D and candidate.tile_value == prereq_val:
-			candidate.flash_gold_highlight(0.6)
+			candidate.flash_gold_highlight(0.95)
 			break
-	status_toast.emit("Xếp khối %d về đúng chỗ để mở khóa!" % prereq_val)
+	status_toast.emit("Đặt số %d ngay bên trái số %d hoặc đưa số %d về ô sáng vàng để mở khóa!" % [prereq_val, locked_tile.tile_value, prereq_val])
 
 
 func _try_slide_from(tile_pos: Vector2i) -> bool:
@@ -384,9 +448,14 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 	var clicked_idx := tile_pos.y * grid_size + tile_pos.x
 	if clicked_idx >= 0 and clicked_idx < _grid.size():
 		var clicked_tile = _grid[clicked_idx]
-		if clicked_tile is Tile3D and clicked_tile.is_locked:
-			_notify_locked_tile_blocked(clicked_tile)
-			return false
+		if clicked_tile is Tile3D:
+			if clicked_tile.is_locked:
+				_notify_locked_tile_blocked(clicked_tile)
+				return false
+			if clicked_tile.is_obstacle:
+				clicked_tile.play_blocked_shake()
+				status_toast.emit("Ô gỗ cố định — hãy trượt các khối vòng qua!")
+				return false
 	if tile_pos.x != _empty_pos.x and tile_pos.y != _empty_pos.y:
 		return false
 
@@ -457,20 +526,32 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 	return true
 
 
+func _is_metal_unlock_satisfied(locked_tile: Tile3D) -> bool:
+	var req_val: int = max(1, locked_tile.tile_value - 1)
+	var req_idx := req_val - 1
+	if req_idx >= 0 and req_idx < _grid.size():
+		var req_tile = _grid[req_idx]
+		if req_tile is Tile3D and req_tile.tile_value == req_val:
+			return true
+	# Also unlock immediately when predecessor (val - 1) stands right to the left of the locked tile on the same row
+	if locked_tile.grid_pos.x > 0:
+		var left_idx := locked_tile.grid_pos.y * grid_size + (locked_tile.grid_pos.x - 1)
+		if left_idx >= 0 and left_idx < _grid.size():
+			var left_tile = _grid[left_idx]
+			if left_tile is Tile3D and left_tile.tile_value == req_val:
+				return true
+	return false
+
+
 func _check_metal_unlocks() -> void:
-	# Unlock any metal-locked tile whose predecessor (val - 1) is in its correct slot
+	# Unlock any metal-locked tile when its predecessor (val - 1) is in its target slot OR directly left of it
 	for t in _grid:
-		if t is Tile3D and t.is_locked:
-			var req_val: int = max(1, t.tile_value - 1)
-			var req_idx := req_val - 1
-			if req_idx >= 0 and req_idx < _grid.size():
-				var req_tile = _grid[req_idx]
-				if req_tile is Tile3D and req_tile.tile_value == req_val:
-					t.unlock_metal_seal(
-						_tile_base_colors.get(t.tile_value, Color(0.88, 0.72, 0.32)),
-						_tile_base_textures.get(t.tile_value, null)
-					)
-					status_toast.emit("Đã mở khóa khối %d!" % t.tile_value)
+		if t is Tile3D and t.is_locked and _is_metal_unlock_satisfied(t):
+			t.unlock_metal_seal(
+				_tile_base_colors.get(t.tile_value, Color(0.88, 0.72, 0.32)),
+				_tile_base_textures.get(t.tile_value, null)
+			)
+			status_toast.emit("Đã mở khóa khối %d!" % t.tile_value)
 
 
 func _check_solved() -> bool:
@@ -484,6 +565,7 @@ func _check_solved() -> bool:
 
 
 func _trigger_victory() -> void:
+	var my_gen := _load_gen
 	AudioManager.play_sfx("win", 1.0, -2.0)
 	_particles.position = Vector3(0, 0.5, 0)
 	_particles.restart()
@@ -496,7 +578,7 @@ func _trigger_victory() -> void:
 				t.play_victory_ripple(float(gx + gy) * 0.045)
 
 	await get_tree().create_timer(0.55 + float(grid_size) * 0.08).timeout
-	if is_inside_tree():
+	if is_inside_tree() and my_gen == _load_gen:
 		board_solved.emit(moves_count)
 
 
@@ -608,6 +690,7 @@ func undo_last_move() -> bool:
 	if undo_charges == 0:
 		status_toast.emit("Đã hết lượt Hoàn tác ở màn giới hạn bước này!")
 		return false
+	clear_hint_highlight()
 
 	var rec: Dictionary = _undo_stack.pop_back()
 	var hist_len: int = int(rec.get("hist_len", 1))

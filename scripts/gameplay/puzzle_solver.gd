@@ -62,7 +62,7 @@ static func find_full_solution_path(
 		return []
 
 	var lock_vals := _extract_lock_vals(locked_set)
-	var init_mask := _compute_initial_lock_mask(board_vals, lock_vals)
+	var init_mask := _compute_initial_lock_mask(board_vals, grid_size, lock_vals)
 	var heavy_int := _normalize_heavy_axes(heavy_axes)
 
 	# --- TIER 1: Direct Solve ---
@@ -181,10 +181,8 @@ static func _astar_solve(
 			var nmask := mask
 			if nmask != 0:
 				for k in range(num_locks):
-					if (nmask & (1 << k)) != 0:
-						var req := lock_vals[k] - 1
-						if req >= 1 and nb[req - 1] == req:
-							nmask &= ~(1 << k)
+					if (nmask & (1 << k)) != 0 and _is_lock_req_met(nb, size, lock_vals[k]):
+						nmask &= ~(1 << k)
 
 			var ng := g + 1
 			var nkey := _state_key(nb, nmask)
@@ -420,10 +418,8 @@ static func _subgoal_astar(
 			var nmask := mask
 			if nmask != 0:
 				for k in range(num_locks):
-					if (nmask & (1 << k)) != 0:
-						var req := lock_vals[k] - 1
-						if req >= 1 and nb[req - 1] == req:
-							nmask &= ~(1 << k)
+					if (nmask & (1 << k)) != 0 and _is_lock_req_met(nb, size, lock_vals[k]):
+						nmask &= ~(1 << k)
 
 			var ng := g + 1
 			var nkey := _state_key(nb, nmask)
@@ -618,10 +614,8 @@ static func _simplify_path(
 		epos = mv
 		if mask != 0:
 			for k in range(num_locks):
-				if (mask & (1 << k)) != 0:
-					var req := lock_vals[k] - 1
-					if req >= 1 and b[req - 1] == req:
-						mask &= ~(1 << k)
+				if (mask & (1 << k)) != 0 and _is_lock_req_met(b, size, lock_vals[k]):
+					mask &= ~(1 << k)
 
 		var sig := _state_key(b, mask)
 		if state_to_idx.has(sig):
@@ -673,10 +667,8 @@ static func _verify_path(
 		epos = mv
 		if mask != 0:
 			for k in range(num_locks):
-				if (mask & (1 << k)) != 0:
-					var req := lock_vals[k] - 1
-					if req >= 1 and b[req - 1] == req:
-						mask &= ~(1 << k)
+				if (mask & (1 << k)) != 0 and _is_lock_req_met(b, size, lock_vals[k]):
+					mask &= ~(1 << k)
 
 	return _is_solved(b)
 
@@ -701,10 +693,8 @@ static func _apply_moves(
 		e = mv
 		if m != 0:
 			for k in range(num_locks):
-				if (m & (1 << k)) != 0:
-					var req := lock_vals[k] - 1
-					if req >= 1 and b[req - 1] == req:
-						m &= ~(1 << k)
+				if (m & (1 << k)) != 0 and _is_lock_req_met(b, size, lock_vals[k]):
+					m &= ~(1 << k)
 	return [b, e, m]
 
 
@@ -735,12 +725,22 @@ static func _extract_lock_vals(locked_set: Dictionary) -> PackedInt32Array:
 	return out
 
 
-static func _compute_initial_lock_mask(b: PackedInt32Array, lock_vals: PackedInt32Array) -> int:
+static func _is_lock_req_met(b: PackedInt32Array, size: int, locked_val: int) -> bool:
+	var req := locked_val - 1
+	if req < 1:
+		return true
+	if b[req - 1] == req:
+		return true
+	var lidx := b.find(locked_val)
+	if lidx > 0 and (lidx % size) > 0 and b[lidx - 1] == req:
+		return true
+	return false
+
+
+static func _compute_initial_lock_mask(b: PackedInt32Array, size: int, lock_vals: PackedInt32Array) -> int:
 	var mask := 0
 	for k in range(lock_vals.size()):
-		var v := lock_vals[k]
-		var req := v - 1
-		if req < 1 or b[req - 1] != req:
+		if not _is_lock_req_met(b, size, lock_vals[k]):
 			mask |= (1 << k)
 	return mask
 

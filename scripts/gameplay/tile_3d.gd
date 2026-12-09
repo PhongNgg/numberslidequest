@@ -316,6 +316,9 @@ func set_hint_highlight(active: bool) -> void:
 
 
 func slide_to(world_pos: Vector3, dir_2d: Vector2i, fast_ice: bool = false, custom_duration: float = -1.0) -> Tween:
+	if _shake_tween and _shake_tween.is_running():
+		_shake_tween.kill()
+	_is_shaking = false
 	if _move_tween and _move_tween.is_running():
 		_move_tween.kill()
 	var dur := custom_duration if custom_duration > 0.0 else (0.075 if fast_ice else 0.095)

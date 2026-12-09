@@ -295,8 +295,8 @@ position = Vector3(0, 0, 0.72)
 script = ExtResource("2_board")
 
 [node name="KoroSprite3D" type="Sprite3D" parent="ViewportContainer/SubViewport/World3D"]
-position = Vector3(0, 0.65, -3.55)
-pixel_size = 0.0038
+position = Vector3(0, 0.24, -3.55)
+pixel_size = 0.0034
 billboard = 1
 render_priority = 5
 texture = ExtResource("4_koro")
@@ -424,7 +424,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_dock")
 [node name="BottomBar" type="HBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="GuideCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
@@ -434,7 +434,7 @@ theme_override_constants/separation = 2
 alignment = 1
 
 [node name="GuideBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/GuideCol"]
-custom_minimum_size = Vector2(94, 94)
+custom_minimum_size = Vector2(184, 184)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
@@ -450,7 +450,7 @@ theme_override_constants/separation = 2
 alignment = 1
 
 [node name="HintBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol"]
-custom_minimum_size = Vector2(94, 94)
+custom_minimum_size = Vector2(184, 184)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
@@ -465,10 +465,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -36.0
+offset_left = -58.0
 offset_top = -6.0
 offset_right = 8.0
-offset_bottom = 32.0
+offset_bottom = 52.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_hint_badge")
@@ -477,8 +477,8 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_hint_badge")
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.98, 0.90, 1)
 theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.04, 1)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 20
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 32
 text = "5"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -490,7 +490,7 @@ theme_override_constants/separation = 2
 alignment = 1
 
 [node name="AutoSolveBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/AutoSolveCol"]
-custom_minimum_size = Vector2(94, 94)
+custom_minimum_size = Vector2(184, 184)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
@@ -507,7 +507,7 @@ theme_override_constants/separation = 2
 alignment = 1
 
 [node name="UndoBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/UndoCol"]
-custom_minimum_size = Vector2(94, 94)
+custom_minimum_size = Vector2(184, 184)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
@@ -524,7 +524,7 @@ theme_override_constants/separation = 2
 alignment = 1
 
 [node name="ResetBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/ResetCol"]
-custom_minimum_size = Vector2(94, 94)
+custom_minimum_size = Vector2(184, 184)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
@@ -550,10 +550,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -470.0
-offset_top = -380.0
-offset_right = 470.0
-offset_bottom = 380.0
+offset_left = -480.0
+offset_top = -440.0
+offset_right = 480.0
+offset_bottom = 440.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_hint_card")
@@ -563,10 +563,10 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 108.0
-offset_top = 104.0
-offset_right = -108.0
-offset_bottom = -102.0
+offset_left = 104.0
+offset_top = 96.0
+offset_right = -104.0
+offset_bottom = -96.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 14
@@ -596,9 +596,10 @@ theme_override_constants/shadow_offset_x = 0
 theme_override_constants/shadow_offset_y = 3
 theme_override_constants/outline_size = 7
 theme_override_fonts/font = ExtResource("25_chakra")
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 40
 text = "HƯỚNG DẪN"
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="GuideBody" type="RichTextLabel" parent="HUD/GuideOverlay/Card/VBox"]
 layout_mode = 2
@@ -607,9 +608,11 @@ theme_override_colors/default_color = Color(0.949, 0.98, 1, 1)
 theme_override_colors/font_shadow_color = Color(0.031, 0.071, 0.141, 0.69)
 theme_override_constants/shadow_offset_x = 0
 theme_override_constants/shadow_offset_y = 2
-theme_override_constants/line_separation = 4
+theme_override_constants/line_separation = 8
 theme_override_fonts/normal_font = ExtResource("26_exo")
-theme_override_font_sizes/normal_font_size = 27
+theme_override_font_sizes/normal_font_size = 34
+theme_override_font_sizes/bold_font_size = 34
+bbcode_enabled = true
 text = "..."
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -702,7 +705,7 @@ theme_override_constants/shadow_offset_y = 2
 theme_override_constants/line_spacing = 4
 theme_override_fonts/font = ExtResource("26_exo")
 theme_override_font_sizes/font_size = 29
-text = "Nhận thêm +3 lượt Gợi ý thông minh (sẵn sàng gắn quảng cáo thưởng sau này)."
+text = "Nhận ngay +3 lượt Gợi ý thông minh để Koro đồng hành cùng bạn vượt qua màn chơi khó!"
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -717,7 +720,7 @@ theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxTexture_green_pill")
 theme_override_styles/hover = SubResource("StyleBoxTexture_green_pill")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pill_pressed")
-text = "🎬 NHẬN +3 LƯỢT GỢI Ý"
+text = "NHẬN +3 LƯỢT GỢI Ý"
 
 [node name="CloseXBtn" type="Button" parent="HUD/AdHintOverlay/Card"]
 layout_mode = 1
@@ -803,10 +806,11 @@ arch_ratio = 0.20
 custom_font = ExtResource("24_tektur")
 
 [node name="StatsLabel" type="Label" parent="HUD/VictoryOverlay/Card/VBox"]
+visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
 theme_override_font_sizes/font_size = 30
-text = "Hoàn thành sau 18 lượt đi"
+text = ""
 horizontal_alignment = 1
 
 [node name="KeyRewardBox" type="PanelContainer" parent="HUD/VictoryOverlay/Card/VBox"]

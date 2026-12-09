@@ -45,6 +45,7 @@ var _bg_normal_tex: Texture2D
 var _bg_challenge_tex: Texture2D
 var _planet_tex_cache: Dictionary = {}
 var _key_tex_cache: Texture2D
+var _is_traveling: bool = false
 
 
 func _ready() -> void:
@@ -279,6 +280,9 @@ func _start_active_glow_animation() -> void:
 
 
 func _travel_and_enter(pid: String) -> void:
+	if _is_traveling:
+		return
+	_is_traveling = true
 	AudioManager.play_sfx("snap", 1.1, -4.0)
 	if _planet_nodes.has(pid):
 		var target_node: Control = _planet_nodes[pid]
@@ -287,6 +291,8 @@ func _travel_and_enter(pid: String) -> void:
 		tw.tween_property(koro_marker, "position", center + Vector2(68, -64), 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_property(aura_glow, "position", center - aura_glow.size * 0.5, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		await tw.finished
+		if not is_inside_tree():
+			return
 
 	GameState.current_planet_id = pid
 	GameState.current_level_num = GameState.get_highest_level(pid)

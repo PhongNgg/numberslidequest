@@ -76,6 +76,19 @@ function findEmpty(board, size) {
 }
 
 /**
+ * A locked tile V unlocks as soon as its predecessor (V - 1) is EITHER:
+ *   (A) placed in its own correct target slot (index V - 2), OR
+ *   (B) placed immediately to the left of V on the same row.
+ */
+function isLockReqMet(board, size, lockedVal) {
+  const req = Math.max(1, lockedVal - 1);
+  if (board[req - 1] === req) return true;
+  const lidx = board.indexOf(lockedVal);
+  if (lidx > 0 && (lidx % size) > 0 && board[lidx - 1] === req) return true;
+  return false;
+}
+
+/**
  * Forward simulation verifier: checks every move is legal and reaches solved state.
  */
 function verifySolution(board, size, modifiers, solutionPath) {
@@ -86,8 +99,7 @@ function verifySolution(board, size, modifiers, solutionPath) {
 
   const checkUnlocks = () => {
     for (const v of Array.from(locked)) {
-      const req = Math.max(1, v - 1);
-      if (b[req - 1] === req) {
+      if (isLockReqMet(b, size, v)) {
         locked.delete(v);
       }
     }
@@ -195,14 +207,13 @@ function get3x3BfsByDist(obstacles = []) {
  * Exact forward BFS for 3x3 with 1 or 2 locked tiles (respecting dynamic unlock).
  * Returns { optMoves, solutionPath } or null if unsolvable.
  */
-function exactForwardBfs3x3WithLocks(board, lockedVals) {
+function exactForwardBfs3x3WithLocks(board, lockedVals, maxVisited = 20000) {
   const size = 3;
   const locks = lockedVals.map(Number);
-  const reqs = locks.map((v) => v - 1);
   let initMask = 0;
   for (let i = 0; i < locks.length; i++) {
-    if (board[reqs[i] - 1] === reqs[i]) {
-      return null; // Every locked tile must start actually locked!
+    if (isLockReqMet(board, size, locks[i])) {
+      return null; // Every locked tile must start genuinely locked (neither at target nor adjacent-left)!
     }
     initMask |= 1 << i;
   }
@@ -213,7 +224,7 @@ function exactForwardBfs3x3WithLocks(board, lockedVals) {
   const queue = [startKey];
   let qHead = 0;
 
-  while (qHead < queue.length) {
+  while (qHead < queue.length && visited.size < maxVisited) {
     const ck = queue[qHead++];
     const cur = visited.get(ck);
     if (isSolved(cur.board)) {
@@ -254,7 +265,7 @@ function exactForwardBfs3x3WithLocks(board, lockedVals) {
       nb[nidx] = 0;
       let nm = cur.lockMask;
       for (let i = 0; i < locks.length; i++) {
-        if ((nm & (1 << i)) !== 0 && nb[reqs[i] - 1] === reqs[i]) {
+        if ((nm & (1 << i)) !== 0 && isLockReqMet(nb, size, locks[i])) {
           nm &= ~(1 << i);
         }
       }
@@ -281,7 +292,7 @@ function simplifyPath(startBoard, size, modifiers, pathMoves) {
   const locked = new Set((modifiers.locked_tiles || []).map(Number));
   const checkUnlocks = () => {
     for (const v of Array.from(locked)) {
-      if (b[v - 2] === v - 1) locked.delete(v);
+      if (isLockReqMet(b, size, v)) locked.delete(v);
     }
   };
   checkUnlocks();
@@ -322,12 +333,12 @@ function simplifyPath(startBoard, size, modifiers, pathMoves) {
  * Reverse-scramble from solved state for 4x4 / 5x5 with obstacles, heavy_axes, and optional locked_tiles.
  * Guarantees 100% valid forward solution_path and hits target MD within tight tolerance.
  */
-function generateScrambledBoard(size, targetMd, minMd, maxMd, obstacles, heavyAxes, lockedTiles, maxPathLen, rng, usedBoards) {
+function generateScrambledBoard(size, targetMd, minMd, maxMd, obstacles, heavyAxes, lockedTiles, maxPathLen, rng, usedBoards, avoidLockPositions = null) {
   const obsSet = new Set(obstacles);
   const hasLock = lockedTiles.length > 0;
   const lockedVal = hasLock ? lockedTiles[0] : -1;
 
-  for (let attempt = 0; attempt < 250; attempt++) {
+  for (let attempt = 0; attempt < 360; attempt++) {
     const b = makeSolvedBoard(size, obstacles);
     let [ex, ey] = [size - 1, size - 1];
     let prevEmpty = [-1, -1];
@@ -395,21 +406,16 @@ function generateScrambledBoard(size, targetMd, minMd, maxMd, obstacles, heavyAx
     };
 
     if (hasLock) {
-      // Phase 1: move freely (can move lockedVal) for a small number of steps,
-      // then ensure reqVal = lockedVal - 1 is at its solved slot reqVal - 1.
-      // Actually simplest guaranteed way:
-      // In Phase 1, do steps WITHOUT moving reqVal (so reqVal stays at reqVal - 1!),
-      // while moving other tiles including lockedVal!
+      // Phase 1: move freely (can move lockedVal to varied cells!) while keeping reqVal at its solved slot
       const reqVal = lockedVal - 1;
-      const p1Steps = Math.max(4, Math.floor(targetMd * 0.45));
+      const p1Steps = Math.max(6, Math.floor(targetMd * (0.35 + rng() * 0.35)));
       for (let s = 0; s < p1Steps; s++) {
         if (!doStep(reqVal, 1)) break;
       }
-      // Phase 2: now freeze lockedVal, and allow reqVal to move!
-      // Keep stepping until reqVal is NOT at reqVal - 1 and MD is near targetMd.
-      const maxTotalSteps = Math.min(maxPathLen, Math.max(targetMd * 2 + 12, 35));
+      // Phase 2: freeze lockedVal and scramble reqVal away until neither unlock condition holds
+      const maxTotalSteps = Math.min(maxPathLen, Math.max(targetMd * 2 + 14, 38));
       let bestSnapshot = null;
-      let bestDiff = 9999;
+      let bestScore = 999999;
 
       for (let s = 0; s < maxTotalSteps; s++) {
         const curMd = manhattan(b, size);
@@ -417,17 +423,21 @@ function generateScrambledBoard(size, targetMd, minMd, maxMd, obstacles, heavyAx
         if (!doStep(lockedVal, dir)) break;
 
         const md = manhattan(b, size);
-        if (b[reqVal - 1] !== reqVal && md >= minMd && md <= maxMd) {
-          const diff = Math.abs(md - targetMd);
-          if (diff < bestDiff) {
-            bestDiff = diff;
+        if (!isLockReqMet(b, size, lockedVal) && md >= minMd && md <= maxMd) {
+          const lPos = b.indexOf(lockedVal);
+          const posPenalty = (avoidLockPositions && avoidLockPositions.has(lPos)) ? (attempt < 240 ? 100 : 8) : 0;
+          const score = Math.abs(md - targetMd) + posPenalty;
+          if (score < bestScore) {
+            bestScore = score;
             bestSnapshot = { board: b.slice(), revMoves: revMoves.slice(), md };
-            if (diff === 0 && revMoves.length >= targetMd) break;
+            if (score === 0 && revMoves.length >= targetMd) break;
           }
         }
       }
 
-      if (bestSnapshot) {
+        if (bestSnapshot) {
+          const lPos = bestSnapshot.board.indexOf(lockedVal);
+          if (attempt < 40 && avoidLockPositions && avoidLockPositions.has(lPos)) continue;
         const bk = boardKey(bestSnapshot.board);
         if (usedBoards.has(bk)) continue;
         const mods = {};
@@ -504,6 +514,12 @@ function generateMode(mode) {
   // ---------------- Ch.1 Kim (3x3, 30 levels) ----------------
   const kimLevels = [];
   const bfsKim = get3x3BfsByDist([]);
+  const kimLockPosCount = new Map();
+  let kimLastLockPositions = new Set();
+  let kimEasyLockSeq = 0;
+  let kimHardPairSeq = 0;
+  let kimHardSingleSeq = 0;
+
   for (let lv = 1; lv <= 30; lv++) {
     const isRelief = lv % 6 === 0;
     const isBoss = lv === 30;
@@ -527,30 +543,50 @@ function generateMode(mode) {
     let chosen = null;
     const modifiers = {};
 
+    const scoreKimLockPos = (board, lockVals) => {
+      let pen = 0;
+      for (const v of lockVals) {
+        const p = board.indexOf(v);
+        if (kimLastLockPositions.has(p)) pen += 50;
+        pen += (kimLockPosCount.get(p) || 0) * 6;
+      }
+      return pen;
+    };
+
     if (tryDoubleLock) {
       const pairCandidates = [
+        [4, 7],
         [5, 8],
+        [4, 8],
         [6, 8],
         [5, 7],
-        [4, 7],
+        [4, 6],
       ];
-      const pair = pairCandidates[lv % pairCandidates.length];
+      const pair = pairCandidates[kimHardPairSeq++ % pairCandidates.length];
       for (let dOff = 0; dOff <= 4 && !chosen; dOff++) {
         const tryDists = dOff === 0 ? [targetOpt - 2] : [targetOpt - 2 - dOff, targetOpt - 2 + dOff];
         for (const d of tryDists) {
           const keys = bfsKim.byDist.get(d);
           if (!keys || keys.length === 0) continue;
+          // Sample up to 160 candidates and sort by lowest lock-position repetition BEFORE running BFS
           const startIdx = Math.floor(rng() * keys.length);
-          for (let tries = 0; tries < Math.min(120, keys.length); tries++) {
+          const sample = [];
+          const limit = Math.min(160, keys.length);
+          for (let tries = 0; tries < limit; tries++) {
             const k = keys[(startIdx + tries) % keys.length];
             if (usedBoards.has(`kim|${k}`)) continue;
             const b = bfsKim.visited.get(k).board;
-            const res = exactForwardBfs3x3WithLocks(b, pair);
+            if (pair.some((v) => isLockReqMet(b, 3, v))) continue;
+            sample.push({ k, b, pen: scoreKimLockPos(b, pair) });
+          }
+          sample.sort((a, c) => a.pen - c.pen);
+          for (const item of sample.slice(0, 12)) {
+            const res = exactForwardBfs3x3WithLocks(item.b, pair, 65000);
             if (!res) continue;
             if (res.optMoves >= 14 && res.optMoves <= 24 && Math.abs(res.optMoves - targetOpt) <= 2) {
-              chosen = { board: b.slice(), optMoves: res.optMoves, solution_path: res.solutionPath };
+              chosen = { board: item.b.slice(), optMoves: res.optMoves, solution_path: res.solutionPath };
               modifiers.locked_tiles = pair.slice();
-              usedBoards.add(`kim|${k}`);
+              usedBoards.add(`kim|${item.k}`);
               break;
             }
           }
@@ -560,26 +596,36 @@ function generateMode(mode) {
     }
 
     if (useLock && !chosen) {
-      const lockCandidates = [5, 6, 7, 8];
-      const lockedVal = lockCandidates[lv % lockCandidates.length];
+      const lockCandidates = isHard ? [4, 5, 6, 7, 8] : [4, 5, 6, 7];
+      const lockedVal = isHard
+        ? lockCandidates[kimHardSingleSeq++ % lockCandidates.length]
+        : lockCandidates[kimEasyLockSeq++ % lockCandidates.length];
       const maxOpt = isHard ? 24 : 12;
       const minOpt = isHard ? 14 : 2;
+      const maxDiff = isHard ? 2 : 1;
       for (let dOff = 0; dOff <= 6 && !chosen; dOff++) {
         const tryDists = dOff === 0 ? [targetOpt] : [targetOpt - dOff, targetOpt + dOff];
         for (const d of tryDists) {
           const keys = bfsKim.byDist.get(d);
           if (!keys || keys.length === 0) continue;
           const startIdx = Math.floor(rng() * keys.length);
-          for (let tries = 0; tries < Math.min(120, keys.length); tries++) {
+          const sample = [];
+          const limit = Math.min(200, keys.length);
+          for (let tries = 0; tries < limit; tries++) {
             const k = keys[(startIdx + tries) % keys.length];
             if (usedBoards.has(`kim|${k}`)) continue;
             const b = bfsKim.visited.get(k).board;
-            const res = exactForwardBfs3x3WithLock(b, lockedVal);
+            if (isLockReqMet(b, 3, lockedVal)) continue;
+            sample.push({ k, b, pen: scoreKimLockPos(b, [lockedVal]) });
+          }
+          sample.sort((a, c) => a.pen - c.pen);
+          for (const item of sample.slice(0, 14)) {
+            const res = exactForwardBfs3x3WithLocks(item.b, [lockedVal], 65000);
             if (!res) continue;
-            if (res.optMoves >= minOpt && res.optMoves <= maxOpt && Math.abs(res.optMoves - targetOpt) <= 1) {
-              chosen = { board: b.slice(), optMoves: res.optMoves, solution_path: res.solutionPath };
+            if (res.optMoves >= minOpt && res.optMoves <= maxOpt && Math.abs(res.optMoves - targetOpt) <= maxDiff) {
+              chosen = { board: item.b.slice(), optMoves: res.optMoves, solution_path: res.solutionPath };
               modifiers.locked_tiles = [lockedVal];
-              usedBoards.add(`kim|${k}`);
+              usedBoards.add(`kim|${item.k}`);
               break;
             }
           }
@@ -602,6 +648,15 @@ function generateMode(mode) {
       }
     }
 
+    if (modifiers.locked_tiles) {
+      kimLastLockPositions = new Set();
+      for (const v of modifiers.locked_tiles) {
+        const p = chosen.board.indexOf(v);
+        kimLastLockPositions.add(p);
+        kimLockPosCount.set(p, (kimLockPosCount.get(p) || 0) + 1);
+      }
+    }
+
     const ver = verifySolution(chosen.board, 3, modifiers, chosen.solution_path);
     if (!ver.ok) throw new Error(`Kim ${mode} lv ${lv} invalid: ${ver.reason}`);
 
@@ -621,6 +676,9 @@ function generateMode(mode) {
 
   // ---------------- Ch.2 Moc (Easy: 3x3, Hard: 4x4, 35 levels) ----------------
   const mocLevels = [];
+  const mocHardObsPool = [0, 3, 12, 1, 2, 4, 8];
+  const mocEasyObsPool = [0, 2, 6];
+  let mocEasyObsSeq = 0;
   for (let lv = 1; lv <= 35; lv++) {
     const isRelief = lv % 6 === 0;
     const isBoss = lv === 35;
@@ -632,7 +690,7 @@ function generateMode(mode) {
       const maxMd = 28;
       const base = 19.0 + t * 7.2;
       const targetMd = clamp(Math.round(base * sw), minMd, maxMd);
-      const obstacles = lv % 2 === 0 ? [0] : [3];
+      const obstacles = [mocHardObsPool[(lv - 1) % mocHardObsPool.length]];
       const res = generateScrambledBoard(4, targetMd, minMd, maxMd, obstacles, {}, [], 110, rng, usedBoards);
       const par = Math.floor(res.md * 1.45) + 7;
       mocLevels.push({
@@ -651,7 +709,7 @@ function generateMode(mode) {
       const targetOpt = clamp(Math.round(base * sw), 10, 17);
 
       const hasObs = lv >= 5 && !isRelief;
-      const obstacles = hasObs ? (lv % 2 === 0 ? [0] : [2]) : [];
+      const obstacles = hasObs ? [mocEasyObsPool[mocEasyObsSeq++ % mocEasyObsPool.length]] : [];
       const bfsMoc = get3x3BfsByDist(obstacles);
 
       let chosen = null;
@@ -693,6 +751,8 @@ function generateMode(mode) {
 
   // ---------------- Ch.3 Thuy (4x4, 35 levels) ----------------
   const thuyLevels = [];
+  const thuyRecentLockPos = [];
+  let thuyLockSeq = 0;
   for (let lv = 1; lv <= 35; lv++) {
     const isRelief = lv % 6 === 0;
     const isBoss = lv === 35;
@@ -706,11 +766,16 @@ function generateMode(mode) {
 
     let lockedTiles = [];
     if (isHard && lv >= 8 && lv % 3 === 0) {
-      const lockPool = [9, 10, 11, 13, 14];
-      lockedTiles = [lockPool[lv % lockPool.length]];
+      const lockPool = [5, 6, 7, 9, 10, 11, 13, 14, 15];
+      lockedTiles = [lockPool[thuyLockSeq++ % lockPool.length]];
     }
 
-    const res = generateScrambledBoard(4, targetMd, minMd, maxMd, [], {}, lockedTiles, 125, rng, usedBoards);
+    const avoidSet = new Set(thuyRecentLockPos);
+    const res = generateScrambledBoard(4, targetMd, minMd, maxMd, [], {}, lockedTiles, 125, rng, usedBoards, avoidSet);
+    if (lockedTiles.length > 0) {
+      thuyRecentLockPos.push(res.board.indexOf(lockedTiles[0]));
+      if (thuyRecentLockPos.length > 4) thuyRecentLockPos.shift();
+    }
     const par = Math.floor(res.md * 1.45) + 7;
     const modifiers = { ice_slide: true };
     if (lockedTiles.length > 0) modifiers.locked_tiles = lockedTiles;
@@ -728,8 +793,13 @@ function generateMode(mode) {
     });
   }
 
-  // ---------------- Ch.4 Hoa (Easy: 4x4 w/ move_limit, Hard: 5x5 no limit, 40 levels) ----------------
+  // ---------------- Ch.4 Hoa (Easy: 4x4, Hard: 5x5, 40 levels) ----------------
   const hoaLevels = [];
+  const hoaObsPool = [0, 4, 20, 1, 3, 5, 10];
+  const hoaLockPool = [6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23];
+  const hoaRecentLockPos = [];
+  let hoaObsSeq = 0;
+  let hoaLockSeq = 0;
   for (let lv = 1; lv <= 40; lv++) {
     const isRelief = lv % 6 === 0;
     const isBoss = lv === 40;
@@ -744,25 +814,34 @@ function generateMode(mode) {
 
       let obstacles = [];
       let lockedTiles = [];
-      const lockPool = [12, 13, 14, 18, 19];
+      const pickSafeLock = () => {
+        for (let tries = 0; tries < hoaLockPool.length; tries++) {
+          const cand = hoaLockPool[(hoaLockSeq + tries) % hoaLockPool.length];
+          if (!obstacles.includes(cand - 1) && !obstacles.includes(cand - 2)) {
+            hoaLockSeq = (hoaLockSeq + tries + 1) % hoaLockPool.length;
+            return cand;
+          }
+        }
+        return 13;
+      };
+
       if (isRelief) {
         if (lv % 12 === 0) {
-          obstacles = [0];
+          obstacles = [hoaObsPool[hoaObsSeq++ % hoaObsPool.length]];
         } else {
-          lockedTiles = [lockPool[lv % lockPool.length]];
+          lockedTiles = [pickSafeLock()];
         }
-      } else if (lv % 3 === 1) {
-        obstacles = [0];
-        lockedTiles = [lockPool[lv % lockPool.length]];
-      } else if (lv % 3 === 2) {
-        obstacles = [4];
-        lockedTiles = [lockPool[(lv + 2) % lockPool.length]];
       } else {
-        obstacles = lv % 2 === 0 ? [0] : [4];
-        lockedTiles = [lockPool[(lv + 1) % lockPool.length]];
+        obstacles = [hoaObsPool[hoaObsSeq++ % hoaObsPool.length]];
+        lockedTiles = [pickSafeLock()];
       }
 
-      const res = generateScrambledBoard(5, targetMd, minMd, maxMd, obstacles, {}, lockedTiles, 145, rng, usedBoards);
+      const avoidSet = new Set(hoaRecentLockPos);
+      const res = generateScrambledBoard(5, targetMd, minMd, maxMd, obstacles, {}, lockedTiles, 145, rng, usedBoards, avoidSet);
+      if (lockedTiles.length > 0) {
+        hoaRecentLockPos.push(res.board.indexOf(lockedTiles[0]));
+        if (hoaRecentLockPos.length > 5) hoaRecentLockPos.shift();
+      }
       const par = Math.floor(res.md * 1.45) + 10;
       const modifiers = {};
       if (obstacles.length > 0) modifiers.obstacles = obstacles;
@@ -796,10 +875,6 @@ function generateMode(mode) {
       const res = generateScrambledBoard(4, targetMd, minMd, maxMd, [], {}, [], maxPath, rng, usedBoards);
       const par = Math.floor(res.md * 1.45) + 7;
       const modifiers = {};
-      if (!isRelief) {
-        const mult = isBoss ? 2.15 : 2.35;
-        modifiers.move_limit = Math.max(res.solution_path.length + 8, Math.floor(par * mult) + 24);
-      }
 
       hoaLevels.push({
         level: lv,
@@ -817,6 +892,12 @@ function generateMode(mode) {
 
   // ---------------- Ch.5 Tho (5x5, 40 levels) ----------------
   const thoLevels = [];
+  const thoHardHPoll = [7, 8, 9, 12, 13, 14, 17, 18, 19, 22];
+  const thoHardVPoll = [11, 16, 17, 18, 19, 14, 9, 12, 8, 13];
+  const thoEasyPool = [7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 22];
+  let thoHSeq = 0;
+  let thoVSeq = 0;
+  let thoEasySeq = 0;
   for (let lv = 1; lv <= 40; lv++) {
     const isRelief = lv % 6 === 0;
     const isBoss = lv === 40;
@@ -830,22 +911,22 @@ function generateMode(mode) {
 
     const heavyAxes = {};
     if (isHard) {
-      const hTiles = [7, 8, 12, 13];
-      heavyAxes[String(hTiles[lv % hTiles.length])] = "H";
+      const hTile = thoHardHPoll[thoHSeq++ % thoHardHPoll.length];
+      heavyAxes[String(hTile)] = "H";
       if (!isRelief) {
-        const vTiles = [17, 18, 9, 14];
-        for (const vt of vTiles) {
+        for (let tries = 0; tries < thoHardVPoll.length; tries++) {
+          const vt = thoHardVPoll[(thoVSeq + tries) % thoHardVPoll.length];
           if (!heavyAxes[String(vt)]) {
             heavyAxes[String(vt)] = "V";
+            thoVSeq = (thoVSeq + tries + 1) % thoHardVPoll.length;
             break;
           }
         }
       }
     } else {
       if (lv >= 5 && !isRelief) {
-        const tiles = [7, 8, 12, 13, 17, 18];
-        const chosenTile = tiles[lv % tiles.length];
-        heavyAxes[String(chosenTile)] = lv % 2 === 0 ? "H" : "V";
+        const chosenTile = thoEasyPool[thoEasySeq++ % thoEasyPool.length];
+        heavyAxes[String(chosenTile)] = thoEasySeq % 2 === 0 ? "H" : "V";
       }
     }
 
@@ -870,6 +951,16 @@ function generateMode(mode) {
 
   // ---------------- Ch.6 Trai Dat (5x5, 40 levels) ----------------
   const traiDatLevels = [];
+  const tdObsPool = [0, 4, 20, 1, 3, 5];
+  const tdHPool = [7, 8, 9, 12, 13, 14, 17, 18, 19];
+  const tdVPool = [12, 13, 14, 17, 18, 19, 8, 9, 11, 16];
+  const tdLockPool = [6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23];
+  const tdRecentLockPos = [];
+  let tdObsSeq = 0;
+  let tdHSeq = 0;
+  let tdVSeq = 0;
+  let tdLockSeq = 0;
+
   for (let lv = 1; lv <= 40; lv++) {
     const isRelief = lv % 6 === 0;
     const isBoss = lv === 40;
@@ -885,34 +976,65 @@ function generateMode(mode) {
     const heavyAxes = {};
     let lockedTiles = [];
 
-    if (isHard) {
-      // Full Five-Elements convergence: obstacles + 2 heavy_axes + safe locked_tiles (no move_limit!)
-      obstacles = lv % 2 === 0 ? [0] : [4];
-      const hTile = lv % 2 === 0 ? 8 : 7;
-      heavyAxes[String(hTile)] = "H";
-      const vTile = lv % 2 === 0 ? 17 : 18;
-      heavyAxes[String(vTile)] = "V";
-      const lockPool = [13, 14, 19, 12];
-      for (const cand of lockPool) {
-        if (!obstacles.includes(cand - 1) && !obstacles.includes(cand - 2) && !heavyAxes[String(cand)]) {
-          lockedTiles = [cand];
-          break;
+    const obsConflictH = (tileVal) => {
+      const r = Math.floor((tileVal - 1) / 5);
+      return obstacles.some((o) => Math.floor(o / 5) === r);
+    };
+    const obsConflictV = (tileVal) => {
+      const c = (tileVal - 1) % 5;
+      return obstacles.some((o) => (o % 5) === c);
+    };
+    const pickH = () => {
+      for (let tries = 0; tries < tdHPool.length; tries++) {
+        const cand = tdHPool[(tdHSeq + tries) % tdHPool.length];
+        if (!obstacles.includes(cand - 1) && !obsConflictH(cand) && !heavyAxes[String(cand)]) {
+          tdHSeq = (tdHSeq + tries + 1) % tdHPool.length;
+          return cand;
         }
       }
+      return 13;
+    };
+    const pickV = () => {
+      for (let tries = 0; tries < tdVPool.length; tries++) {
+        const cand = tdVPool[(tdVSeq + tries) % tdVPool.length];
+        if (!obstacles.includes(cand - 1) && !obsConflictV(cand) && !heavyAxes[String(cand)]) {
+          tdVSeq = (tdVSeq + tries + 1) % tdVPool.length;
+          return cand;
+        }
+      }
+      return 18;
+    };
+    const pickLock = () => {
+      for (let tries = 0; tries < tdLockPool.length; tries++) {
+        const cand = tdLockPool[(tdLockSeq + tries) % tdLockPool.length];
+        if (!obstacles.includes(cand - 1) && !obstacles.includes(cand - 2) && !heavyAxes[String(cand)]) {
+          tdLockSeq = (tdLockSeq + tries + 1) % tdLockPool.length;
+          return cand;
+        }
+      }
+      return 13;
+    };
+
+    if (isHard) {
+      // Full Five-Elements convergence: varied obstacles + 2 varied heavy_axes + varied locked_tiles
+      obstacles = [tdObsPool[tdObsSeq++ % tdObsPool.length]];
+      heavyAxes[String(pickH())] = "H";
+      heavyAxes[String(pickV())] = "V";
+      lockedTiles = [pickLock()];
     } else {
-      // Easy: cleanly alternate 1-2 mechanics
+      // Easy: cleanly alternate 1-2 varied mechanics
       const phase = lv % 3;
       if (isRelief) {
-        obstacles = lv % 12 === 0 ? [0] : [4];
+        obstacles = [tdObsPool[tdObsSeq++ % tdObsPool.length]];
       } else if (phase === 1) {
-        obstacles = [0];
-        heavyAxes["8"] = "H";
+        obstacles = [tdObsPool[tdObsSeq++ % tdObsPool.length]];
+        heavyAxes[String(pickH())] = "H";
       } else if (phase === 2) {
-        heavyAxes["12"] = "V";
-        lockedTiles = [14];
+        heavyAxes[String(pickV())] = "V";
+        lockedTiles = [pickLock()];
       } else {
-        obstacles = [4];
-        lockedTiles = [13];
+        obstacles = [tdObsPool[tdObsSeq++ % tdObsPool.length]];
+        lockedTiles = [pickLock()];
       }
     }
 
@@ -927,18 +1049,18 @@ function generateMode(mode) {
       maxPath = Math.max(45, Math.floor(estLimit * 0.85));
     }
 
-    const res = generateScrambledBoard(5, targetMd, minMd, maxMd, obstacles, heavyAxes, lockedTiles, maxPath, rng, usedBoards);
+    const avoidSet = new Set(tdRecentLockPos);
+    const res = generateScrambledBoard(5, targetMd, minMd, maxMd, obstacles, heavyAxes, lockedTiles, maxPath, rng, usedBoards, avoidSet);
+    if (lockedTiles.length > 0) {
+      tdRecentLockPos.push(res.board.indexOf(lockedTiles[0]));
+      if (tdRecentLockPos.length > 5) tdRecentLockPos.shift();
+    }
     const par = Math.floor(res.md * 1.45) + 10;
 
     const modifiers = {};
     if (obstacles.length > 0) modifiers.obstacles = obstacles;
     if (Object.keys(heavyAxes).length > 0) modifiers.heavy_axes = heavyAxes;
     if (lockedTiles.length > 0) modifiers.locked_tiles = lockedTiles;
-
-    if (!isHard && lv >= 6 && !isRelief) {
-      const mult = isBoss ? 2.15 : 2.35;
-      modifiers.move_limit = Math.max(res.solution_path.length + 10, Math.floor(par * mult) + 32);
-    }
 
     traiDatLevels.push({
       level: lv,

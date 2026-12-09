@@ -408,7 +408,7 @@ theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_blue")
 theme_override_styles/hover = SubResource("StyleBoxTexture_blue")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_blue_pressed")
-text = "✨ Hồi Sinh Hành Tinh Băng"
+text = "Hồi Sinh Hành Tinh Băng"
 
 [node name="ContinueBtn" type="Button" parent="SafeMargin/VBox/BottomBar"]
 custom_minimum_size = Vector2(540, 128)

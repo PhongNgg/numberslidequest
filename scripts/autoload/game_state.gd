@@ -23,10 +23,11 @@ const PLANET_META: Dictionary = {
 		"ribbon_arch_ratio": 0.14,
 		"name": "Hành tinh Kim",
 		"subtitle": "Khởi đầu cơ khí ánh kim",
-		"mechanic_desc": "Khối 🔒 sẽ tự mở khóa ngay khi khối số liền trước nó vào đúng chỗ",
+		"mechanic_desc": "Khối Khóa Kim tự mở khi khối số liền trước vào đúng vị trí đích",
 		"guide_title": "HƯỚNG DẪN — HÀNH TINH KIM",
-		"guide_body": "• Chạm hoặc vuốt để trượt 1 hoặc cả hàng/cột khối số về đúng thứ tự từ 1 đến cuối.
-• Luật Kim: Khối có biểu tượng 🔒 đang bị khóa chặt. Hãy đưa khối số nhỏ hơn liền kề (ví dụ số 4 để mở khóa số 5) về đúng vị trí đích để phá khóa!",
+		"guide_body": "[color=#FFE699][b]Mục tiêu:[/b][/color] Xếp các số từ [b]1 đến 8[/b] theo thứ tự (trái sang phải, trên xuống dưới).
+[color=#80E8FF][b]Cách trượt:[/b][/color] Chạm vào khối cùng hàng hoặc cột với ô trống để trượt.
+[color=#FFE699][b]Khối bị khóa:[/b][/color] Mở khi bạn đặt số đứng trước nó (VD: số [b]4[/b] mở số [b]5[/b]) [b]ngay bên trái khối khóa[/b] hoặc về [b]đúng ô của nó[/b]. Chạm khối khóa để xem gợi ý!",
 		"key_name": "Chìa Khóa Hành Tinh Kim",
 		"frame_color": Color(0.78, 0.58, 0.22),
 		"tray_color": Color(0.18, 0.14, 0.09),
@@ -58,10 +59,11 @@ const PLANET_META: Dictionary = {
 		"ribbon_arch_ratio": 0.0,
 		"name": "Hành tinh Mộc",
 		"subtitle": "Khu rừng phát sáng cổ thụ",
-		"mechanic_desc": "Ô gốc cây ✕ đứng cố định — hãy trượt vòng khéo léo quanh chúng",
+		"mechanic_desc": "Ô khung gỗ đan chéo đứng cố định — hãy trượt vòng khéo léo quanh chúng",
 		"guide_title": "HƯỚNG DẪN — HÀNH TINH MỘC",
-		"guide_body": "• Những ô mang ký hiệu ✕ là Gốc Cây Cổ Thụ cắm sâu xuống bàn cờ, không thể dịch chuyển.
-• Hãy tận dụng khoảng trống xung quanh để luồn các khối số vòng qua gốc cây và xếp đúng vị trí.",
+		"guide_body": "[color=#FFE699][b]Mục tiêu:[/b][/color] Xếp các khối số theo thứ tự từ trái sang phải, trên xuống dưới.
+[color=#80E8FF][b]Ô gỗ cố định:[/b][/color] Ô có khung gỗ đan chéo đứng yên hoàn toàn, không thể trượt qua.
+[color=#FFE699][b]Mẹo:[/b][/color] Hãy trượt các khối số đi vòng quanh ô gỗ để đưa về đúng vị trí.",
 		"key_name": "Chìa Khóa Hành Tinh Mộc",
 		"frame_color": Color(0.45, 0.29, 0.15),
 		"tray_color": Color(0.16, 0.11, 0.06),
@@ -95,8 +97,9 @@ const PLANET_META: Dictionary = {
 		"subtitle": "Quần đảo pha lê lam ngọc",
 		"mechanic_desc": "Mặt băng trơn đẩy trượt cực nhanh cả dãy khối theo dòng nước",
 		"guide_title": "HƯỚNG DẪN — HÀNH TINH THỦY",
-		"guide_body": "• Bàn cờ 4×4 trên mặt nước băng trơn mượt!
-• Luật Thủy: Khi đẩy một khối trên mặt băng, dòng nước sẽ cuốn cả dãy khối trượt mạnh cùng lúc — hãy tận dụng đà trượt để xếp nhanh từng hàng trên cùng trước.",
+		"guide_body": "[color=#FFE699][b]Bàn cờ 4×4:[/b][/color] Xếp các số từ [b]1 đến 15[/b] theo thứ tự, để trống góc dưới phải.
+[color=#80E8FF][b]Mặt băng trơn:[/b][/color] Chạm vào khối ở xa ô trống sẽ đẩy trượt nhanh cả dãy cùng lúc.
+[color=#FFE699][b]Mẹo:[/b][/color] Xếp xong hàng [b]1–2–3–4[/b] trước rồi mới xếp các hàng dưới.",
 		"key_name": "Chìa Khóa Hành Tinh Thủy",
 		"frame_color": Color(0.22, 0.68, 0.84),
 		"tray_color": Color(0.07, 0.22, 0.34),
@@ -128,10 +131,10 @@ const PLANET_META: Dictionary = {
 		"ribbon_arch_ratio": 0.0,
 		"name": "Hành tinh Hỏa",
 		"subtitle": "Lò luyện dung nham rực cháy",
-		"mechanic_desc": "Hoàn thành trong giới hạn bước đi trước khi dung nham quá nhiệt",
+		"mechanic_desc": "Bàn cờ 4×4 trên lò dung nham — trượt cả dãy khối thông minh để xếp nhanh",
 		"guide_title": "HƯỚNG DẪN — HÀNH TINH HỎA",
-		"guide_body": "• Sức nóng dung nham giới hạn số lượt di chuyển của bạn!
-• Mẹo: Mỗi lần trượt cả dãy 2–4 khối cùng lúc chỉ tính là 1 lượt đi duy nhất — hãy gom bước trượt thông minh để tiết kiệm lượt.",
+		"guide_body": "[color=#FFE699][b]Bàn cờ 4×4:[/b][/color] Xếp các số từ [b]1 đến 15[/b] theo đúng thứ tự — không giới hạn lượt đi!
+[color=#80E8FF][b]Mẹo giải nhanh:[/b][/color] Hãy xếp gọn [b]hàng trên cùng[/b] trước, sau đó xếp [b]cột bên trái[/b], phần còn lại sẽ rất dễ hoàn thành.",
 		"key_name": "Chìa Khóa Hành Tinh Hỏa",
 		"frame_color": Color(0.26, 0.22, 0.24),
 		"tray_color": Color(0.18, 0.06, 0.04),
@@ -163,10 +166,12 @@ const PLANET_META: Dictionary = {
 		"ribbon_arch_ratio": 0.0,
 		"name": "Hành tinh Thổ",
 		"subtitle": "Hẻm núi sa thạch cổ đại",
-		"mechanic_desc": "Đá nặng ⇄ chỉ trượt ngang và ⇅ chỉ trượt dọc — tính trước đường đi",
+		"mechanic_desc": "Đá Nặng mang mũi tên ngang chỉ trượt ngang, mũi tên dọc chỉ trượt dọc",
 		"guide_title": "HƯỚNG DẪN — HÀNH TINH THỔ",
-		"guide_body": "• Các phiến Đá Nặng cổ đại mang ký hiệu ⇄ chỉ trượt được theo phương NGANG, còn ⇅ chỉ trượt được theo phương DỌC.
-• Đừng đẩy ô trống vào hướng vuông góc với phiến đá — hãy mở đường đúng trục để vượt qua!",
+		"guide_body": "[color=#FFE699][b]Bàn cờ 5×5:[/b][/color] Xếp các số từ [b]1 đến 24[/b] theo đúng thứ tự.
+[color=#80E8FF][b]Đá Nặng 1 chiều:[/b][/color] Xem mũi tên ở góc trên phải của khối đá:
+• Mũi tên [b]NGANG[/b]: chỉ trượt trái / phải.
+• Mũi tên [b]DỌC[/b]: chỉ trượt lên / xuống.",
 		"key_name": "Chìa Khóa Hành Tinh Thổ",
 		"frame_color": Color(0.68, 0.50, 0.28),
 		"tray_color": Color(0.22, 0.15, 0.09),
@@ -198,10 +203,11 @@ const PLANET_META: Dictionary = {
 		"ribbon_arch_ratio": 0.0,
 		"name": "Trái Đất",
 		"subtitle": "Nơi Ngũ Hành hội tụ sự sống",
-		"mechanic_desc": "Hội tụ toàn bộ luật Ngũ Hành — mở khóa Quyền Năng Hồi Sinh",
+		"mechanic_desc": "Hội tụ các cơ chế Ngũ Hành — mở khóa Quyền Năng Hồi Sinh",
 		"guide_title": "HƯỚNG DẪN — TRÁI ĐẤT",
-		"guide_body": "• Chặng cuối hội tụ toàn bộ thử thách Ngũ Hành: Khối Khóa 🔒, Gốc Cây ✕, Đá Nặng ⇄/⇅ và Giới Hạn Lượt!
-• Làm đầy thanh năng lượng sự sống để Koro nhận Quyền Năng Hồi Sinh cho Hành tinh Băng.",
+		"guide_body": "[color=#FFE699][b]Chặng cuối 5×5:[/b][/color] Kết hợp các khối đặc biệt đã gặp ở 5 hành tinh trước:
+• [color=#FFE699][b]Khối khóa:[/b][/color] Đặt số đứng trước nó ngay bên trái hoặc về đúng ô để mở.
+• [color=#80E8FF][b]Ô gỗ:[/b][/color] Đứng yên cố định.   • [color=#FFE699][b]Đá mũi tên:[/b][/color] Chỉ trượt 1 chiều.",
 		"key_name": "Quyền Năng Hồi Sinh Sự Sống",
 		"frame_color": Color(0.90, 0.88, 0.84),
 		"tray_color": Color(0.24, 0.26, 0.30),
@@ -489,33 +495,43 @@ func complete_level(planet_id: String, level_num: int) -> Dictionary:
 	}
 
 
-const CHAPTER_KEY_POWER: Dictionary = {
+const CHALLENGE_CHAPTER_GUIDES: Dictionary = {
+	"kim": {
+		"title": "HƯỚNG DẪN — HÀNH TINH KIM",
+		"body": "[color=#FFE699][b]Bàn cờ 3×3 (Thử Thách):[/b][/color] Xếp số [b]1 đến 8[/b] theo thứ tự. Khối bị khóa xuất hiện ngay từ màn đầu!\n[color=#80E8FF][b]Cách mở khóa:[/b][/color] Đặt số đứng trước nó (VD: số [b]7[/b] mở số [b]8[/b]) [b]ngay bên trái khối khóa[/b] hoặc đưa về [b]đúng ô của nó[/b].\n[color=#FFE699][b]Mẹo:[/b][/color] Chạm khối khóa để làm sáng số cần xếp và ô đích!",
+	},
 	"moc": {
-		"title": "⚡ Chìa Kim",
-		"prompt": "⚡ Chạm nút Chìa Kim để tự trượt 6 bước và phá gốc cây ✕ cản đường!",
-		"toast": "⚡ Quyền năng Chìa Kim: Tự trượt liên hoàn & mở đường qua gốc cây!",
+		"title": "HƯỚNG DẪN — HÀNH TINH MỘC",
+		"body": "[color=#FFE699][b]Bàn cờ 4×4 (Thử Thách):[/b][/color] Xếp các khối số theo thứ tự từ trái sang phải, trên xuống dưới.\n[color=#80E8FF][b]Ô gỗ cố định:[/b][/color] Khung gỗ đan chéo đứng yên cố định, không thể trượt qua.\n[color=#FFE699][b]Mẹo:[/b][/color] Luồn các khối số vòng quanh ô gỗ để xếp gọn từng hàng và cột.",
 	},
 	"thuy": {
-		"title": "⚡ Chìa Mộc",
-		"prompt": "⚡ Chạm nút Chìa Mộc để dây leo tự động trượt liên thanh xếp khối!",
-		"toast": "⚡ Quyền năng Chìa Mộc: Các khối tự trượt liên thanh theo dòng chảy!",
+		"title": "HƯỚNG DẪN — HÀNH TINH THỦY",
+		"body": "[color=#FFE699][b]Bàn cờ 4×4 (Thử Thách):[/b][/color] Mặt băng trượt nhanh cả dãy, kèm thêm [b]Khối bị khóa[/b] ở các màn cao.\n[color=#80E8FF][b]Cách mở khóa:[/b][/color] Đặt số đứng trước khối khóa [b]ngay bên trái nó[/b] hoặc về [b]đúng ô đích[/b] (chạm khối khóa để xem gợi ý).\n[color=#FFE699][b]Mẹo:[/b][/color] Xếp hàng trên cùng trước để mở rộng khoảng trống.",
 	},
 	"hoa": {
-		"title": "⚡ Chìa Thủy",
-		"prompt": "⚡ Chạm nút Chìa Thủy để hạ nhiệt (+12 lượt đi) và tự trượt 5 bước!",
-		"toast": "⚡ Quyền năng Chìa Thủy: +12 lượt đi & tự động trượt 5 bước!",
+		"title": "HƯỚNG DẪN — HÀNH TINH HỎA",
+		"body": "[color=#FFE699][b]Bàn cờ 5×5 (Thử Thách):[/b][/color] Không giới hạn lượt — kết hợp [b]Ô gỗ cố định[/b] và [b]Khối bị khóa[/b]!\n[color=#80E8FF][b]Cách chơi:[/b][/color] Trượt vòng qua ô gỗ; đặt số đứng trước [b]ngay bên trái khối khóa[/b] hoặc về [b]đúng ô[/b] để mở khóa.\n[color=#FFE699][b]Mẹo:[/b][/color] Chạm khối khóa để làm sáng số cần xếp và ô đích!",
 	},
 	"tho": {
-		"title": "⚡ Chìa Hỏa",
-		"prompt": "⚡ Chạm nút Chìa Hỏa để nung chảy giải phóng trục mọi Đá Nặng ⇄/⇅!",
-		"toast": "⚡ Quyền năng Chìa Hỏa: Giải phóng toàn bộ Đá Nặng & tự trượt 4 bước!",
+		"title": "HƯỚNG DẪN — HÀNH TINH THỔ",
+		"body": "[color=#FFE699][b]Bàn cờ 5×5 (Thử Thách):[/b][/color] Có tới [b]2 Đá Nặng 1 chiều[/b] ngay từ màn đầu tiên!\n[color=#80E8FF][b]Luật Đá Nặng:[/b][/color] Xem mũi tên ở góc trên phải của khối đá:\n• Mũi tên [b]NGANG[/b]: chỉ trượt trái / phải.\n• Mũi tên [b]DỌC[/b]: chỉ trượt lên / xuống.",
 	},
 	"trai_dat": {
-		"title": "⚡ Tự Giải",
-		"prompt": "⚡ Hội tụ 5 Chìa Khóa! Chạm ⚡ để kích hoạt Ngũ Hành Tự Giải bàn cờ!",
-		"toast": "⚡ Ngũ Hành Hội Tụ: Các khối tự động trượt về vị trí hoàn hảo!",
+		"title": "HƯỚNG DẪN — TRÁI ĐẤT",
+		"body": "[color=#FFE699][b]Chặng cuối 5×5 (Thử Thách):[/b][/color] Hội tụ cả 3 thử thách khó nhất trên cùng bàn cờ:\n• [color=#FFE699][b]Khối khóa:[/b][/color] Đặt số đứng trước nó ngay bên trái hoặc về đúng ô để mở.\n• [color=#80E8FF][b]Ô gỗ:[/b][/color] Đứng yên cố định.   • [color=#FFE699][b]2 Đá mũi tên:[/b][/color] Chỉ trượt 1 chiều.",
 	},
 }
+
+
+func get_chapter_guide(planet_id: String, difficulty: String = "") -> Dictionary:
+	var mode := current_difficulty if difficulty.is_empty() else difficulty
+	if mode == DIFFICULTY_HARD and CHALLENGE_CHAPTER_GUIDES.has(planet_id):
+		return CHALLENGE_CHAPTER_GUIDES[planet_id]
+	var meta := get_planet_meta(planet_id)
+	return {
+		"title": str(meta.get("guide_title", "HƯỚNG DẪN")),
+		"body": str(meta.get("guide_body", "")),
+	}
 
 
 func get_surge_charges() -> int:
@@ -529,7 +545,3 @@ func consume_surge_charge() -> bool:
 	progress["surge_charges"] = c - 1
 	save_game()
 	return true
-
-
-func get_chapter_key_power(planet_id: String) -> Dictionary:
-	return CHAPTER_KEY_POWER.get(planet_id, {})

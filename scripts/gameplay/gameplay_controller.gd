@@ -12,6 +12,8 @@ extends Control
 @onready var sound_btn: Button = $HUD/SafeMargin/RootVBox/TopRow/SoundBtn
 @onready var mechanic_label: Label = $HUD/SafeMargin/RootVBox/MechanicHint
 @onready var bottom_dock: PanelContainer = $HUD/SafeMargin/RootVBox/BottomDock
+@onready var bottom_bar: HBoxContainer = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar
+@onready var guide_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/GuideCol/GuideBtn
 @onready var hint_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn
 @onready var hint_count_label: Label = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn/HintBadge/HintCountLabel
 @onready var auto_solve_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/AutoSolveCol/AutoSolveBtn
@@ -54,6 +56,8 @@ func _ready() -> void:
 	_koro_cheer_tex = load("res://assets/textures/02_characters_props/koro_celebrate.webp")
 	_sound_on_tex = load("res://assets/textures/02_icon_buttons/btn_icon_sound_on.webp")
 	_sound_off_tex = load("res://assets/textures/02_icon_buttons/btn_icon_sound_off.webp")
+	if _koro_idle_tex != null:
+		koro_sprite.offset = Vector2(0.0, float(_koro_idle_tex.get_height()) * 0.42)
 	_koro_base_pos = koro_sprite.position
 
 	_on_viewport_resized()
@@ -85,9 +89,30 @@ func _on_viewport_resized() -> void:
 	ResponsiveUI.apply_safe_and_responsive_margins(safe_margin, vp, 24, 28, 36)
 	ResponsiveUI.apply_adaptive_text_rules($HUD, vp)
 	_fit_chapter_label_to_ribbon()
+	_resize_bottom_hud_buttons(vp)
 	_adjust_camera_for_large_board()
 	if victory_panel != null and victory_panel.visible:
 		celebration_fx.sync_to_card(victory_card)
+
+
+func _resize_bottom_hud_buttons(vp: Viewport) -> void:
+	if vp == null or bottom_bar == null:
+		return
+	var vp_w := vp.get_visible_rect().size.x
+	var side_pad := float(safe_margin.get_theme_constant("margin_left")) + float(safe_margin.get_theme_constant("margin_right"))
+	var avail_w := maxf(480.0, vp_w - side_pad - 20.0)
+	var sep := clampi(int(round(avail_w * 0.012)), 8, 16)
+	bottom_bar.add_theme_constant_override("separation", sep)
+	var btn_sz := clampf(floor((avail_w - float(sep * 4)) / 5.0), 116.0, 188.0)
+	for b in [guide_btn, hint_btn, auto_solve_btn, undo_btn, reset_btn]:
+		if b != null:
+			b.custom_minimum_size = Vector2(btn_sz, btn_sz)
+
+
+func _position_koro_on_board_rim() -> void:
+	_koro_base_pos = Vector3(0.0, 0.24, board.get_top_rim_world_z())
+	koro_sprite.position = _koro_base_pos
+	_start_koro_idle_bob()
 
 
 func _adjust_camera_for_large_board() -> void:
@@ -135,9 +160,12 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 
 	var lvl_data := GameState.get_level_data(planet_id, level_num)
 	board.load_level(planet_id, lvl_data, animate)
+	_position_koro_on_board_rim()
 
-	if not GameState.has_seen_guide(planet_id):
-		_open_guide(planet_id)
+	var guide_key := _get_chapter_guide_key(planet_id)
+	if not GameState.has_seen_guide(guide_key):
+		if GameState.get_difficulty() != GameState.DIFFICULTY_EASY or not GameState.has_seen_guide(planet_id):
+			_open_guide(planet_id)
 
 
 var _current_ribbon_anchors: Array = [0.16, 0.30, 0.84, 0.70]
@@ -211,30 +239,34 @@ func _refresh_hint_button() -> void:
 const HUD_BUTTON_GUIDES: Dictionary = {
 	"hud_hint": {
 		"title": "NÚT GỢI Ý",
-		"body": "Chạm vào biểu tượng Bóng Đèn để làm nổi bật khối số tối ưu nhất cần trượt tiếp theo.\n\nNhấn thêm một lần nữa để sử dụng Gợi ý ngay bây giờ!",
+		"body": "[color=#FFE699][b]Gợi ý bước tiếp theo:[/b][/color]\nLàm sáng khối số nên trượt tiếp theo để đưa bàn cờ về đích.\n\n[color=#80E8FF]Nhấn thêm 1 lần nữa để dùng ngay![/color]",
 	},
 	"hud_auto_solve": {
 		"title": "NÚT TỰ GIẢI",
-		"body": "Chạm vào biểu tượng Tự Giải để Koro tự động trượt từng khối mượt mà đưa bàn cờ về đích hoàn hảo.\n\nNhấn thêm một lần nữa để kích hoạt Tự Giải!",
+		"body": "[color=#FFE699][b]Tự động giải màn:[/b][/color]\nKoro sẽ tự trượt từng khối một cho đến khi hoàn thành bàn cờ.\n\n[color=#80E8FF]Nhấn thêm 1 lần nữa để bắt đầu![/color]",
 	},
 	"hud_undo": {
 		"title": "NÚT HOÀN TÁC",
-		"body": "Chạm vào biểu tượng Mũi Tên Quay Lại để lùi lại bước trượt gần nhất khi bạn đi nhầm.\n\nNhấn thêm một lần nữa để hoàn tác nước đi!",
+		"body": "[color=#FFE699][b]Lùi lại 1 bước:[/b][/color]\nĐưa khối số quay về vị trí ngay trước đó nếu bạn trượt nhầm.\n\n[color=#80E8FF]Nhấn thêm 1 lần nữa để hoàn tác![/color]",
 	},
 	"hud_reset": {
 		"title": "NÚT LÀM LẠI",
-		"body": "Chạm vào biểu tượng Làm Lại để đưa toàn bộ bàn cờ về trạng thái ban đầu và thử lại từ đầu.\n\nNhấn thêm một lần nữa để đặt lại màn chơi!",
+		"body": "[color=#FFE699][b]Chơi lại từ đầu:[/b][/color]\nSắp xếp lại bàn cờ về trạng thái ban đầu của màn hiện tại.\n\n[color=#80E8FF]Nhấn thêm 1 lần nữa để làm lại![/color]",
 	},
 }
 
 
+func _get_chapter_guide_key(planet_id: String) -> String:
+	return "%s_%s" % [planet_id, GameState.get_difficulty()]
+
+
 func _open_guide(planet_id: String) -> void:
-	var meta := GameState.get_planet_meta(planet_id)
-	guide_title.text = str(meta.get("guide_title", "HƯỚNG DẪN"))
-	guide_body.text = str(meta.get("guide_body", ""))
+	var guide := GameState.get_chapter_guide(planet_id)
+	guide_title.text = str(guide.get("title", "HƯỚNG DẪN"))
+	guide_body.text = str(guide.get("body", ""))
 	close_guide_btn.text = "ĐÃ HIỂU, BẮT ĐẦU!"
 	guide_overlay.visible = true
-	GameState.mark_guide_seen(planet_id)
+	GameState.mark_guide_seen(_get_chapter_guide_key(planet_id))
 
 
 func _show_hud_guide_if_first_time(guide_key: String) -> bool:
@@ -261,7 +293,7 @@ func _start_koro_idle_bob() -> void:
 
 func _on_move_made(_moves: int, remaining_limit: int) -> void:
 	if remaining_limit >= 0 and not is_auto_solving:
-		mechanic_label.text = "🔥 Còn %d lượt trước khi dung nham tràn!" % remaining_limit
+		mechanic_label.text = "Còn %d lượt trước khi dung nham tràn!" % remaining_limit
 
 
 func _on_player_slid(tile_pos: Vector2i, chain_len: int) -> void:
@@ -304,7 +336,8 @@ func _on_board_solved(moves: int) -> void:
 		victory_title.set("text", "HOÀN THÀNH!")
 	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, Vector2(636.0, 196.0))
 	AudioManager.play_sfx("star", 1.16, -3.0)
-	victory_stats.text = "Hoàn thành sau %d lượt đi" % moves
+	victory_stats.visible = false
+	victory_stats.text = ""
 
 	if is_ending:
 		AudioManager.play_sfx("key", 1.0, -1.0)
@@ -452,7 +485,7 @@ func _on_close_guide_pressed() -> void:
 
 
 func _on_reset_pressed() -> void:
-	if is_auto_solving:
+	if is_auto_solving or not board.input_enabled:
 		return
 	if _show_hud_guide_if_first_time("hud_reset"):
 		return

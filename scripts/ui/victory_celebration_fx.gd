@@ -30,6 +30,7 @@ var _wave_timer: float = 0.0
 var _accent_color: Color = Color(1.0, 0.86, 0.38, 1.0)
 var _hero_center: Vector2 = Vector2(540.0, 340.0)
 var _card_rect_cached: Rect2 = Rect2(90.0, 380.0, 900.0, 1160.0)
+var _ray_strength: float = 1.0
 
 var _particles: Array[Dictionary] = []
 var _rings: Array[Dictionary] = []
@@ -79,8 +80,77 @@ func _make_sprite_rect(node_name: String, sz: Vector2) -> TextureRect:
 	return tr
 
 
+func play_level_clear_jump(start_screen_pos: Vector2, start_scale: float, accent: Color) -> void:
+	_prepare_common(null, accent, false, false)
+	_ray_strength = 0.0
+
+	_planet_rect.visible = false
+	_key_rect.visible = false
+	_koro_rect.visible = true
+	_koro_rect.texture = _koro_tex
+	var vp_w := maxf(get_viewport_rect().size.x, 720.0)
+	var koro_sz := minf(680.0, vp_w * 0.66)
+	_koro_rect.size = Vector2(koro_sz, koro_sz)
+	_koro_rect.pivot_offset = _koro_rect.size * 0.5
+
+	_update_anchor_geometry()
+	_layout_hero_sprites()
+
+	var end_center := _hero_center
+	var half_sz := _koro_rect.size * 0.5
+	var p0 := start_screen_pos
+	var p2 := end_center
+	# High graceful parabolic leap off the top of the 3D board toward screen center
+	var p1 := Vector2(lerpf(p0.x, p2.x, 0.5), minf(p0.y, p2.y) - maxf(140.0, vp_w * 0.16))
+
+	var s0 := clampf(start_scale, 0.18, 0.50)
+	_koro_rect.position = p0 - half_sz
+	_koro_rect.scale = Vector2(s0, s0)
+	_koro_rect.rotation_degrees = -6.0
+	_koro_rect.modulate.a = 1.0
+
+	# Takeoff sparkle puff right on the board rim where Koro launches
+	_spawn_ring(p0, 18.0, 115.0, Color(0.85, 0.96, 1.0, 1.0), 0.36, 4.5)
+	_spawn_confetti_burst(p0, 14, 260.0, 0.72)
+
+	var jump_dur := 0.46
+	var jump_tw := create_tween().set_parallel(true)
+	jump_tw.tween_method(func(t: float):
+		var u := 1.0 - t
+		var pt := (u * u) * p0 + (2.0 * u * t) * p1 + (t * t) * p2
+		_koro_rect.position = pt - half_sz,
+		0.0, 1.0, jump_dur
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# Grow smoothly to full hero size by the apex and HOLD that exact size (no shrink-back!)
+	jump_tw.tween_property(_koro_rect, "scale", Vector2.ONE, jump_dur * 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	jump_tw.tween_property(_koro_rect, "rotation_degrees", 0.0, jump_dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	jump_tw.tween_method(func(v: float): _ray_strength = v, 0.0, 1.0, jump_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_hero_tweens.append(jump_tw)
+
+	jump_tw.finished.connect(func():
+		if not _active or _is_planet_mode:
+			return
+		_koro_rect.scale = Vector2.ONE
+		# Big celebratory burst at full Koro size at screen center
+		_spawn_ring(_hero_center, 48.0, 340.0, _accent_color, 0.62, 8.5)
+		_spawn_ring(_hero_center, 28.0, 250.0, Color(0.85, 0.96, 1.0, 1.0), 0.48, 5.0)
+		_spawn_confetti_burst(_hero_center, 44, 560.0, 1.12)
+		_spawn_confetti_burst(_hero_center + Vector2(-220.0, -40.0), 16, 380.0, 0.92)
+		_spawn_confetti_burst(_hero_center + Vector2(220.0, -40.0), 16, 380.0, 0.92)
+
+		var final_pos := _hero_center - half_sz
+		var bob := create_tween().set_loops()
+		bob.tween_property(_koro_rect, "position:y", final_pos.y - 16.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		bob.parallel().tween_property(_koro_rect, "rotation_degrees", 4.5, 0.42).set_trans(Tween.TRANS_SINE)
+		bob.tween_property(_koro_rect, "position:y", final_pos.y + 4.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		bob.parallel().tween_property(_koro_rect, "rotation_degrees", -4.5, 0.42).set_trans(Tween.TRANS_SINE)
+		_hero_tweens.append(bob)
+	)
+
+
 func play_level_clear(card_node: Control, accent: Color) -> void:
 	_prepare_common(card_node, accent, false, false)
+	_ray_strength = 1.0
 
 	_planet_rect.visible = false
 	_key_rect.visible = false
@@ -115,15 +185,16 @@ func play_level_clear(card_node: Control, accent: Color) -> void:
 		_hero_tweens.append(bob)
 	)
 
-	_spawn_ring(_hero_center, 36.0, 250.0, _accent_color, 0.65, 7.0)
-	_spawn_ring(_hero_center, 24.0, 190.0, Color(0.85, 0.96, 1.0, 1.0), 0.50, 4.0)
-	_spawn_confetti_burst(_hero_center, 34, 480.0, 1.0)
-	_spawn_confetti_burst(Vector2(_card_rect_cached.position.x + 80.0, _card_rect_cached.position.y + 120.0), 14, 360.0, 0.85)
-	_spawn_confetti_burst(Vector2(_card_rect_cached.end.x - 80.0, _card_rect_cached.position.y + 120.0), 14, 360.0, 0.85)
+	_spawn_ring(_hero_center, 36.0, 260.0, _accent_color, 0.65, 7.0)
+	_spawn_ring(_hero_center, 24.0, 200.0, Color(0.85, 0.96, 1.0, 1.0), 0.50, 4.0)
+	_spawn_confetti_burst(_hero_center, 38, 500.0, 1.05)
+	_spawn_confetti_burst(_hero_center + Vector2(-190.0, -40.0), 14, 360.0, 0.88)
+	_spawn_confetti_burst(_hero_center + Vector2(190.0, -40.0), 14, 360.0, 0.88)
 
 
 func play_planet_clear(card_node: Control, planet_tex: Texture2D, accent: Color, is_ending: bool = false) -> void:
 	_prepare_common(card_node, accent, true, is_ending)
+	_ray_strength = 1.0
 
 	var use_combined_koro_key := (not is_ending) and _koro_receive_key_tex != null
 	var vp_w := maxf(get_viewport_rect().size.x, 720.0)
@@ -269,17 +340,18 @@ func _clear_tweens() -> void:
 
 func _update_anchor_geometry() -> void:
 	var vp := get_viewport_rect().size
-	if _target_card != null and is_instance_valid(_target_card) and _target_card.size.x > 10.0:
+	if _target_card != null and is_instance_valid(_target_card) and _target_card.visible and _target_card.size.x > 10.0:
 		_card_rect_cached = _target_card.get_rect()
+		# Position hero crest right on top of the popup card's upper rim, clamped safely inside viewport
+		var min_hero_y := maxf(_koro_rect.size.y * 0.5 + 16.0, 180.0)
+		var hero_y := clampf(_card_rect_cached.position.y - 68.0, min_hero_y, maxf(min_hero_y, vp.y * 0.36))
+		_hero_center = Vector2(_card_rect_cached.position.x + _card_rect_cached.size.x * 0.5, hero_y)
 	else:
-		var cw := minf(900.0, vp.x * 0.88)
-		var ch := minf(1160.0, vp.y * 0.62)
+		# Standalone Koro celebration (no popup card): center Koro hero right over the board
+		var cw := minf(840.0, vp.x * 0.84)
+		var ch := minf(840.0, vp.y * 0.50)
 		_card_rect_cached = Rect2((vp.x - cw) * 0.5, (vp.y - ch) * 0.5, cw, ch)
-
-	# Position hero crest right on top of the popup card's upper rim, clamped safely inside viewport
-	var min_hero_y := maxf(_koro_rect.size.y * 0.5 + 16.0, 180.0)
-	var hero_y := clampf(_card_rect_cached.position.y - 68.0, min_hero_y, maxf(min_hero_y, vp.y * 0.36))
-	_hero_center = Vector2(_card_rect_cached.position.x + _card_rect_cached.size.x * 0.5, hero_y)
+		_hero_center = Vector2(vp.x * 0.5, vp.y * 0.48)
 
 
 func _layout_hero_sprites() -> void:
@@ -389,26 +461,27 @@ func _draw() -> void:
 	var ray_count := 14 if _is_planet_mode else 10
 	var ray_outer := 260.0 if _is_planet_mode else 175.0
 	var ray_inner := 28.0
-	var ray_alpha := (0.28 if _is_planet_mode else 0.16) * (0.85 + 0.15 * sin(_elapsed * 3.2))
+	var ray_alpha := (0.28 if _is_planet_mode else 0.20) * (0.85 + 0.15 * sin(_elapsed * 3.2)) * _ray_strength
 	var base_rot := _elapsed * (0.42 if _is_planet_mode else 0.28)
 	var ray_col := Color(_accent_color.r, _accent_color.g, _accent_color.b, ray_alpha)
 	var ray_tip := Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.0)
 	var half_wedge := (TAU / float(ray_count)) * 0.24
 
-	for i in range(ray_count):
-		var a := base_rot + float(i) * (TAU / float(ray_count))
-		var p0 := _hero_center + Vector2(cos(a - half_wedge), sin(a - half_wedge)) * ray_inner
-		var p1 := _hero_center + Vector2(cos(a + half_wedge), sin(a + half_wedge)) * ray_inner
-		var p2 := _hero_center + Vector2(cos(a + half_wedge * 1.45), sin(a + half_wedge * 1.45)) * ray_outer
-		var p3 := _hero_center + Vector2(cos(a - half_wedge * 1.45), sin(a - half_wedge * 1.45)) * ray_outer
-		draw_polygon(
-			PackedVector2Array([p0, p1, p2, p3]),
-			PackedColorArray([ray_col, ray_col, ray_tip, ray_tip])
-		)
+	if _ray_strength > 0.01:
+		for i in range(ray_count):
+			var a := base_rot + float(i) * (TAU / float(ray_count))
+			var p0 := _hero_center + Vector2(cos(a - half_wedge), sin(a - half_wedge)) * ray_inner
+			var p1 := _hero_center + Vector2(cos(a + half_wedge), sin(a + half_wedge)) * ray_inner
+			var p2 := _hero_center + Vector2(cos(a + half_wedge * 1.45), sin(a + half_wedge * 1.45)) * ray_outer
+			var p3 := _hero_center + Vector2(cos(a - half_wedge * 1.45), sin(a - half_wedge * 1.45)) * ray_outer
+			draw_polygon(
+				PackedVector2Array([p0, p1, p2, p3]),
+				PackedColorArray([ray_col, ray_col, ray_tip, ray_tip])
+			)
 
-	# Soft radiant halo disk
-	draw_circle(_hero_center, 124.0 if _is_planet_mode else 86.0, Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.16))
-	draw_circle(_hero_center, 74.0 if _is_planet_mode else 52.0, Color(1.0, 0.98, 0.88, 0.18))
+		# Soft radiant halo disk
+		draw_circle(_hero_center, 124.0 if _is_planet_mode else 96.0, Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.18 * _ray_strength))
+		draw_circle(_hero_center, 74.0 if _is_planet_mode else 58.0, Color(1.0, 0.98, 0.88, 0.20 * _ray_strength))
 
 	# 2. Expanding shockwave rings
 	for r in _rings:

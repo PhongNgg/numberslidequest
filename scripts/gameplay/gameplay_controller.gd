@@ -26,7 +26,7 @@ extends Control
 @onready var close_guide_btn: Button = $HUD/GuideOverlay/Card/VBox/CloseGuideBtn
 
 @onready var ad_hint_overlay: Control = $HUD/AdHintOverlay
-@onready var victory_panel: Control = $HUD/VictoryOverlay
+@onready var victory_panel: ColorRect = $HUD/VictoryOverlay
 @onready var victory_card: Panel = $HUD/VictoryOverlay/Card
 @onready var victory_ribbon: TextureRect = $HUD/VictoryOverlay/Card/VBox/VictoryRibbon
 @onready var victory_title: Control = $HUD/VictoryOverlay/Card/VBox/VictoryRibbon/Title
@@ -46,6 +46,7 @@ var _koro_base_pos: Vector3
 var _koro_tween: Tween
 var _pending_ending: bool = false
 var _pending_planet_map: bool = false
+var _advance_gen: int = 0
 var cached_hint_path: Array[Vector2i] = []
 var is_auto_solving: bool = false
 
@@ -92,7 +93,7 @@ func _on_viewport_resized() -> void:
 	_resize_bottom_hud_buttons(vp)
 	_adjust_camera_for_large_board()
 	if victory_panel != null and victory_panel.visible:
-		celebration_fx.sync_to_card(victory_card)
+		celebration_fx.sync_to_card(victory_card if victory_card.visible else null)
 
 
 func _resize_bottom_hud_buttons(vp: Viewport) -> void:
@@ -129,17 +130,20 @@ func _adjust_camera_for_large_board() -> void:
 
 
 func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
+	_advance_gen += 1
 	is_auto_solving = false
 	cached_hint_path.clear()
 	_set_action_buttons_disabled(false)
 	GameState.current_planet_id = planet_id
 	GameState.current_level_num = level_num
 	victory_panel.visible = false
+	victory_card.visible = true
 	celebration_fx.stop_and_hide()
 	ad_hint_overlay.visible = false
 	_pending_ending = false
 	_pending_planet_map = false
 
+	koro_sprite.visible = true
 	koro_sprite.texture = _koro_idle_tex
 	var meta := GameState.get_planet_meta(planet_id)
 
@@ -319,6 +323,16 @@ func _on_board_solved(moves: int) -> void:
 	_update_key_energy_bar(GameState.current_planet_id)
 	_refresh_hint_button()
 
+	var is_ending := bool(result["triggered_ending"])
+	var is_planet_finished := bool(result["is_planet_finished"])
+	var accent: Color = meta.get("accent", Color(1.0, 0.86, 0.38))
+	AudioManager.play_sfx("star", 1.16, -3.0)
+
+	# Normal level clear (not chapter finale): Koro leaps off the board rim & blooms big at screen center, then auto-advances!
+	if not is_planet_finished and not is_ending:
+		_play_quick_level_celebration_and_advance(accent)
+		return
+
 	koro_sprite.texture = _koro_cheer_tex
 	if _koro_tween and _koro_tween.is_running():
 		_koro_tween.kill()
@@ -326,16 +340,11 @@ func _on_board_solved(moves: int) -> void:
 	jump.tween_property(koro_sprite, "position:y", _koro_base_pos.y + 0.60, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	jump.tween_property(koro_sprite, "position:y", _koro_base_pos.y, 0.26).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
-	var is_ending := bool(result["triggered_ending"])
-	var is_planet_finished := bool(result["is_planet_finished"])
 	if is_ending:
 		victory_title.set("text", "HỒI SINH!")
-	elif is_planet_finished:
-		victory_title.set("text", "CHIẾN THẮNG!")
 	else:
-		victory_title.set("text", "HOÀN THÀNH!")
+		victory_title.set("text", "CHIẾN THẮNG!")
 	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, Vector2(636.0, 196.0))
-	AudioManager.play_sfx("star", 1.16, -3.0)
 	victory_stats.visible = false
 	victory_stats.text = ""
 
@@ -345,16 +354,15 @@ func _on_board_solved(moves: int) -> void:
 		key_reward_label.text = "Nhận " + str(meta["key_name"]) + "!"
 		next_btn.text = "HỒI SINH HÀNH TINH BĂNG ▶"
 		_pending_ending = true
-	elif is_planet_finished:
+	else:
 		AudioManager.play_sfx("key", 1.0, -1.0)
 		key_reward_box.visible = true
 		key_reward_label.text = "Nhận " + str(meta["key_name"]) + "!"
 		next_btn.text = "ĐI TỚI HÀNH TINH KẾ TIẾP ▶"
 		_pending_planet_map = true
-	else:
-		key_reward_box.visible = false
-		next_btn.text = "TIẾP TỤC ▶"
 
+	victory_panel.color = Color(0.02, 0.04, 0.09, 0.76)
+	victory_card.visible = true
 	victory_panel.visible = true
 	call_deferred("_fit_victory_title")
 	victory_panel.modulate.a = 0.0
@@ -364,9 +372,83 @@ func _on_board_solved(moves: int) -> void:
 	popup_tw.tween_property(victory_panel, "modulate:a", 1.0, 0.24)
 	popup_tw.tween_property(victory_card, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-	var accent: Color = meta.get("accent", Color(1.0, 0.86, 0.38))
 	var planet_sprite_path: String = str(meta.get("planet_sprite", ""))
-	call_deferred("_play_victory_celebration_overlay", is_planet_finished or is_ending, is_ending, planet_sprite_path, accent)
+	call_deferred("_play_victory_celebration_overlay", true, is_ending, planet_sprite_path, accent)
+
+
+func _project_world_to_hud(world_pos: Vector3) -> Vector2:
+	var hud_pos := camera.unproject_position(world_pos)
+	var sub_vp := camera.get_viewport()
+	if sub_vp != null:
+		var container := sub_vp.get_parent() as Control
+		if container != null and sub_vp.size.x > 0 and sub_vp.size.y > 0:
+			hud_pos = container.global_position + Vector2(
+				hud_pos.x * (container.size.x / float(sub_vp.size.x)),
+				hud_pos.y * (container.size.y / float(sub_vp.size.y))
+			)
+	return hud_pos
+
+
+func _play_quick_level_celebration_and_advance(accent: Color) -> void:
+	_advance_gen += 1
+	var my_gen := _advance_gen
+	_set_action_buttons_disabled(true)
+
+	if _koro_tween and _koro_tween.is_running():
+		_koro_tween.kill()
+
+	# Project 3D Koro's exact visual center and on-screen height on the board rim for a seamless 3D -> 2D leap
+	var cam_up := camera.global_transform.basis.y.normalized()
+	var tex_h := float(_koro_idle_tex.get_height()) if _koro_idle_tex != null else 512.0
+	var koro_bottom_3d := koro_sprite.global_position
+	var koro_center_3d := koro_bottom_3d + cam_up * (koro_sprite.offset.y * koro_sprite.pixel_size)
+	var koro_top_3d := koro_bottom_3d + cam_up * (tex_h * koro_sprite.pixel_size)
+
+	var start_screen_pos := _project_world_to_hud(koro_center_3d)
+	var bottom_2d := _project_world_to_hud(koro_bottom_3d)
+	var top_2d := _project_world_to_hud(koro_top_3d)
+	var vp_w := maxf(get_viewport().get_visible_rect().size.x, 720.0)
+	var target_koro_sz := minf(680.0, vp_w * 0.66)
+	var start_px := clampf(absf(bottom_2d.y - top_2d.y), 110.0, 260.0)
+	var start_scale := clampf(start_px / maxf(1.0, target_koro_sz), 0.18, 0.48)
+
+	# Hide 3D Koro on the board rim the exact instant 2D celebrating Koro leaps off that spot
+	koro_sprite.visible = false
+
+	victory_card.visible = false
+	victory_panel.color = Color(0.02, 0.04, 0.09, 0.42)
+	victory_panel.modulate.a = 0.0
+	victory_panel.visible = true
+	create_tween().tween_property(victory_panel, "modulate:a", 1.0, 0.22)
+
+	celebration_fx.play_level_clear_jump(start_screen_pos, start_scale, accent)
+
+	await get_tree().create_timer(1.42).timeout
+	if not is_inside_tree() or my_gen != _advance_gen:
+		return
+
+	var fade_tw := create_tween()
+	fade_tw.tween_property(victory_panel, "modulate:a", 0.0, 0.22)
+	await fade_tw.finished
+	if not is_inside_tree() or my_gen != _advance_gen:
+		return
+
+	celebration_fx.stop_and_hide()
+	victory_panel.visible = false
+	victory_panel.modulate.a = 1.0
+	victory_card.visible = true
+	koro_sprite.visible = true
+
+	var next_lv := GameState.current_level_num + 1
+	var total := GameState.get_total_levels(GameState.current_planet_id)
+	if next_lv <= total:
+		_start_level(GameState.current_planet_id, next_lv, true)
+	else:
+		var cur_idx := GameState.PLANET_ORDER.find(GameState.current_planet_id)
+		if cur_idx >= 0 and cur_idx + 1 < GameState.PLANET_ORDER.size():
+			_start_level(GameState.PLANET_ORDER[cur_idx + 1], 1, true)
+		else:
+			SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
 
 
 func _play_victory_celebration_overlay(is_planet_clear: bool, is_ending: bool, planet_sprite_path: String, accent: Color) -> void:
@@ -390,6 +472,8 @@ func _on_board_failed() -> void:
 		return
 	cached_hint_path.clear()
 	celebration_fx.stop_and_hide()
+	victory_panel.color = Color(0.02, 0.04, 0.09, 0.76)
+	victory_card.visible = true
 	victory_card.scale = Vector2.ONE
 	victory_title.set("text", "HẾT LƯỢT ĐI!")
 	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, Vector2(636.0, 196.0))
@@ -494,6 +578,7 @@ func _on_reset_pressed() -> void:
 
 
 func _on_map_pressed() -> void:
+	_advance_gen += 1
 	is_auto_solving = false
 	board.is_auto_solving = false
 	cached_hint_path.clear()

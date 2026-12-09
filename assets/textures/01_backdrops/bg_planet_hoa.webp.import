@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxywqj1ujycyw"
-path="res://.godot/imported/bg_planet_hoa.webp-117131e3338f2b726dace36782a4bbdc.ctex"
+path.s3tc="res://.godot/imported/bg_planet_hoa.webp-117131e3338f2b726dace36782a4bbdc.s3tc.ctex"
+path.etc2="res://.godot/imported/bg_planet_hoa.webp-117131e3338f2b726dace36782a4bbdc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/01_backdrops/bg_planet_hoa.webp"
-dest_files=["res://.godot/imported/bg_planet_hoa.webp-117131e3338f2b726dace36782a4bbdc.ctex"]
+dest_files=["res://.godot/imported/bg_planet_hoa.webp-117131e3338f2b726dace36782a4bbdc.s3tc.ctex", "res://.godot/imported/bg_planet_hoa.webp-117131e3338f2b726dace36782a4bbdc.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

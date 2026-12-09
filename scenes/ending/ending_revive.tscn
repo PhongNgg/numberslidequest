@@ -1,10 +1,14 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/ending/ending_revive.gd" id="1_end"]
 [ext_resource type="Texture2D" path="res://assets/textures/01_backdrops/bg_ending_revived.webp" id="2_bg"]
 [ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/koro_celebrate.webp" id="3_koro"]
 [ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/seed_of_life.webp" id="4_seed"]
 [ext_resource type="Texture2D" path="res://assets/textures/04_story_map_victory_ribbons/ribbon_story_gold.webp" id="5_ribbon"]
+[ext_resource type="Theme" path="res://assets/themes/koro_alien_theme.tres" id="6_theme"]
+[ext_resource type="FontFile" path="res://assets/fonts/Tektur-ExtraBold.ttf" id="7_tektur"]
+[ext_resource type="FontFile" path="res://assets/fonts/Exo2-SemiBold.ttf" id="8_exo_semi"]
+[ext_resource type="FontFile" path="res://assets/fonts/ChakraPetch-Bold.ttf" id="9_chakra"]
 
 [sub_resource type="Environment" id="Environment_end"]
 background_mode = 1
@@ -143,14 +147,18 @@ stretch_mode = 0
 layout_mode = 1
 anchors_preset = 15
 anchor_left = 0.10
-anchor_top = 0.22
+anchor_top = 0.24
 anchor_right = 0.90
-anchor_bottom = 0.78
+anchor_bottom = 0.76
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.66, 1)
-theme_override_colors/font_outline_color = Color(0.10, 0.07, 0.04, 1)
-theme_override_constants/outline_size = 11
+theme_override_colors/font_color = Color(1, 0.902, 0.6, 1)
+theme_override_colors/font_shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+theme_override_colors/font_outline_color = Color(0.369, 0.263, 0.118, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 8
+theme_override_fonts/font = ExtResource("7_tektur")
 theme_override_font_sizes/font_size = 48
 text = "HÀNH TINH BĂNG HỒI SINH!"
 horizontal_alignment = 1
@@ -202,6 +210,7 @@ offset_right = -36.0
 offset_bottom = -64.0
 grow_horizontal = 2
 grow_vertical = 0
+theme = ExtResource("6_theme")
 theme_override_styles/panel = SubResource("StyleBoxFlat_banner")
 
 [node name="VBox" type="VBoxContainer" parent="UI/BannerPanel"]
@@ -211,13 +220,17 @@ theme_override_constants/separation = 20
 [node name="EpilogueLabel" type="RichTextLabel" parent="UI/BannerPanel/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_colors/default_color = Color(1, 0.99, 0.95, 1)
-theme_override_colors/font_shadow_color = Color(0.10, 0.06, 0.02, 0.85)
-theme_override_constants/shadow_offset_x = 2
+theme_override_colors/default_color = Color(0.949, 0.98, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.031, 0.071, 0.141, 0.69)
+theme_override_constants/shadow_offset_x = 0
 theme_override_constants/shadow_offset_y = 2
+theme_override_constants/line_separation = 4
+theme_override_fonts/normal_font = ExtResource("8_exo_semi")
 theme_override_font_sizes/normal_font_size = 33
 bbcode_enabled = true
 text = "[center]Hành tinh Băng đã hồi sinh rực rỡ![/center]"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="FinishBtn" type="Button" parent="UI/BannerPanel/VBox"]
 custom_minimum_size = Vector2(560, 96)
@@ -226,6 +239,7 @@ size_flags_horizontal = 4
 theme_override_colors/font_color = Color(0.24, 0.12, 0.02, 1)
 theme_override_colors/font_outline_color = Color(1, 0.96, 0.78, 0.85)
 theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("9_chakra")
 theme_override_font_sizes/font_size = 32
 theme_override_styles/normal = SubResource("StyleBoxFlat_finish")
 theme_override_styles/hover = SubResource("StyleBoxFlat_finish")

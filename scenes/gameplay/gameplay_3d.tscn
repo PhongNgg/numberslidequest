@@ -1,4 +1,4 @@
-[gd_scene load_steps=40 format=3]
+[gd_scene load_steps=61 format=3]
 
 [ext_resource type="Script" path="res://scripts/gameplay/gameplay_controller.gd" id="1_ctrl"]
 [ext_resource type="Script" path="res://scripts/gameplay/board_3d.gd" id="2_board"]
@@ -7,7 +7,6 @@
 [ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/key_elemental.webp" id="5_key"]
 [ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/koro_portrait.webp" id="6_portrait"]
 [ext_resource type="Texture2D" path="res://assets/textures/03_chapter_ribbons/ribbon_ch1_kim.webp" id="7_banner"]
-[ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_gold_round.webp" id="8_gold_round"]
 [ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_blue_pill.webp" id="9_blue_pill"]
 [ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_green_pill.webp" id="10_green_pill"]
 [ext_resource type="Texture2D" path="res://assets/textures/04_story_map_victory_ribbons/ribbon_victory_red.webp" id="11_ribbon"]
@@ -16,7 +15,18 @@
 [ext_resource type="Script" path="res://scripts/ui/curved_ribbon_label.gd" id="14_curved"]
 [ext_resource type="Texture2D" path="res://assets/textures/popup_victory_frame.webp" id="15_popup_victory"]
 [ext_resource type="Texture2D" path="res://assets/textures/popup_hint_frame.webp" id="16_popup_hint"]
-[ext_resource type="Texture2D" path="res://assets/textures/popup_btn_close_x.webp" id="17_popup_close_x"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_icon_buttons/btn_icon_close.webp" id="17_popup_close_x"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_icon_buttons/btn_icon_map.webp" id="18_btn_map"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_icon_buttons/btn_icon_sound_on.webp" id="19_btn_sound_on"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_icon_buttons/btn_icon_help.webp" id="20_btn_help"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_icon_buttons/btn_icon_undo.webp" id="21_btn_undo"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_icon_buttons/btn_icon_auto_solve.webp" id="22_btn_auto_solve"]
+[ext_resource type="Theme" path="res://assets/themes/koro_alien_theme.tres" id="23_theme"]
+[ext_resource type="FontFile" path="res://assets/fonts/Tektur-ExtraBold.ttf" id="24_tektur"]
+[ext_resource type="FontFile" path="res://assets/fonts/ChakraPetch-Bold.ttf" id="25_chakra"]
+[ext_resource type="FontFile" path="res://assets/fonts/Exo2-SemiBold.ttf" id="26_exo"]
+[ext_resource type="Script" path="res://scripts/ui/victory_celebration_fx.gd" id="27_celebration_fx"]
+[ext_resource type="Texture2D" path="res://assets/textures/koro_receive_key.webp" id="28_koro_receive_key"]
 
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 0
@@ -80,20 +90,40 @@ content_margin_top = 10.0
 content_margin_right = 22.0
 content_margin_bottom = 10.0
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_gold_round"]
-texture = ExtResource("8_gold_round")
-content_margin_left = 8.0
-content_margin_top = 8.0
-content_margin_right = 8.0
-content_margin_bottom = 8.0
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_map_btn"]
+texture = ExtResource("18_btn_map")
 
-[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_gold_round_pressed"]
-texture = ExtResource("8_gold_round")
-content_margin_left = 8.0
-content_margin_top = 10.0
-content_margin_right = 8.0
-content_margin_bottom = 6.0
-modulate_color = Color(0.86, 0.80, 0.70, 1)
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_map_btn_pressed"]
+texture = ExtResource("18_btn_map")
+modulate_color = Color(0.84, 0.78, 0.68, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_sound_btn"]
+texture = ExtResource("19_btn_sound_on")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_sound_btn_pressed"]
+texture = ExtResource("19_btn_sound_on")
+modulate_color = Color(0.84, 0.78, 0.68, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_help_btn"]
+texture = ExtResource("20_btn_help")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_help_btn_pressed"]
+texture = ExtResource("20_btn_help")
+modulate_color = Color(0.84, 0.78, 0.68, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_undo_btn"]
+texture = ExtResource("21_btn_undo")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_undo_btn_pressed"]
+texture = ExtResource("21_btn_undo")
+modulate_color = Color(0.84, 0.78, 0.68, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_auto_btn"]
+texture = ExtResource("22_btn_auto_solve")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_auto_btn_pressed"]
+texture = ExtResource("22_btn_auto_solve")
+modulate_color = Color(0.84, 0.78, 0.68, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_hint_btn"]
 texture = ExtResource("12_btn_hint")
@@ -212,6 +242,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+theme = ExtResource("23_theme")
 script = ExtResource("1_ctrl")
 
 [node name="BgRect" type="TextureRect" parent="."]
@@ -264,9 +295,10 @@ position = Vector3(0, 0, 0.72)
 script = ExtResource("2_board")
 
 [node name="KoroSprite3D" type="Sprite3D" parent="ViewportContainer/SubViewport/World3D"]
-position = Vector3(0, 1.15, -4.35)
-pixel_size = 0.00255
+position = Vector3(0, 0.65, -3.55)
+pixel_size = 0.0038
 billboard = 1
+render_priority = 5
 texture = ExtResource("4_koro")
 
 [node name="HUD" type="CanvasLayer" parent="."]
@@ -294,17 +326,13 @@ mouse_filter = 2
 theme_override_constants/separation = 10
 
 [node name="MapBtn" type="Button" parent="HUD/SafeMargin/RootVBox/TopRow"]
-custom_minimum_size = Vector2(86, 86)
+custom_minimum_size = Vector2(92, 92)
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0.18, 0.08, 0.01, 1)
-theme_override_constants/outline_size = 7
-theme_override_font_sizes/font_size = 34
-theme_override_styles/normal = SubResource("StyleBoxTexture_gold_round")
-theme_override_styles/hover = SubResource("StyleBoxTexture_gold_round")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_gold_round_pressed")
-text = "🗺"
+theme_override_styles/normal = SubResource("StyleBoxTexture_map_btn")
+theme_override_styles/hover = SubResource("StyleBoxTexture_map_btn")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_map_btn_pressed")
+text = ""
 
 [node name="HeaderBanner" type="TextureRect" parent="HUD/SafeMargin/RootVBox/TopRow"]
 custom_minimum_size = Vector2(0, 236)
@@ -318,10 +346,10 @@ stretch_mode = 5
 [node name="ChapterLabel" type="Control" parent="HUD/SafeMargin/RootVBox/TopRow/HeaderBanner"]
 layout_mode = 1
 anchors_preset = 15
-anchor_left = 0.16
-anchor_top = 0.30
-anchor_right = 0.84
-anchor_bottom = 0.70
+anchor_left = 0.13
+anchor_top = 0.28
+anchor_right = 0.87
+anchor_bottom = 0.72
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -329,34 +357,32 @@ script = ExtResource("14_curved")
 text = "HÀNH TINH KIM"
 max_font_size = 56
 min_font_size = 26
-font_color = Color(1, 0.96, 0.76, 1)
-outline_color = Color(0.06, 0.13, 0.20, 1)
-outline_size = 12
-arch_ratio = 0.18
+font_color = Color(0.847, 0.961, 1, 1)
+outline_color = Color(0.369, 0.263, 0.118, 1)
+outline_size = 8
+shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+shadow_offset = Vector2(0, 3)
+arch_ratio = 0.14
 
 [node name="SoundBtn" type="Button" parent="HUD/SafeMargin/RootVBox/TopRow"]
-custom_minimum_size = Vector2(86, 86)
+custom_minimum_size = Vector2(92, 92)
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0.18, 0.08, 0.01, 1)
-theme_override_constants/outline_size = 7
-theme_override_font_sizes/font_size = 32
-theme_override_styles/normal = SubResource("StyleBoxTexture_gold_round")
-theme_override_styles/hover = SubResource("StyleBoxTexture_gold_round")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_gold_round_pressed")
-text = "🔊"
+theme_override_styles/normal = SubResource("StyleBoxTexture_sound_btn")
+theme_override_styles/hover = SubResource("StyleBoxTexture_sound_btn")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_sound_btn_pressed")
+text = ""
 
 [node name="KeyEnergyRow" type="HBoxContainer" parent="HUD/SafeMargin/RootVBox"]
-custom_minimum_size = Vector2(560, 32)
+custom_minimum_size = Vector2(560, 62)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="KeyProgressBar" type="ProgressBar" parent="HUD/SafeMargin/RootVBox/KeyEnergyRow"]
-custom_minimum_size = Vector2(0, 18)
+custom_minimum_size = Vector2(0, 22)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -366,8 +392,9 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
 show_percentage = false
 
 [node name="KeyGoalIcon" type="TextureRect" parent="HUD/SafeMargin/RootVBox/KeyEnergyRow"]
-custom_minimum_size = Vector2(28, 34)
+custom_minimum_size = Vector2(54, 62)
 layout_mode = 2
+size_flags_vertical = 4
 mouse_filter = 2
 texture = ExtResource("5_key")
 expand_mode = 1
@@ -400,21 +427,6 @@ mouse_filter = 2
 theme_override_constants/separation = 18
 alignment = 1
 
-[node name="SurgeBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
-visible = false
-custom_minimum_size = Vector2(246, 84)
-layout_mode = 2
-size_flags_vertical = 4
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_disabled_color = Color(0.82, 0.90, 1.0, 0.72)
-theme_override_colors/font_outline_color = Color(0.04, 0.14, 0.28, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 26
-theme_override_styles/normal = SubResource("StyleBoxTexture_blue_pill")
-theme_override_styles/hover = SubResource("StyleBoxTexture_blue_pill")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_blue_pill_pressed")
-text = "⚡ Chìa (2)"
-
 [node name="GuideCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
 layout_mode = 2
 mouse_filter = 2
@@ -422,27 +434,14 @@ theme_override_constants/separation = 2
 alignment = 1
 
 [node name="GuideBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/GuideCol"]
-custom_minimum_size = Vector2(100, 100)
+custom_minimum_size = Vector2(94, 94)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0.18, 0.08, 0.01, 1)
-theme_override_constants/outline_size = 7
-theme_override_font_sizes/font_size = 42
-theme_override_styles/normal = SubResource("StyleBoxTexture_gold_round")
-theme_override_styles/hover = SubResource("StyleBoxTexture_gold_round")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_gold_round_pressed")
-text = "?"
-
-[node name="GuideCap" type="Label" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/GuideCol"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
-theme_override_colors/font_outline_color = Color(0.06, 0.08, 0.14, 1)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 21
-text = "Hướng dẫn"
-horizontal_alignment = 1
+theme_override_styles/normal = SubResource("StyleBoxTexture_help_btn")
+theme_override_styles/hover = SubResource("StyleBoxTexture_help_btn")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_help_btn_pressed")
+text = ""
 
 [node name="HintCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
 layout_mode = 2
@@ -451,13 +450,14 @@ theme_override_constants/separation = 2
 alignment = 1
 
 [node name="HintBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol"]
-custom_minimum_size = Vector2(100, 100)
+custom_minimum_size = Vector2(94, 94)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
 theme_override_styles/normal = SubResource("StyleBoxTexture_hint_btn")
 theme_override_styles/hover = SubResource("StyleBoxTexture_hint_btn")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_hint_btn_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_hint_btn_pressed")
 text = ""
 
 [node name="HintBadge" type="PanelContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn"]
@@ -483,14 +483,22 @@ text = "5"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="HintCap" type="Label" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol"]
+[node name="AutoSolveCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
-theme_override_colors/font_outline_color = Color(0.06, 0.08, 0.14, 1)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 21
-text = "Gợi ý"
-horizontal_alignment = 1
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="AutoSolveBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/AutoSolveCol"]
+custom_minimum_size = Vector2(94, 94)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_override_styles/normal = SubResource("StyleBoxTexture_auto_btn")
+theme_override_styles/hover = SubResource("StyleBoxTexture_auto_btn")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_auto_btn_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_auto_btn_pressed")
+text = ""
 
 [node name="UndoCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
 layout_mode = 2
@@ -499,27 +507,15 @@ theme_override_constants/separation = 2
 alignment = 1
 
 [node name="UndoBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/UndoCol"]
-custom_minimum_size = Vector2(100, 100)
+custom_minimum_size = Vector2(94, 94)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0.18, 0.08, 0.01, 1)
-theme_override_constants/outline_size = 7
-theme_override_font_sizes/font_size = 38
-theme_override_styles/normal = SubResource("StyleBoxTexture_gold_round")
-theme_override_styles/hover = SubResource("StyleBoxTexture_gold_round")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_gold_round_pressed")
-text = "↩"
-
-[node name="UndoCap" type="Label" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/UndoCol"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
-theme_override_colors/font_outline_color = Color(0.06, 0.08, 0.14, 1)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 21
-text = "Hoàn tác"
-horizontal_alignment = 1
+theme_override_styles/normal = SubResource("StyleBoxTexture_undo_btn")
+theme_override_styles/hover = SubResource("StyleBoxTexture_undo_btn")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_undo_btn_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_undo_btn_pressed")
+text = ""
 
 [node name="ResetCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
 layout_mode = 2
@@ -528,23 +524,15 @@ theme_override_constants/separation = 2
 alignment = 1
 
 [node name="ResetBtn" type="Button" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/ResetCol"]
-custom_minimum_size = Vector2(100, 100)
+custom_minimum_size = Vector2(94, 94)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
 theme_override_styles/normal = SubResource("StyleBoxTexture_reset_btn")
 theme_override_styles/hover = SubResource("StyleBoxTexture_reset_btn")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_reset_btn_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_reset_btn_pressed")
 text = ""
-
-[node name="ResetCap" type="Label" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/ResetCol"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
-theme_override_colors/font_outline_color = Color(0.06, 0.08, 0.14, 1)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 21
-text = "Làm lại"
-horizontal_alignment = 1
 
 [node name="GuideOverlay" type="ColorRect" parent="HUD"]
 visible = false
@@ -601,9 +589,13 @@ stretch_mode = 5
 
 [node name="GuideTitle" type="Label" parent="HUD/GuideOverlay/Card/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.52, 1)
-theme_override_colors/font_outline_color = Color(0.16, 0.08, 0.02, 1)
+theme_override_colors/font_color = Color(0.847, 0.961, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+theme_override_colors/font_outline_color = Color(0.369, 0.263, 0.118, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 3
 theme_override_constants/outline_size = 7
+theme_override_fonts/font = ExtResource("25_chakra")
 theme_override_font_sizes/font_size = 34
 text = "HƯỚNG DẪN"
 horizontal_alignment = 1
@@ -611,9 +603,16 @@ horizontal_alignment = 1
 [node name="GuideBody" type="RichTextLabel" parent="HUD/GuideOverlay/Card/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_colors/default_color = Color(0.96, 0.98, 1, 1)
+theme_override_colors/default_color = Color(0.949, 0.98, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.031, 0.071, 0.141, 0.69)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/line_separation = 4
+theme_override_fonts/normal_font = ExtResource("26_exo")
 theme_override_font_sizes/normal_font_size = 27
 text = "..."
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="CloseGuideBtn" type="Button" parent="HUD/GuideOverlay/Card/VBox"]
 custom_minimum_size = Vector2(460, 110)
@@ -683,16 +682,25 @@ alignment = 1
 
 [node name="Title" type="Label" parent="HUD/AdHintOverlay/Card/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.52, 1)
-theme_override_colors/font_outline_color = Color(0.16, 0.08, 0.02, 1)
+theme_override_colors/font_color = Color(1, 0.902, 0.6, 1)
+theme_override_colors/font_shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+theme_override_colors/font_outline_color = Color(0.369, 0.263, 0.118, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 3
 theme_override_constants/outline_size = 7
+theme_override_fonts/font = ExtResource("25_chakra")
 theme_override_font_sizes/font_size = 40
 text = "HẾT LƯỢT GỢI Ý"
 horizontal_alignment = 1
 
 [node name="Desc" type="Label" parent="HUD/AdHintOverlay/Card/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.98, 1, 1)
+theme_override_colors/font_color = Color(0.949, 0.98, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.031, 0.071, 0.141, 0.69)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/line_spacing = 4
+theme_override_fonts/font = ExtResource("26_exo")
 theme_override_font_sizes/font_size = 29
 text = "Nhận thêm +3 lượt Gợi ý thông minh (sẵn sàng gắn quảng cáo thưởng sau này)."
 horizontal_alignment = 1
@@ -775,30 +783,24 @@ stretch_mode = 5
 [node name="Title" type="Control" parent="HUD/VictoryOverlay/Card/VBox/VictoryRibbon"]
 layout_mode = 1
 anchors_preset = 15
-anchor_left = 0.19
+anchor_left = 0.16
 anchor_top = 0.26
-anchor_right = 0.81
-anchor_bottom = 0.58
+anchor_right = 0.84
+anchor_bottom = 0.64
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("14_curved")
 text = "HOÀN THÀNH!"
-max_font_size = 58
-min_font_size = 28
-font_color = Color(1, 0.90, 0.47, 1)
-outline_color = Color(0.23, 0.03, 0.04, 1)
-outline_size = 12
-arch_ratio = 0.22
-
-[node name="StarsLabel" type="Label" parent="HUD/VictoryOverlay/Card/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.88, 0.34, 1)
-theme_override_colors/font_outline_color = Color(0.28, 0.14, 0.02, 1)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 66
-text = "★★★"
-horizontal_alignment = 1
+max_font_size = 56
+min_font_size = 26
+font_color = Color(1, 0.902, 0.6, 1)
+outline_color = Color(0.369, 0.263, 0.118, 1)
+outline_size = 8
+shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+shadow_offset = Vector2(0, 3)
+arch_ratio = 0.20
+custom_font = ExtResource("24_tektur")
 
 [node name="StatsLabel" type="Label" parent="HUD/VictoryOverlay/Card/VBox"]
 layout_mode = 2
@@ -831,11 +833,11 @@ horizontal_alignment = 1
 autowrap_mode = 3
 
 [node name="KeyIcon" type="TextureRect" parent="HUD/VictoryOverlay/Card/VBox/KeyRewardBox/KeyHBox"]
-custom_minimum_size = Vector2(96, 128)
+custom_minimum_size = Vector2(124, 124)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
-texture = ExtResource("5_key")
+texture = ExtResource("28_koro_receive_key")
 expand_mode = 1
 stretch_mode = 5
 
@@ -852,11 +854,23 @@ theme_override_styles/hover = SubResource("StyleBoxTexture_green_pill")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pill_pressed")
 text = "TIẾP TỤC ▶"
 
+[node name="CelebrationFX" type="Control" parent="HUD/VictoryOverlay"]
+visible = false
+z_index = 20
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("27_celebration_fx")
+
 [connection signal="pressed" from="HUD/SafeMargin/RootVBox/TopRow/MapBtn" to="." method="_on_map_pressed"]
 [connection signal="pressed" from="HUD/SafeMargin/RootVBox/TopRow/SoundBtn" to="." method="_on_sound_btn_pressed"]
 [connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/GuideCol/GuideBtn" to="." method="_on_guide_btn_pressed"]
-[connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/SurgeBtn" to="." method="_on_surge_pressed"]
 [connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn" to="." method="_on_hint_pressed"]
+[connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/AutoSolveCol/AutoSolveBtn" to="." method="_on_auto_solve_pressed"]
 [connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/UndoCol/UndoBtn" to="." method="_on_undo_pressed"]
 [connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/ResetCol/ResetBtn" to="." method="_on_reset_pressed"]
 [connection signal="pressed" from="HUD/GuideOverlay/Card/VBox/CloseGuideBtn" to="." method="_on_close_guide_pressed"]

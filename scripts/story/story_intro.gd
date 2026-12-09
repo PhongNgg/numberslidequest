@@ -23,6 +23,11 @@ var _last_visible_chars: int = 0
 
 
 func _ready() -> void:
+	if bool(GameState.progress.get("seen_intro", false)):
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/map/planet_map_3d.tscn")
+		return
+	GameState.progress["seen_intro"] = true
+	GameState.save_game()
 	AudioManager.play_bgm("space")
 	# Gentle Ken Burns motion on background
 	var bg_tw := create_tween().set_loops()
@@ -118,15 +123,15 @@ func _apply_safe_area() -> void:
 		dialogue_panel.offset_right = -side_pad
 		dialogue_panel.offset_bottom = -(132.0 + bottom_inset)
 		dialogue_panel.offset_top = -(542.0 + bottom_inset)
-		skip_btn.offset_left = -150.0
-		skip_btn.offset_right = 150.0
+		skip_btn.offset_right = -side_pad
+		skip_btn.offset_left = -(side_pad + 300.0)
 		skip_btn.offset_bottom = -(40.0 + bottom_inset)
 		skip_btn.offset_top = -(114.0 + bottom_inset)
 	ResponsiveUI.apply_adaptive_text_rules(self, get_viewport())
 	ResponsiveUI.fit_label_in_ribbon(
 		story_ribbon,
 		story_title,
-		[0.10, 0.22, 0.90, 0.78],
+		[0.10, 0.24, 0.90, 0.76],
 		52,
 		26,
 		Vector2(story_ribbon.offset_right - story_ribbon.offset_left, story_ribbon.offset_bottom - story_ribbon.offset_top)

@@ -1,0 +1,29 @@
+[gd_resource type="Theme" load_steps=5 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/Exo2-SemiBold.ttf" id="1_exo_semi"]
+[ext_resource type="FontFile" path="res://assets/fonts/Exo2-Bold.ttf" id="2_exo_bold"]
+[ext_resource type="FontFile" path="res://assets/fonts/ChakraPetch-Bold.ttf" id="3_chakra_bold"]
+[ext_resource type="FontFile" path="res://assets/fonts/ChakraPetch-SemiBold.ttf" id="4_chakra_semi"]
+
+[resource]
+default_font = ExtResource("1_exo_semi")
+default_font_size = 28
+Button/colors/font_color = Color(0.847, 0.961, 1, 1)
+Button/colors/font_outline_color = Color(0.369, 0.263, 0.118, 1)
+Button/constants/outline_size = 6
+Button/fonts/font = ExtResource("3_chakra_bold")
+Label/colors/font_color = Color(0.949, 0.98, 1, 1)
+Label/colors/font_outline_color = Color(0.369, 0.263, 0.118, 1)
+Label/colors/font_shadow_color = Color(0.031, 0.071, 0.141, 0.69)
+Label/constants/line_spacing = 4
+Label/constants/outline_size = 4
+Label/constants/shadow_offset_x = 0
+Label/constants/shadow_offset_y = 2
+Label/fonts/font = ExtResource("4_chakra_semi")
+RichTextLabel/colors/default_color = Color(0.949, 0.98, 1, 1)
+RichTextLabel/colors/font_shadow_color = Color(0.031, 0.071, 0.141, 0.69)
+RichTextLabel/constants/line_separation = 4
+RichTextLabel/constants/shadow_offset_x = 0
+RichTextLabel/constants/shadow_offset_y = 2
+RichTextLabel/fonts/bold_font = ExtResource("2_exo_bold")
+RichTextLabel/fonts/normal_font = ExtResource("1_exo_semi")

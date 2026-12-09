@@ -2,7 +2,8 @@ class_name Board3D
 extends Node3D
 
 signal move_made(moves: int, remaining_limit: int)
-signal board_solved(moves: int, stars: int)
+signal player_slid(tile_pos: Vector2i, chain_len: int)
+signal board_solved(moves: int)
 signal board_failed_limit()
 signal status_toast(message: String)
 
@@ -15,6 +16,7 @@ var par_moves: int = 20
 var move_limit: int = -1
 var is_ice_planet: bool = false
 var input_enabled: bool = true
+var is_auto_solving: bool = false
 
 var _grid: Array = []
 var _empty_pos: Vector2i = Vector2i.ZERO
@@ -33,6 +35,8 @@ var _touch_start_screen: Vector2 = Vector2.ZERO
 var _touch_tile_pos: Vector2i = Vector2i(-1, -1)
 var _hint_tile: Tile3D = null
 var _undo_stack: Array = []
+var _player_move_history: Array[Vector2i] = []
+var _initial_solution_path: Array = []
 var undo_charges: int = -1  # -1 = unlimited, 3 = limited on Fire/Gaia move-limit stages
 
 
@@ -86,7 +90,10 @@ func _load_tex(path: String) -> Texture2D:
 
 
 func load_level(planet_id: String, level_data: Dictionary, animate_transition: bool = false) -> void:
+	is_auto_solving = false
 	input_enabled = false
+	_touch_active = false
+	_active_touch_index = -1
 	_hint_tile = null
 	if planet_id != _current_planet_id:
 		_current_planet_id = planet_id
@@ -113,6 +120,8 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 	is_ice_planet = bool(mods.get("ice_slide", false))
 	moves_count = 0
 	_undo_stack.clear()
+	_player_move_history.clear()
+	_initial_solution_path = level_data.get("solution_path", [])
 	undo_charges = 3 if move_limit > 0 else -1
 
 	var locked_list: Array = mods.get("locked_tiles", [])
@@ -124,9 +133,9 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 	_grid.resize(grid_size * grid_size)
 	var palette: Array = _planet_meta.get("tile_palette", [Color(0.8, 0.7, 0.4)])
 	var tile_tex_paths: Array = _planet_meta.get("tile_textures", [])
-	var locked_tex := _load_tex(str(_planet_meta.get("locked_texture", "")))
-	var obstacle_tex := _load_tex(str(_planet_meta.get("obstacle_texture", "")))
-	var heavy_tex := _load_tex(str(_planet_meta.get("heavy_texture", "")))
+	var locked_tex := _load_tex(str(_planet_meta.get("locked_texture", "res://assets/textures/01_kim/tile_kim_locked.webp")))
+	var obstacle_tex := _load_tex(str(_planet_meta.get("obstacle_texture", "res://assets/textures/02_moc/tile_moc_stump_obstacle.webp")))
+	var heavy_tex := _load_tex(str(_planet_meta.get("heavy_texture", "res://assets/textures/05_tho/tile_tho_heavy_rune.webp")))
 	var num_col: Color = _planet_meta.get("number_color", Color(1.0, 0.98, 0.90))
 	var num_outline: Color = _planet_meta.get("number_outline", Color(0.14, 0.08, 0.03, 0.98))
 	var accent: Color = _planet_meta.get("accent", Color(1, 0.9, 0.4))
@@ -154,10 +163,8 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 			var is_obs := (val == -1)
 			var is_lck := locked_list.has(val)
 			var chosen_tex: Texture2D = base_tex
-			if is_obs and obstacle_tex != null:
+			if is_obs and base_tex == null and obstacle_tex != null:
 				chosen_tex = obstacle_tex
-			elif is_lck and locked_tex != null:
-				chosen_tex = locked_tex
 			elif ax != "" and heavy_tex != null:
 				chosen_tex = heavy_tex
 			tile.setup(
@@ -305,7 +312,7 @@ func world_to_grid(wpos: Vector3) -> Vector2i:
 
 
 func handle_screen_input(event: InputEvent, cam: Camera3D) -> void:
-	if not input_enabled or cam == null:
+	if not input_enabled or is_auto_solving or cam == null:
 		return
 
 	if event is InputEventScreenTouch:
@@ -361,9 +368,25 @@ func _raycast_board(cam: Camera3D, screen_pos: Vector2) -> Vector2i:
 
 
 
+func _notify_locked_tile_blocked(locked_tile: Tile3D) -> void:
+	locked_tile.play_blocked_shake()
+	var prereq_val: int = maxi(1, locked_tile.tile_value - 1)
+	for candidate in _grid:
+		if candidate is Tile3D and candidate.tile_value == prereq_val:
+			candidate.flash_gold_highlight(0.6)
+			break
+	status_toast.emit("Xếp khối %d về đúng chỗ để mở khóa!" % prereq_val)
+
+
 func _try_slide_from(tile_pos: Vector2i) -> bool:
-	if tile_pos == _empty_pos or tile_pos.x < 0:
+	if tile_pos == _empty_pos or tile_pos.x < 0 or tile_pos.y < 0:
 		return false
+	var clicked_idx := tile_pos.y * grid_size + tile_pos.x
+	if clicked_idx >= 0 and clicked_idx < _grid.size():
+		var clicked_tile = _grid[clicked_idx]
+		if clicked_tile is Tile3D and clicked_tile.is_locked:
+			_notify_locked_tile_blocked(clicked_tile)
+			return false
 	if tile_pos.x != _empty_pos.x and tile_pos.y != _empty_pos.y:
 		return false
 
@@ -380,19 +403,18 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 			return false
 		if t.is_obstacle:
 			t.play_blocked_shake()
-			status_toast.emit("Gốc cây cổ thụ ✕ không thể dịch chuyển!")
+			status_toast.emit("Gốc cây cổ thụ không thể dịch chuyển!")
 			return false
 		if t.is_locked:
-			t.play_blocked_shake()
-			status_toast.emit("Xếp khối %d về đúng chỗ để mở khóa 🔒!" % max(1, t.tile_value - 1))
+			_notify_locked_tile_blocked(t)
 			return false
 		if t.heavy_axis == "H" and step.y != 0:
 			t.play_blocked_shake()
-			status_toast.emit("Đá nặng ⇄ chỉ trượt được theo phương NGANG!")
+			status_toast.emit("Đá nặng chỉ trượt được theo phương NGANG!")
 			return false
 		if t.heavy_axis == "V" and step.x != 0:
 			t.play_blocked_shake()
-			status_toast.emit("Đá nặng ⇅ chỉ trượt được theo phương DỌC!")
+			status_toast.emit("Đá nặng chỉ trượt được theo phương DỌC!")
 			return false
 		chain.append(cur)
 		cur += step
@@ -406,7 +428,13 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 		tile.grid_pos = dst
 		tile.slide_to(grid_to_world(dst), step, is_ice_planet)
 
-	_undo_stack.append({"from": tile_pos, "old_empty": _empty_pos, "step": step})
+	# Record single-step reverse positions (old_empty) so Tier-2 solver can always unwind
+	var step_empty := _empty_pos
+	for i in range(chain.size() - 1, -1, -1):
+		_player_move_history.append(step_empty)
+		step_empty = chain[i]
+
+	_undo_stack.append({"from": tile_pos, "old_empty": _empty_pos, "step": step, "hist_len": chain.size()})
 	_empty_pos = tile_pos
 	moves_count += 1
 	AudioManager.play_slide(is_ice_planet)
@@ -417,11 +445,12 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 
 	var remaining := -1 if move_limit < 0 else maxi(0, move_limit - moves_count)
 	move_made.emit(moves_count, remaining)
+	player_slid.emit(tile_pos, chain.size())
 
 	if _check_solved():
 		input_enabled = false
 		_trigger_victory()
-	elif move_limit > 0 and moves_count >= move_limit:
+	elif (not is_auto_solving) and move_limit > 0 and moves_count >= move_limit:
 		input_enabled = false
 		board_failed_limit.emit()
 
@@ -466,20 +495,12 @@ func _trigger_victory() -> void:
 			if t != null:
 				t.play_victory_ripple(float(gx + gy) * 0.045)
 
-	var stars := 3
-	if moves_count > int(par_moves * 1.35):
-		stars = 2
-	if moves_count > int(par_moves * 2.0):
-		stars = 1
-
 	await get_tree().create_timer(0.55 + float(grid_size) * 0.08).timeout
-	board_solved.emit(moves_count, stars)
+	if is_inside_tree():
+		board_solved.emit(moves_count)
 
 
-func show_smart_hint() -> bool:
-	if not input_enabled:
-		return false
-
+func compute_solution_path() -> Array[Vector2i]:
 	var vals := PackedInt32Array()
 	vals.resize(_grid.size())
 	var locked_set: Dictionary = {}
@@ -497,29 +518,101 @@ func show_smart_hint() -> bool:
 			if t.heavy_axis != "":
 				heavy_map[t.tile_value] = t.heavy_axis
 
-	var best_pos := PuzzleSolver.find_best_next_tile(vals, grid_size, _empty_pos, locked_set, heavy_map, 420)
-	if best_pos == Vector2i(-1, -1):
+	return PuzzleSolver.find_full_solution_path(
+		vals,
+		grid_size,
+		_empty_pos,
+		locked_set,
+		heavy_map,
+		_player_move_history,
+		_initial_solution_path
+	)
+
+
+func highlight_tile_at(pos: Vector2i, play_hint_sfx: bool = true) -> bool:
+	if pos.x < 0 or pos.x >= grid_size or pos.y < 0 or pos.y >= grid_size:
+		return false
+	var target_tile: Tile3D = _grid[pos.y * grid_size + pos.x]
+	if target_tile == null:
+		return false
+	if _hint_tile != null and is_instance_valid(_hint_tile):
+		_hint_tile.set_hint_highlight(false)
+	_hint_tile = target_tile
+	_hint_tile.set_hint_highlight(true)
+	if play_hint_sfx:
+		AudioManager.play_sfx("hint", 1.0, -3.0)
+	return true
+
+
+func clear_hint_highlight() -> void:
+	if _hint_tile != null and is_instance_valid(_hint_tile):
+		_hint_tile.set_hint_highlight(false)
+	_hint_tile = null
+
+
+func execute_auto_slide_step(tile_pos: Vector2i, slide_duration: float, pitch_scale: float) -> bool:
+	if tile_pos.x < 0 or tile_pos.x >= grid_size or tile_pos.y < 0 or tile_pos.y >= grid_size:
+		return false
+	var d := _empty_pos - tile_pos
+	if absi(d.x) + absi(d.y) != 1:
+		return false
+	var tile: Tile3D = _grid[tile_pos.y * grid_size + tile_pos.x]
+	if tile == null or tile.is_obstacle or tile.is_locked:
+		return false
+	if tile.heavy_axis == "H" and d.y != 0:
+		return false
+	if tile.heavy_axis == "V" and d.x != 0:
 		return false
 
-	var target_tile: Tile3D = _grid[best_pos.y * grid_size + best_pos.x]
-	if target_tile != null:
-		if _hint_tile != null:
-			_hint_tile.set_hint_highlight(false)
-		_hint_tile = target_tile
-		_hint_tile.set_hint_highlight(true)
-		AudioManager.play_sfx("hint", 1.0, -3.0)
-		return true
-	return false
+	highlight_tile_at(tile_pos, false)
+	var old_empty := _empty_pos
+	_grid[old_empty.y * grid_size + old_empty.x] = tile
+	_grid[tile_pos.y * grid_size + tile_pos.x] = null
+	tile.grid_pos = old_empty
+	_player_move_history.append(old_empty)
+	_empty_pos = tile_pos
+	moves_count += 1
+
+	var tw := tile.slide_to(grid_to_world(old_empty), d, is_ice_planet, slide_duration)
+	AudioManager.play_sfx("slide_1", pitch_scale, -2.5)
+	_check_metal_unlocks()
+
+	var remaining := -1 if move_limit < 0 else maxi(0, move_limit - moves_count)
+	move_made.emit(moves_count, remaining)
+
+	if tw != null:
+		await tw.finished
+	if is_inside_tree():
+		clear_hint_highlight()
+	return true
+
+
+func finish_auto_solve_victory() -> void:
+	if _check_solved():
+		input_enabled = false
+		_trigger_victory()
+
+
+func show_smart_hint() -> bool:
+	if not input_enabled or is_auto_solving:
+		return false
+	var path := compute_solution_path()
+	if path.is_empty():
+		return false
+	return highlight_tile_at(path[0], true)
 
 
 func undo_last_move() -> bool:
-	if not input_enabled or _undo_stack.is_empty():
+	if not input_enabled or is_auto_solving or _undo_stack.is_empty():
 		return false
 	if undo_charges == 0:
 		status_toast.emit("Đã hết lượt Hoàn tác ở màn giới hạn bước này!")
 		return false
 
 	var rec: Dictionary = _undo_stack.pop_back()
+	var hist_len: int = int(rec.get("hist_len", 1))
+	for _h in range(mini(hist_len, _player_move_history.size())):
+		_player_move_history.pop_back()
 	var old_tile_pos: Vector2i = rec["from"]
 	var old_empty: Vector2i = rec["old_empty"]
 	var step: Vector2i = rec["step"]
@@ -553,7 +646,7 @@ func undo_last_move() -> bool:
 
 
 func activate_key_surge(planet_id: String) -> bool:
-	if not input_enabled:
+	if not input_enabled or is_auto_solving:
 		return false
 	input_enabled = false
 	AudioManager.play_sfx("surge", 1.0, -2.0)
@@ -572,16 +665,12 @@ func activate_key_surge(planet_id: String) -> bool:
 			if t is Tile3D and t.heavy_axis != "":
 				t.melt_heavy_axis(Color(1.0, 0.55, 0.18))
 
-	elif planet_id == "trai_dat":
-		# Five-Elements Auto-Solve Spectacle: 6 rapid solver slides + swirling snap to full solved state!
-		await _run_auto_slides(6, 0.085)
-		await _snap_all_tiles_to_solved()
-		return true
-
-	# For Moc / Thuy / Hoa / Tho: execute rapid animated auto-slides (blocks slide themselves!)
+	# For Moc / Thuy / Hoa / Tho: execute rapid animated auto-slides using guaranteed path
 	var auto_steps := 6 if planet_id in ["moc", "thuy"] else 5
-	await _run_auto_slides(auto_steps, 0.105)
+	await _run_auto_slides(auto_steps, 0.11)
 
+	if not is_inside_tree():
+		return false
 	if _check_solved():
 		_trigger_victory()
 	else:
@@ -590,42 +679,13 @@ func activate_key_surge(planet_id: String) -> bool:
 
 
 func _run_auto_slides(steps: int, step_delay: float) -> void:
-	for _s in range(steps):
-		if _check_solved():
+	var path := compute_solution_path()
+	var count := mini(steps, path.size())
+	for s in range(count):
+		if not is_inside_tree() or _check_solved():
 			break
-		var vals := PackedInt32Array()
-		vals.resize(_grid.size())
-		var locked_set: Dictionary = {}
-		var heavy_map: Dictionary = {}
-		for i in range(_grid.size()):
-			var t = _grid[i]
-			if t == null:
-				vals[i] = 0
-			elif t.is_obstacle:
-				vals[i] = -1
-			else:
-				vals[i] = t.tile_value
-				if t.is_locked:
-					locked_set[t.tile_value] = true
-				if t.heavy_axis != "":
-					heavy_map[t.tile_value] = t.heavy_axis
-
-		var next_pos := PuzzleSolver.find_best_next_tile(vals, grid_size, _empty_pos, locked_set, heavy_map, 320)
-		if next_pos == Vector2i(-1, -1):
-			break
-
-		var step_dir := Vector2i(sign(_empty_pos.x - next_pos.x), sign(_empty_pos.y - next_pos.y))
-		var tile: Tile3D = _grid[next_pos.y * grid_size + next_pos.x]
-		if tile == null or tile.is_obstacle:
-			break
-		_grid[_empty_pos.y * grid_size + _empty_pos.x] = tile
-		_grid[next_pos.y * grid_size + next_pos.x] = null
-		tile.grid_pos = _empty_pos
-		tile.slide_to(grid_to_world(_empty_pos), step_dir, true)
-		_empty_pos = next_pos
-		AudioManager.play_slide(true)
-		_check_metal_unlocks()
-		await get_tree().create_timer(step_delay).timeout
+		var pitch := clampf(0.96 + float(s) * 0.04, 0.96, 1.45)
+		await execute_auto_slide_step(path[s], step_delay, pitch)
 
 
 func _snap_all_tiles_to_solved() -> void:

@@ -4,33 +4,60 @@ const MAX_TABLET_CONTENT_WIDTH: float = 920.0
 const MIN_BODY_FONT_PX: int = 24
 const MIN_TITLE_FONT_PX: int = 34
 
-var _ribbon_font: FontVariation
-var _ui_bold_font: FontVariation
+const FONT_DISPLAY_PATH: String = "res://assets/fonts/Tektur-ExtraBold.ttf"
+const FONT_DISPLAY_BOLD_PATH: String = "res://assets/fonts/Tektur-Bold.ttf"
+const FONT_RIBBON_PATH: String = "res://assets/fonts/ChakraPetch-Bold.ttf"
+const FONT_HUD_PATH: String = "res://assets/fonts/ChakraPetch-SemiBold.ttf"
+const FONT_DIALOG_PATH: String = "res://assets/fonts/Exo2-SemiBold.ttf"
+const FONT_DIALOG_BOLD_PATH: String = "res://assets/fonts/Exo2-Bold.ttf"
+
+var _display_font: Font
+var _ribbon_font: Font
+var _ui_bold_font: Font
+var _dialog_font: Font
+var _dialog_bold_font: Font
 
 
-func get_ribbon_font() -> FontVariation:
+func _load_font_or_fallback(path: String, fallback_weight: int = 700) -> Font:
+	if ResourceLoader.exists(path):
+		var loaded := load(path)
+		if loaded is Font:
+			return loaded as Font
+	var sys := SystemFont.new()
+	sys.font_names = PackedStringArray(["Segoe UI", "Roboto", "Noto Sans", "Arial", "sans-serif"])
+	sys.font_weight = fallback_weight
+	sys.multichannel_signed_distance_field = true
+	return sys
+
+
+func get_display_font() -> Font:
+	if _display_font == null:
+		_display_font = _load_font_or_fallback(FONT_DISPLAY_PATH, 900)
+	return _display_font
+
+
+func get_ribbon_font() -> Font:
 	if _ribbon_font == null:
-		var sys := SystemFont.new()
-		sys.font_names = PackedStringArray(["Segoe UI", "Roboto", "Noto Sans", "Arial", "sans-serif"])
-		sys.font_weight = 900
-		sys.multichannel_signed_distance_field = true
-		_ribbon_font = FontVariation.new()
-		_ribbon_font.base_font = sys
-		_ribbon_font.variation_embolden = 0.55
-		_ribbon_font.spacing_glyph = 1
+		_ribbon_font = _load_font_or_fallback(FONT_RIBBON_PATH, 800)
 	return _ribbon_font
 
 
-func get_ui_bold_font() -> FontVariation:
+func get_ui_bold_font() -> Font:
 	if _ui_bold_font == null:
-		var sys := SystemFont.new()
-		sys.font_names = PackedStringArray(["Segoe UI", "Roboto", "Noto Sans", "Arial", "sans-serif"])
-		sys.font_weight = 700
-		sys.multichannel_signed_distance_field = true
-		_ui_bold_font = FontVariation.new()
-		_ui_bold_font.base_font = sys
-		_ui_bold_font.variation_embolden = 0.25
+		_ui_bold_font = _load_font_or_fallback(FONT_HUD_PATH, 700)
 	return _ui_bold_font
+
+
+func get_dialog_font() -> Font:
+	if _dialog_font == null:
+		_dialog_font = _load_font_or_fallback(FONT_DIALOG_PATH, 600)
+	return _dialog_font
+
+
+func get_dialog_bold_font() -> Font:
+	if _dialog_bold_font == null:
+		_dialog_bold_font = _load_font_or_fallback(FONT_DIALOG_BOLD_PATH, 700)
+	return _dialog_bold_font
 
 
 func fit_label_to_width(lbl: Label, max_width: float, max_size: int, min_size: int = 24) -> void:
@@ -40,12 +67,17 @@ func fit_label_to_width(lbl: Label, max_width: float, max_size: int, min_size: i
 	if font == null:
 		font = get_ribbon_font()
 	var outline_pad := float(lbl.get_theme_constant("outline_size"))
-	var target_fs := max_size
-	while target_fs > min_size:
-		var measured := font.get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, target_fs).x + outline_pad
+	var lo := min_size
+	var hi := max_size
+	var target_fs := min_size
+	while lo <= hi:
+		var mid := (lo + hi) >> 1
+		var measured := font.get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, mid).x + outline_pad
 		if measured <= max_width:
-			break
-		target_fs -= 1
+			target_fs = mid
+			lo = mid + 1
+		else:
+			hi = mid - 1
 	lbl.set_meta("_base_font_size", target_fs)
 	lbl.add_theme_font_size_override("font_size", target_fs)
 
@@ -110,12 +142,19 @@ func fit_label_in_ribbon(
 	if font == null:
 		font = get_ribbon_font()
 	var outline_pad := float(lbl.get_theme_constant("outline_size"))
-	var target_fs := max_size
-	while target_fs > min_size:
-		var sz := font.get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, target_fs)
+	var lo := min_size
+	var hi := max_size
+	var target_fs := min_size
+	while lo <= hi:
+		var mid := (lo + hi) >> 1
+		var sz := font.get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, mid)
 		if sz.x * 1.08 + outline_pad <= avail_w and sz.y <= avail_h * 1.12:
-			break
-		target_fs -= 1
+			target_fs = mid
+			lo = mid + 1
+		else:
+			hi = mid - 1
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.set_meta("_base_font_size", target_fs)
 	lbl.add_theme_font_size_override("font_size", target_fs)
 
@@ -187,18 +226,20 @@ func get_ui_font_scale(viewport: Viewport) -> float:
 	var aspect := vp_size.x / maxf(1.0, vp_size.y)
 	var dpi := DisplayServer.screen_get_dpi()
 
-	var scale := 1.0
+	# Scale smoothly with viewport resolution relative to 1080x1920 baseline
+	var res_scale := clampf(minf(vp_size.x / 1080.0, vp_size.y / 1920.0), 0.78, 1.15)
+	var scale := res_scale
 	# Narrow tall phones (20:9, 21:9) slightly reduce horizontal crowding while keeping text readable
 	if aspect < 0.48:
-		scale = 0.92
+		scale *= 0.93
 	# Tablets / Foldables (4:3, 16:10): slight boost for viewing distance
 	elif aspect > 0.65:
-		scale = 1.06
-
-	# Compensate very high-DPI small physical screens (> 440 DPI) with +6% readability bump
-	if dpi >= 440 and aspect <= 0.60:
 		scale *= 1.06
-	return clampf(scale, 0.88, 1.14)
+
+	# Compensate very high-DPI small physical screens (> 440 DPI) with +5% readability bump
+	if dpi >= 440 and aspect <= 0.60:
+		scale *= 1.05
+	return clampf(scale, 0.80, 1.14)
 
 
 func apply_safe_and_responsive_margins(
@@ -245,44 +286,85 @@ func _walk_and_adapt_text(node: Node, fscale: float) -> void:
 		var lbl := node as Label
 		if not lbl.has_meta("_base_font_size"):
 			var fs := lbl.get_theme_font_size("font_size")
+			if lbl.label_settings != null and lbl.label_settings.font_size > 0:
+				fs = lbl.label_settings.font_size
 			lbl.set_meta("_base_font_size", fs if fs > 0 else 28)
 		var base_fs: int = int(lbl.get_meta("_base_font_size"))
-		var is_ribbon_title := lbl.name in ["ChapterLabel", "TitleLabel", "Title", "StoryTitle", "EndingTitle", "GuideTitle"]
-		var is_title := is_ribbon_title or base_fs >= 36
-		lbl.add_theme_font_override("font", get_ribbon_font() if is_title else get_ui_bold_font())
-		var min_floor := MIN_TITLE_FONT_PX if is_title else MIN_BODY_FONT_PX
+		var is_display_title := lbl.name in ["StoryTitle", "EndingTitle", "HintCountLabel"]
+		var is_ribbon_title := lbl.name in ["ChapterLabel", "TitleLabel", "Title", "GuideTitle", "SpeakerLabel"]
+		var is_toggle_lbl := (lbl.name == "Label" and lbl.get_parent() != null and lbl.get_parent().name == "Content")
+		var is_title := is_display_title or is_ribbon_title or base_fs >= 36
+		if lbl.label_settings == null:
+			if is_display_title:
+				lbl.add_theme_font_override("font", get_display_font())
+			elif is_ribbon_title or is_toggle_lbl:
+				lbl.add_theme_font_override("font", get_ribbon_font())
+			else:
+				lbl.add_theme_font_override("font", get_dialog_font())
+		var min_floor := MIN_TITLE_FONT_PX if (is_title and lbl.name != "HintCountLabel") else (18 if lbl.name == "HintCountLabel" else MIN_BODY_FONT_PX)
 		var adapted := maxi(min_floor, int(round(float(base_fs) * fscale)))
-		lbl.add_theme_font_size_override("font_size", adapted)
+		if lbl.label_settings == null:
+			lbl.add_theme_font_size_override("font_size", adapted)
+			lbl.add_theme_constant_override("line_spacing", 4)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 		# Prevent text overflow on narrow phones or long Vietnamese strings
 		# Never apply autowrap or ellipsis to shrink-wrapped badge/pill labels (e.g. inside PanelContainer)
 		var in_shrink_panel := (lbl.get_parent() is PanelContainer) and ((lbl.get_parent() as Control).size_flags_horizontal & Control.SIZE_EXPAND) == 0
 		if lbl.autowrap_mode == TextServer.AUTOWRAP_OFF and not in_shrink_panel:
-			if lbl.name in ["MechanicHint", "KeyLabel", "StatsLabel"]:
+			if lbl.name in ["MechanicHint", "KeyLabel", "StatsLabel", "Desc", "ContinueHint"]:
 				lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			elif lbl.name in ["ChapterLabel", "TitleLabel", "StoryTitle", "EndingTitle"]:
 				lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 	elif node is RichTextLabel:
 		var rtl := node as RichTextLabel
-		rtl.add_theme_font_override("normal_font", get_ui_bold_font())
-		rtl.add_theme_font_override("bold_font", get_ribbon_font())
+		rtl.add_theme_font_override("normal_font", get_dialog_font())
+		rtl.add_theme_font_override("bold_font", get_dialog_bold_font())
+		rtl.add_theme_constant_override("line_separation", 4)
 		if not rtl.has_meta("_base_font_size"):
 			var fs := rtl.get_theme_font_size("normal_font_size")
 			rtl.set_meta("_base_font_size", fs if fs > 0 else 32)
 		var base_fs: int = int(rtl.get_meta("_base_font_size"))
-		var adapted := maxi(MIN_BODY_FONT_PX + 2, int(round(float(base_fs) * fscale)))
+		var adapted := maxi(MIN_BODY_FONT_PX, int(round(float(base_fs) * fscale)))
 		rtl.add_theme_font_size_override("normal_font_size", adapted)
+		rtl.add_theme_font_size_override("bold_font_size", adapted)
 		rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rtl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rtl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 	elif node is Button:
 		var btn := node as Button
-		btn.add_theme_font_override("font", get_ui_bold_font())
+		var btn_font := get_ribbon_font()
+		btn.add_theme_font_override("font", btn_font)
+		btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if not btn.has_meta("_base_font_size"):
 			var fs := btn.get_theme_font_size("font_size")
 			btn.set_meta("_base_font_size", fs if fs > 0 else 30)
 		var base_fs: int = int(btn.get_meta("_base_font_size"))
-		var adapted := maxi(MIN_BODY_FONT_PX + 2, int(round(float(base_fs) * fscale)))
+		var adapted := maxi(20, int(round(float(base_fs) * fscale)))
+		if not btn.text.is_empty():
+			var avail_w := maxf(btn.size.x, btn.custom_minimum_size.x)
+			if avail_w > 60.0:
+				var sb := btn.get_theme_stylebox("normal")
+				var h_pad := 48.0
+				if sb != null:
+					h_pad = maxf(24.0, sb.content_margin_left + sb.content_margin_right + 16.0)
+				var max_text_w := maxf(40.0, avail_w - h_pad)
+				var outline_pad := float(btn.get_theme_constant("outline_size"))
+				if btn_font.get_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, adapted).x + outline_pad > max_text_w:
+					var lo := 20
+					var hi := adapted - 1
+					var best := 20
+					while lo <= hi:
+						var mid := (lo + hi) >> 1
+						if btn_font.get_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, mid).x + outline_pad <= max_text_w:
+							best = mid
+							lo = mid + 1
+						else:
+							hi = mid - 1
+					adapted = best
 		btn.add_theme_font_size_override("font_size", adapted)
 		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_bind_button_juice(btn)

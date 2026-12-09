@@ -12,9 +12,11 @@ config_version=5
 
 config/name="Koro: Number Slide Quest"
 config/description="Game giải đố trượt khối 3D phiêu lưu qua 6 hành tinh Ngũ Hành và Trái Đất để hồi sinh Hành tinh Băng."
-run/main_scene="res://scenes/story/story_intro.tscn"
+run/main_scene="res://scenes/boot/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
-config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.06, 0.09, 0.16, 1)
+boot_splash/show_image=false
+config/icon="res://assets/icons/icon.png"
 
 [autoload]
 
@@ -36,6 +38,7 @@ window/handheld/orientation=1
 
 [gui]
 
+theme/custom="res://assets/themes/koro_alien_theme.tres"
 theme/default_font_multichannel_signed_distance_field=true
 
 [input_devices]

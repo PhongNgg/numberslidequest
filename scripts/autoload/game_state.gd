@@ -1,7 +1,12 @@
 extends Node
 
 const SAVE_PATH := "user://koro_save.json"
-const LEVELS_PATH := "res://data/levels.json"
+const DIFFICULTY_EASY := "easy"
+const DIFFICULTY_HARD := "hard"
+const LEVELS_PATHS: Dictionary = {
+	"easy": "res://data/levels_easy.json",
+	"hard": "res://data/levels_hard.json",
+}
 
 const PLANET_ORDER: Array[String] = ["kim", "moc", "thuy", "hoa", "tho", "trai_dat"]
 
@@ -11,11 +16,11 @@ const PLANET_META: Dictionary = {
 		"bg_texture": "res://assets/textures/01_backdrops/bg_planet_kim.webp",
 		"planet_sprite": "res://assets/textures/03_planets/planet_kim.webp",
 		"ribbon_texture": "res://assets/textures/03_chapter_ribbons/ribbon_ch1_kim.webp",
-		"ribbon_safe_anchors": [0.16, 0.30, 0.84, 0.70],
-		"ribbon_text_color": Color(1.0, 0.96, 0.76, 1.0),
-		"ribbon_outline_color": Color(0.06, 0.13, 0.20, 1.0),
-		"ribbon_outline_size": 12,
-		"ribbon_arch_ratio": 0.18,
+		"ribbon_safe_anchors": [0.13, 0.28, 0.87, 0.72],
+		"ribbon_text_color": Color(0.847, 0.961, 1.0, 1.0),
+		"ribbon_outline_color": Color(0.369, 0.263, 0.118, 1.0),
+		"ribbon_outline_size": 8,
+		"ribbon_arch_ratio": 0.14,
 		"name": "Hành tinh Kim",
 		"subtitle": "Khởi đầu cơ khí ánh kim",
 		"mechanic_desc": "Khối 🔒 sẽ tự mở khóa ngay khi khối số liền trước nó vào đúng chỗ",
@@ -46,11 +51,11 @@ const PLANET_META: Dictionary = {
 		"bg_texture": "res://assets/textures/01_backdrops/bg_planet_moc.webp",
 		"planet_sprite": "res://assets/textures/03_planets/planet_moc.webp",
 		"ribbon_texture": "res://assets/textures/03_chapter_ribbons/ribbon_ch2_moc.webp",
-		"ribbon_safe_anchors": [0.11, 0.33, 0.89, 0.78],
-		"ribbon_text_color": Color(1.0, 0.98, 0.88, 1.0),
-		"ribbon_outline_color": Color(0.07, 0.17, 0.11, 1.0),
-		"ribbon_outline_size": 12,
-		"ribbon_arch_ratio": 0.22,
+		"ribbon_safe_anchors": [0.12, 0.30, 0.88, 0.78],
+		"ribbon_text_color": Color(0.847, 0.961, 1.0, 1.0),
+		"ribbon_outline_color": Color(0.369, 0.263, 0.118, 1.0),
+		"ribbon_outline_size": 8,
+		"ribbon_arch_ratio": 0.0,
 		"name": "Hành tinh Mộc",
 		"subtitle": "Khu rừng phát sáng cổ thụ",
 		"mechanic_desc": "Ô gốc cây ✕ đứng cố định — hãy trượt vòng khéo léo quanh chúng",
@@ -81,16 +86,16 @@ const PLANET_META: Dictionary = {
 		"bg_texture": "res://assets/textures/01_backdrops/bg_planet_thuy.webp",
 		"planet_sprite": "res://assets/textures/03_planets/planet_thuy.webp",
 		"ribbon_texture": "res://assets/textures/03_chapter_ribbons/ribbon_ch3_thuy.webp",
-		"ribbon_safe_anchors": [0.12, 0.24, 0.88, 0.76],
-		"ribbon_text_color": Color(1.0, 1.0, 1.0, 1.0),
-		"ribbon_outline_color": Color(0.04, 0.21, 0.33, 1.0),
-		"ribbon_outline_size": 12,
-		"ribbon_arch_ratio": 0.22,
+		"ribbon_safe_anchors": [0.14, 0.24, 0.86, 0.76],
+		"ribbon_text_color": Color(0.847, 0.961, 1.0, 1.0),
+		"ribbon_outline_color": Color(0.24, 0.17, 0.07, 1.0),
+		"ribbon_outline_size": 9,
+		"ribbon_arch_ratio": 0.12,
 		"name": "Hành tinh Thủy",
 		"subtitle": "Quần đảo pha lê lam ngọc",
 		"mechanic_desc": "Mặt băng trơn đẩy trượt cực nhanh cả dãy khối theo dòng nước",
 		"guide_title": "HƯỚNG DẪN — HÀNH TINH THỦY",
-		"guide_body": "• Bàn cờ mở rộng tối đa lên 5×5 trên mặt nước băng trơn mượt!
+		"guide_body": "• Bàn cờ 4×4 trên mặt nước băng trơn mượt!
 • Luật Thủy: Khi đẩy một khối trên mặt băng, dòng nước sẽ cuốn cả dãy khối trượt mạnh cùng lúc — hãy tận dụng đà trượt để xếp nhanh từng hàng trên cùng trước.",
 		"key_name": "Chìa Khóa Hành Tinh Thủy",
 		"frame_color": Color(0.22, 0.68, 0.84),
@@ -116,11 +121,11 @@ const PLANET_META: Dictionary = {
 		"bg_texture": "res://assets/textures/01_backdrops/bg_planet_hoa.webp",
 		"planet_sprite": "res://assets/textures/03_planets/planet_hoa.webp",
 		"ribbon_texture": "res://assets/textures/03_chapter_ribbons/ribbon_ch4_hoa.webp",
-		"ribbon_safe_anchors": [0.14, 0.28, 0.86, 0.72],
-		"ribbon_text_color": Color(1.0, 0.95, 0.78, 1.0),
-		"ribbon_outline_color": Color(0.08, 0.04, 0.03, 1.0),
-		"ribbon_outline_size": 12,
-		"ribbon_arch_ratio": 0.20,
+		"ribbon_safe_anchors": [0.12, 0.26, 0.88, 0.74],
+		"ribbon_text_color": Color(1.0, 0.902, 0.60, 1.0),
+		"ribbon_outline_color": Color(0.369, 0.263, 0.118, 1.0),
+		"ribbon_outline_size": 8,
+		"ribbon_arch_ratio": 0.0,
 		"name": "Hành tinh Hỏa",
 		"subtitle": "Lò luyện dung nham rực cháy",
 		"mechanic_desc": "Hoàn thành trong giới hạn bước đi trước khi dung nham quá nhiệt",
@@ -151,11 +156,11 @@ const PLANET_META: Dictionary = {
 		"bg_texture": "res://assets/textures/01_backdrops/bg_planet_tho.webp",
 		"planet_sprite": "res://assets/textures/03_planets/planet_tho.webp",
 		"ribbon_texture": "res://assets/textures/03_chapter_ribbons/ribbon_ch5_tho.webp",
-		"ribbon_safe_anchors": [0.15, 0.30, 0.85, 0.78],
-		"ribbon_text_color": Color(1.0, 0.98, 0.92, 1.0),
-		"ribbon_outline_color": Color(0.24, 0.13, 0.04, 1.0),
-		"ribbon_outline_size": 12,
-		"ribbon_arch_ratio": 0.16,
+		"ribbon_safe_anchors": [0.13, 0.28, 0.87, 0.80],
+		"ribbon_text_color": Color(1.0, 0.96, 0.86, 1.0),
+		"ribbon_outline_color": Color(0.29, 0.18, 0.06, 1.0),
+		"ribbon_outline_size": 9,
+		"ribbon_arch_ratio": 0.0,
 		"name": "Hành tinh Thổ",
 		"subtitle": "Hẻm núi sa thạch cổ đại",
 		"mechanic_desc": "Đá nặng ⇄ chỉ trượt ngang và ⇅ chỉ trượt dọc — tính trước đường đi",
@@ -186,11 +191,11 @@ const PLANET_META: Dictionary = {
 		"bg_texture": "res://assets/textures/01_backdrops/bg_planet_trai_dat.webp",
 		"planet_sprite": "res://assets/textures/03_planets/planet_trai_dat.webp",
 		"ribbon_texture": "res://assets/textures/03_chapter_ribbons/ribbon_ch6_trai_dat.webp",
-		"ribbon_safe_anchors": [0.16, 0.39, 0.84, 0.83],
-		"ribbon_text_color": Color(1.0, 0.98, 0.88, 1.0),
-		"ribbon_outline_color": Color(0.05, 0.17, 0.29, 1.0),
-		"ribbon_outline_size": 12,
-		"ribbon_arch_ratio": 0.18,
+		"ribbon_safe_anchors": [0.14, 0.36, 0.86, 0.82],
+		"ribbon_text_color": Color(0.847, 0.961, 1.0, 1.0),
+		"ribbon_outline_color": Color(0.369, 0.263, 0.118, 1.0),
+		"ribbon_outline_size": 8,
+		"ribbon_arch_ratio": 0.0,
 		"name": "Trái Đất",
 		"subtitle": "Nơi Ngũ Hành hội tụ sự sống",
 		"mechanic_desc": "Hội tụ toàn bộ luật Ngũ Hành — mở khóa Quyền Năng Hồi Sinh",
@@ -222,51 +227,135 @@ const PLANET_META: Dictionary = {
 }
 
 var levels_db: Dictionary = {}
+var _levels_loaded_mode: String = ""
+var current_difficulty: String = DIFFICULTY_EASY
 var current_planet_id: String = "kim"
 var current_level_num: int = 1
 
-var progress: Dictionary = {
-	"seen_intro": false,
-	"unlocked_planet_index": 0,
-	"keys_collected": [],
-	"seen_guides": [],
-	"hints_remaining": 5,
-	"surge_charges": 0,
-	"life_restored": false,
-	"stars": {},
-	"highest_level": {
-		"kim": 1, "moc": 1, "thuy": 1, "hoa": 1, "tho": 1, "trai_dat": 1
-	},
-}
+var progress: Dictionary = {}
+
+
+static func _make_default_mode_progress() -> Dictionary:
+	return {
+		"unlocked_planet_index": 0,
+		"keys_collected": [],
+		"completed_levels": {},
+		"life_restored": false,
+		"highest_level": {
+			"kim": 1, "moc": 1, "thuy": 1, "hoa": 1, "tho": 1, "trai_dat": 1
+		},
+	}
+
+
+func _init_default_progress() -> void:
+	progress = {
+		"difficulty": DIFFICULTY_EASY,
+		"seen_intro": false,
+		"seen_guides": [],
+		"hints_remaining": 5,
+		"surge_charges": 0,
+		"easy": _make_default_mode_progress(),
+		"hard": _make_default_mode_progress(),
+	}
 
 
 func _ready() -> void:
-	_load_levels_db()
+	_init_default_progress()
 	load_save()
+	current_difficulty = str(progress.get("difficulty", DIFFICULTY_EASY))
+	if current_difficulty != DIFFICULTY_EASY and current_difficulty != DIFFICULTY_HARD:
+		current_difficulty = DIFFICULTY_EASY
+	# Defer JSON level parsing until first requested (avoids cold-start stall before first frame)
 
 
-func _load_levels_db() -> void:
-	if not FileAccess.file_exists(LEVELS_PATH):
-		push_error("Missing levels database: " + LEVELS_PATH)
+func _ensure_levels_loaded() -> void:
+	if _levels_loaded_mode == current_difficulty and not levels_db.is_empty():
 		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(LEVELS_PATH))
+	_load_levels_db(current_difficulty)
+
+
+func _load_levels_db(mode: String) -> void:
+	var path: String = str(LEVELS_PATHS.get(mode, LEVELS_PATHS[DIFFICULTY_EASY]))
+	if not FileAccess.file_exists(path):
+		push_error("Missing levels database: " + path)
+		levels_db = {}
+		_levels_loaded_mode = ""
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(parsed) == TYPE_DICTIONARY:
 		levels_db = parsed
+		_levels_loaded_mode = mode
+	else:
+		levels_db = {}
+		_levels_loaded_mode = ""
+
+
+func get_difficulty() -> String:
+	return current_difficulty
+
+
+func set_difficulty(mode: String) -> void:
+	var target := DIFFICULTY_HARD if mode == DIFFICULTY_HARD else DIFFICULTY_EASY
+	if target == current_difficulty and _levels_loaded_mode == target and not levels_db.is_empty():
+		return
+	current_difficulty = target
+	progress["difficulty"] = target
+	if not progress.has(target) or typeof(progress[target]) != TYPE_DICTIONARY:
+		progress[target] = _make_default_mode_progress()
+	_levels_loaded_mode = ""
+	levels_db = {}
+	save_game()
+
+
+func get_mode_progress(mode: String = "") -> Dictionary:
+	var key := current_difficulty if mode.is_empty() else mode
+	if not progress.has(key) or typeof(progress[key]) != TYPE_DICTIONARY:
+		progress[key] = _make_default_mode_progress()
+	return progress[key]
 
 
 func load_save() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
 		return
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	if typeof(parsed) == TYPE_DICTIONARY:
-		for k in parsed.keys():
-			progress[k] = parsed[k]
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+
+	# Migrate legacy flat save format into "easy" bucket if needed
+	if not parsed.has("easy") and (parsed.has("highest_level") or parsed.has("keys_collected")):
+		var migrated := _make_default_mode_progress()
+		migrated["unlocked_planet_index"] = int(parsed.get("unlocked_planet_index", 0))
+		migrated["keys_collected"] = parsed.get("keys_collected", [])
+		migrated["life_restored"] = bool(parsed.get("life_restored", false))
+		if typeof(parsed.get("highest_level", null)) == TYPE_DICTIONARY:
+			migrated["highest_level"] = parsed["highest_level"]
+		if typeof(parsed.get("stars", null)) == TYPE_DICTIONARY:
+			var comp: Dictionary = {}
+			for sk in parsed["stars"].keys():
+				if int(parsed["stars"][sk]) > 0:
+					comp[sk] = true
+			migrated["completed_levels"] = comp
+		progress["easy"] = migrated
+		progress["hard"] = _make_default_mode_progress()
+		progress["seen_intro"] = bool(parsed.get("seen_intro", false))
+		progress["seen_guides"] = parsed.get("seen_guides", [])
+		progress["hints_remaining"] = int(parsed.get("hints_remaining", 5))
+		progress["surge_charges"] = int(parsed.get("surge_charges", 0))
+		progress["difficulty"] = DIFFICULTY_EASY
+		return
+
+	for k in parsed.keys():
+		progress[k] = parsed[k]
+	if not progress.has("easy") or typeof(progress["easy"]) != TYPE_DICTIONARY:
+		progress["easy"] = _make_default_mode_progress()
+	if not progress.has("hard") or typeof(progress["hard"]) != TYPE_DICTIONARY:
+		progress["hard"] = _make_default_mode_progress()
 
 
 func save_game() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify(progress, "	"))
+		f.store_string(JSON.stringify(progress, "\t"))
 		f.close()
 
 
@@ -275,6 +364,7 @@ func get_planet_meta(planet_id: String) -> Dictionary:
 
 
 func get_planet_levels(planet_id: String) -> Array:
+	_ensure_levels_loaded()
 	if levels_db.has("planets") and levels_db["planets"].has(planet_id):
 		return levels_db["planets"][planet_id]["levels"]
 	return []
@@ -285,29 +375,47 @@ func get_level_data(planet_id: String, level_num: int) -> Dictionary:
 	var idx := clampi(level_num - 1, 0, max(0, lvls.size() - 1))
 	if lvls.size() > 0:
 		return lvls[idx]
-	return {"level": 1, "size": 4, "board": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,0,15], "par_moves": 10, "is_boss": false, "modifiers": {}}
+	return {"level": 1, "size": 3, "board": [1,2,3,4,5,6,7,0,8], "par_moves": 1, "is_boss": false, "modifiers": {}, "solution_path": [[2, 2]]}
 
 
 func get_total_levels(planet_id: String) -> int:
 	return max(1, get_planet_levels(planet_id).size())
 
 
+func get_unlocked_planet_index() -> int:
+	return int(get_mode_progress().get("unlocked_planet_index", 0))
+
+
+func get_keys_collected() -> Array:
+	return get_mode_progress().get("keys_collected", [])
+
+
+func is_life_restored() -> bool:
+	return bool(get_mode_progress().get("life_restored", false))
+
+
+func get_highest_level(planet_id: String) -> int:
+	var hl: Dictionary = get_mode_progress().get("highest_level", {})
+	return clampi(int(hl.get(planet_id, 1)), 1, get_total_levels(planet_id))
+
+
 func get_planet_key_energy_ratio(planet_id: String) -> float:
 	# Returns 0.0..1.0 energy fill toward the planet's Key (without exposing level numbers)
 	var total := get_total_levels(planet_id)
-	if progress.get("keys_collected", []).has(planet_id):
+	var mp := get_mode_progress()
+	if mp.get("keys_collected", []).has(planet_id):
 		return 1.0
 	var completed := 0
-	var stars_dict: Dictionary = progress.get("stars", {})
+	var comp_dict: Dictionary = mp.get("completed_levels", {})
 	for lv in range(1, total + 1):
-		if int(stars_dict.get("%s_%d" % [planet_id, lv], 0)) > 0:
+		if bool(comp_dict.get("%s_%d" % [planet_id, lv], false)):
 			completed += 1
 	return clampf(float(completed) / float(total), 0.0, 1.0)
 
 
 func is_planet_unlocked(planet_id: String) -> bool:
 	var idx := PLANET_ORDER.find(planet_id)
-	return idx >= 0 and idx <= int(progress.get("unlocked_planet_index", 0))
+	return idx >= 0 and idx <= get_unlocked_planet_index()
 
 
 func get_hints_remaining() -> int:
@@ -340,37 +448,37 @@ func mark_guide_seen(planet_id: String) -> void:
 		save_game()
 
 
-func complete_level(planet_id: String, level_num: int, stars_earned: int) -> Dictionary:
+func complete_level(planet_id: String, level_num: int) -> Dictionary:
+	var mp := get_mode_progress()
 	var key := "%s_%d" % [planet_id, level_num]
-	var stars_dict: Dictionary = progress.get("stars", {})
-	stars_dict[key] = max(int(stars_dict.get(key, 0)), stars_earned)
-	progress["stars"] = stars_dict
+	var comp_dict: Dictionary = mp.get("completed_levels", {})
+	comp_dict[key] = true
+	mp["completed_levels"] = comp_dict
 
 	var total := get_total_levels(planet_id)
-	var hl: Dictionary = progress.get("highest_level", {})
+	var hl: Dictionary = mp.get("highest_level", {})
 	var cur_high := int(hl.get(planet_id, 1))
 	if level_num >= cur_high and level_num < total:
 		hl[planet_id] = level_num + 1
-	progress["highest_level"] = hl
+	mp["highest_level"] = hl
 
 	var awarded_key := false
 	var triggered_ending := false
 
 	if level_num >= total:
-		var keys: Array = progress.get("keys_collected", [])
+		var keys: Array = mp.get("keys_collected", [])
 		if not keys.has(planet_id):
 			keys.append(planet_id)
-			progress["keys_collected"] = keys
+			mp["keys_collected"] = keys
 			awarded_key = true
-			# Award +2 Hints AND +2 Key Surge charges so player can immediately unleash the new Key Power in the next chapter!
 			progress["hints_remaining"] = get_hints_remaining() + 2
 			progress["surge_charges"] = get_surge_charges() + 2
 
 		var p_idx := PLANET_ORDER.find(planet_id)
 		if p_idx >= 0 and p_idx + 1 < PLANET_ORDER.size():
-			progress["unlocked_planet_index"] = max(int(progress.get("unlocked_planet_index", 0)), p_idx + 1)
+			mp["unlocked_planet_index"] = max(int(mp.get("unlocked_planet_index", 0)), p_idx + 1)
 		elif planet_id == "trai_dat":
-			progress["life_restored"] = true
+			mp["life_restored"] = true
 			triggered_ending = true
 
 	save_game()

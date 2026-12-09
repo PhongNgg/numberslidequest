@@ -16,34 +16,34 @@ extends Control
 		min_font_size = v
 		queue_redraw()
 
-@export var font_color: Color = Color(1.0, 0.96, 0.76, 1.0):
+@export var font_color: Color = Color(0.847, 0.961, 1.0, 1.0):
 	set(v):
 		font_color = v
 		queue_redraw()
 
-@export var outline_color: Color = Color(0.06, 0.13, 0.20, 1.0):
+@export var outline_color: Color = Color(0.369, 0.263, 0.118, 1.0):
 	set(v):
 		outline_color = v
 		queue_redraw()
 
-@export var outline_size: int = 12:
+@export var outline_size: int = 8:
 	set(v):
 		outline_size = v
 		queue_redraw()
 
-@export var shadow_color: Color = Color(0.0, 0.0, 0.0, 0.55):
+@export var shadow_color: Color = Color(0.035, 0.078, 0.157, 0.80):
 	set(v):
 		shadow_color = v
 		queue_redraw()
 
-@export var shadow_offset: Vector2 = Vector2(0.0, 4.0):
+@export var shadow_offset: Vector2 = Vector2(0.0, 3.0):
 	set(v):
 		shadow_offset = v
 		queue_redraw()
 
 # Positive arch_ratio curves the center UPWARD along an arched ribbon.
-# 0.0 draws flat centered text.
-@export var arch_ratio: float = 0.18:
+# 0.0 draws flat centered text (straight ribbon).
+@export var arch_ratio: float = 0.0:
 	set(v):
 		arch_ratio = v
 		queue_redraw()
@@ -51,6 +51,11 @@ extends Control
 @export var letter_spacing: float = 1.5:
 	set(v):
 		letter_spacing = v
+		queue_redraw()
+
+@export var custom_font: Font = null:
+	set(v):
+		custom_font = v
 		queue_redraw()
 
 
@@ -88,14 +93,19 @@ func _total_width(widths: PackedFloat32Array) -> float:
 
 
 func _pick_font_size(font: Font) -> int:
-	var avail_w := maxf(40.0, size.x - 10.0)
-	var avail_h := maxf(24.0, size.y - 4.0)
+	var avail_w := maxf(40.0, size.x - 12.0)
+	var avail_h := maxf(24.0, size.y - 6.0)
 	var fs := max_font_size
+	var is_straight := absf(arch_ratio) < 0.001
 	while fs > min_font_size:
-		var widths := _compute_char_widths(font, fs)
-		var tw := _total_width(widths) + float(outline_size)
+		var tw := 0.0
+		if is_straight:
+			tw = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(outline_size)
+		else:
+			var widths := _compute_char_widths(font, fs)
+			tw = _total_width(widths) + float(outline_size)
 		var lh := font.get_height(fs)
-		if tw <= avail_w and lh <= avail_h * 1.08:
+		if tw <= avail_w and lh <= avail_h * 0.96:
 			return fs
 		fs -= 1
 	return min_font_size
@@ -105,8 +115,50 @@ func _draw() -> void:
 	if text.is_empty() or size.x < 10.0 or size.y < 10.0:
 		return
 
-	var font: Font = ResponsiveUI.get_ribbon_font()
+	var font: Font = custom_font if custom_font != null else ResponsiveUI.get_ribbon_font()
 	var fs := _pick_font_size(font)
+	var ascent := font.get_ascent(fs)
+	var descent := font.get_descent(fs)
+
+	# Straight ribbon mode (arch_ratio == 0.0): render whole string centered horizontally & vertically
+	if absf(arch_ratio) < 0.001:
+		var str_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var draw_x := (size.x - str_w) * 0.5
+		var draw_y := size.y * 0.5 + (ascent - descent) * 0.5
+		var base_pos := Vector2(draw_x, draw_y)
+		if shadow_color.a > 0.01:
+			font.draw_string_outline(
+				get_canvas_item(),
+				base_pos + shadow_offset,
+				text,
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1,
+				fs,
+				outline_size + 2,
+				shadow_color
+			)
+		if outline_size > 0:
+			font.draw_string_outline(
+				get_canvas_item(),
+				base_pos,
+				text,
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1,
+				fs,
+				outline_size,
+				outline_color
+			)
+		font.draw_string(
+			get_canvas_item(),
+			base_pos,
+			text,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			fs,
+			font_color
+		)
+		return
+
 	var widths := _compute_char_widths(font, fs)
 	var total_w := _total_width(widths)
 	if total_w <= 1.0:
@@ -115,10 +167,8 @@ func _draw() -> void:
 	var half_w := total_w * 0.5
 	var center_x := size.x * 0.5
 	var arch_px := clampf(size.y * arch_ratio, -size.y * 0.36, size.y * 0.36)
-	var ascent := font.get_ascent(fs)
-	var descent := font.get_descent(fs)
 	# Visually center the arc envelope vertically inside the safe rect
-	var baseline_center_y := size.y * 0.5 + (ascent - descent) * 0.38 + arch_px * 0.32
+	var baseline_center_y := size.y * 0.5 + (ascent - descent) * 0.5 + arch_px * 0.5
 
 	var cursor_x := -half_w
 	var n := text.length()

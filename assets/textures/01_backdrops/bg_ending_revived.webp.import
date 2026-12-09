@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxs4e1v0am0um"
-path="res://.godot/imported/bg_ending_revived.webp-13b4754eb7f5c3f22a14705e8626dfea.ctex"
+path.s3tc="res://.godot/imported/bg_ending_revived.webp-13b4754eb7f5c3f22a14705e8626dfea.s3tc.ctex"
+path.etc2="res://.godot/imported/bg_ending_revived.webp-13b4754eb7f5c3f22a14705e8626dfea.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/01_backdrops/bg_ending_revived.webp"
-dest_files=["res://.godot/imported/bg_ending_revived.webp-13b4754eb7f5c3f22a14705e8626dfea.ctex"]
+dest_files=["res://.godot/imported/bg_ending_revived.webp-13b4754eb7f5c3f22a14705e8626dfea.s3tc.ctex", "res://.godot/imported/bg_ending_revived.webp-13b4754eb7f5c3f22a14705e8626dfea.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

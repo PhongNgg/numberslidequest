@@ -12,51 +12,62 @@ extends Control
 @onready var sound_btn: Button = $HUD/SafeMargin/RootVBox/TopRow/SoundBtn
 @onready var mechanic_label: Label = $HUD/SafeMargin/RootVBox/MechanicHint
 @onready var bottom_dock: PanelContainer = $HUD/SafeMargin/RootVBox/BottomDock
-@onready var surge_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/SurgeBtn
 @onready var hint_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn
 @onready var hint_count_label: Label = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn/HintBadge/HintCountLabel
+@onready var auto_solve_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/AutoSolveCol/AutoSolveBtn
+@onready var undo_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/UndoCol/UndoBtn
+@onready var reset_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/ResetCol/ResetBtn
 
 @onready var guide_overlay: Control = $HUD/GuideOverlay
 @onready var guide_title: Label = $HUD/GuideOverlay/Card/VBox/GuideTitle
 @onready var guide_body: RichTextLabel = $HUD/GuideOverlay/Card/VBox/GuideBody
+@onready var close_guide_btn: Button = $HUD/GuideOverlay/Card/VBox/CloseGuideBtn
 
 @onready var ad_hint_overlay: Control = $HUD/AdHintOverlay
 @onready var victory_panel: Control = $HUD/VictoryOverlay
+@onready var victory_card: Panel = $HUD/VictoryOverlay/Card
 @onready var victory_ribbon: TextureRect = $HUD/VictoryOverlay/Card/VBox/VictoryRibbon
 @onready var victory_title: Control = $HUD/VictoryOverlay/Card/VBox/VictoryRibbon/Title
-@onready var victory_stars: Label = $HUD/VictoryOverlay/Card/VBox/StarsLabel
 @onready var victory_stats: Label = $HUD/VictoryOverlay/Card/VBox/StatsLabel
 @onready var key_reward_box: Control = $HUD/VictoryOverlay/Card/VBox/KeyRewardBox
 @onready var key_reward_label: Label = $HUD/VictoryOverlay/Card/VBox/KeyRewardBox/KeyHBox/KeyLabel
 @onready var next_btn: Button = $HUD/VictoryOverlay/Card/VBox/NextBtn
+@onready var celebration_fx: Control = $HUD/VictoryOverlay/CelebrationFX
 
 var _koro_idle_tex: Texture2D
 var _koro_cheer_tex: Texture2D
+var _sound_on_tex: Texture2D
+var _sound_off_tex: Texture2D
 var _bg_cache: Dictionary = {}
 var _ribbon_cache: Dictionary = {}
 var _koro_base_pos: Vector3
 var _koro_tween: Tween
-var _surge_pulse_tween: Tween
 var _pending_ending: bool = false
 var _pending_planet_map: bool = false
+var cached_hint_path: Array[Vector2i] = []
+var is_auto_solving: bool = false
 
 
 func _ready() -> void:
 	AudioManager.play_bgm("puzzle")
 	_koro_idle_tex = load("res://assets/textures/02_characters_props/koro_idle.webp")
 	_koro_cheer_tex = load("res://assets/textures/02_characters_props/koro_celebrate.webp")
+	_sound_on_tex = load("res://assets/textures/02_icon_buttons/btn_icon_sound_on.webp")
+	_sound_off_tex = load("res://assets/textures/02_icon_buttons/btn_icon_sound_off.webp")
 	_koro_base_pos = koro_sprite.position
 
 	_on_viewport_resized()
 	get_viewport().size_changed.connect(_on_viewport_resized)
 
 	board.move_made.connect(_on_move_made)
+	board.player_slid.connect(_on_player_slid)
 	board.board_solved.connect(_on_board_solved)
 	board.board_failed_limit.connect(_on_board_failed)
 	board.status_toast.connect(_on_status_toast)
 	AdService.rewarded_ad_completed.connect(_on_ad_reward_received)
 
 	victory_panel.visible = false
+	celebration_fx.stop_and_hide()
 	guide_overlay.visible = false
 	ad_hint_overlay.visible = false
 
@@ -65,7 +76,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not victory_panel.visible and not guide_overlay.visible and not ad_hint_overlay.visible:
+	if not is_auto_solving and not victory_panel.visible and not guide_overlay.visible and not ad_hint_overlay.visible:
 		board.handle_screen_input(event, camera)
 
 
@@ -75,6 +86,8 @@ func _on_viewport_resized() -> void:
 	ResponsiveUI.apply_adaptive_text_rules($HUD, vp)
 	_fit_chapter_label_to_ribbon()
 	_adjust_camera_for_large_board()
+	if victory_panel != null and victory_panel.visible:
+		celebration_fx.sync_to_card(victory_card)
 
 
 func _adjust_camera_for_large_board() -> void:
@@ -91,9 +104,13 @@ func _adjust_camera_for_large_board() -> void:
 
 
 func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
+	is_auto_solving = false
+	cached_hint_path.clear()
+	_set_action_buttons_disabled(false)
 	GameState.current_planet_id = planet_id
 	GameState.current_level_num = level_num
 	victory_panel.visible = false
+	celebration_fx.stop_and_hide()
 	ad_hint_overlay.visible = false
 	_pending_ending = false
 	_pending_planet_map = false
@@ -107,8 +124,7 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 	_apply_planet_hud_theme(meta)
 	_update_key_energy_bar(planet_id)
 	_refresh_hint_button()
-	_refresh_surge_button(planet_id)
-	sound_btn.text = "🔇" if AudioManager.audio_muted else "🔊"
+	_refresh_sound_button()
 
 	var bg_path: String = str(meta.get("bg_texture", "res://assets/textures/01_backdrops/bg_planet_kim.webp"))
 	if not _bg_cache.has(bg_path) and ResourceLoader.exists(bg_path):
@@ -192,12 +208,47 @@ func _refresh_hint_button() -> void:
 	hint_count_label.text = str(left) if left > 0 else "+3"
 
 
+const HUD_BUTTON_GUIDES: Dictionary = {
+	"hud_hint": {
+		"title": "NÚT GỢI Ý",
+		"body": "Chạm vào biểu tượng Bóng Đèn để làm nổi bật khối số tối ưu nhất cần trượt tiếp theo.\n\nNhấn thêm một lần nữa để sử dụng Gợi ý ngay bây giờ!",
+	},
+	"hud_auto_solve": {
+		"title": "NÚT TỰ GIẢI",
+		"body": "Chạm vào biểu tượng Tự Giải để Koro tự động trượt từng khối mượt mà đưa bàn cờ về đích hoàn hảo.\n\nNhấn thêm một lần nữa để kích hoạt Tự Giải!",
+	},
+	"hud_undo": {
+		"title": "NÚT HOÀN TÁC",
+		"body": "Chạm vào biểu tượng Mũi Tên Quay Lại để lùi lại bước trượt gần nhất khi bạn đi nhầm.\n\nNhấn thêm một lần nữa để hoàn tác nước đi!",
+	},
+	"hud_reset": {
+		"title": "NÚT LÀM LẠI",
+		"body": "Chạm vào biểu tượng Làm Lại để đưa toàn bộ bàn cờ về trạng thái ban đầu và thử lại từ đầu.\n\nNhấn thêm một lần nữa để đặt lại màn chơi!",
+	},
+}
+
+
 func _open_guide(planet_id: String) -> void:
 	var meta := GameState.get_planet_meta(planet_id)
 	guide_title.text = str(meta.get("guide_title", "HƯỚNG DẪN"))
 	guide_body.text = str(meta.get("guide_body", ""))
+	close_guide_btn.text = "ĐÃ HIỂU, BẮT ĐẦU!"
 	guide_overlay.visible = true
 	GameState.mark_guide_seen(planet_id)
+
+
+func _show_hud_guide_if_first_time(guide_key: String) -> bool:
+	if GameState.has_seen_guide(guide_key):
+		return false
+	var info: Dictionary = HUD_BUTTON_GUIDES.get(guide_key, {})
+	if info.is_empty():
+		return false
+	guide_title.text = str(info["title"])
+	guide_body.text = str(info["body"])
+	close_guide_btn.text = "ĐÃ HIỂU!"
+	guide_overlay.visible = true
+	GameState.mark_guide_seen(guide_key)
+	return true
 
 
 func _start_koro_idle_bob() -> void:
@@ -209,16 +260,29 @@ func _start_koro_idle_bob() -> void:
 
 
 func _on_move_made(_moves: int, remaining_limit: int) -> void:
-	if remaining_limit >= 0:
+	if remaining_limit >= 0 and not is_auto_solving:
 		mechanic_label.text = "🔥 Còn %d lượt trước khi dung nham tràn!" % remaining_limit
+
+
+func _on_player_slid(tile_pos: Vector2i, chain_len: int) -> void:
+	if not cached_hint_path.is_empty():
+		if chain_len == 1 and cached_hint_path[0] == tile_pos:
+			cached_hint_path.pop_front()
+		else:
+			cached_hint_path.clear()
 
 
 func _on_status_toast(msg: String) -> void:
 	mechanic_label.text = msg
 
 
-func _on_board_solved(moves: int, stars: int) -> void:
-	var result := GameState.complete_level(GameState.current_planet_id, GameState.current_level_num, stars)
+func _on_board_solved(moves: int) -> void:
+	is_auto_solving = false
+	board.is_auto_solving = false
+	cached_hint_path.clear()
+	_set_action_buttons_disabled(false)
+
+	var result := GameState.complete_level(GameState.current_planet_id, GameState.current_level_num)
 	var meta := GameState.get_planet_meta(GameState.current_planet_id)
 	_update_key_energy_bar(GameState.current_planet_id)
 	_refresh_hint_button()
@@ -230,22 +294,28 @@ func _on_board_solved(moves: int, stars: int) -> void:
 	jump.tween_property(koro_sprite, "position:y", _koro_base_pos.y + 0.60, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	jump.tween_property(koro_sprite, "position:y", _koro_base_pos.y, 0.26).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
-	victory_title.set("text", "HOÀN THÀNH!")
-	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.19, 0.26, 0.81, 0.58], 54, 26, 0.22, Vector2(636.0, 196.0))
-	victory_stars.text = "★".repeat(stars) + "☆".repeat(3 - stars)
-	AudioManager.play_sfx("star", 1.0 + float(stars) * 0.08, -3.0)
+	var is_ending := bool(result["triggered_ending"])
+	var is_planet_finished := bool(result["is_planet_finished"])
+	if is_ending:
+		victory_title.set("text", "HỒI SINH!")
+	elif is_planet_finished:
+		victory_title.set("text", "CHIẾN THẮNG!")
+	else:
+		victory_title.set("text", "HOÀN THÀNH!")
+	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, Vector2(636.0, 196.0))
+	AudioManager.play_sfx("star", 1.16, -3.0)
 	victory_stats.text = "Hoàn thành sau %d lượt đi" % moves
 
-	if result["triggered_ending"]:
+	if is_ending:
 		AudioManager.play_sfx("key", 1.0, -1.0)
 		key_reward_box.visible = true
 		key_reward_label.text = "Nhận " + str(meta["key_name"]) + "!"
 		next_btn.text = "HỒI SINH HÀNH TINH BĂNG ▶"
 		_pending_ending = true
-	elif result["is_planet_finished"]:
+	elif is_planet_finished:
 		AudioManager.play_sfx("key", 1.0, -1.0)
 		key_reward_box.visible = true
-		key_reward_label.text = "Nhận " + str(meta["key_name"]) + " & Quyền Năng ⚡ (+2)!"
+		key_reward_label.text = "Nhận " + str(meta["key_name"]) + "!"
 		next_btn.text = "ĐI TỚI HÀNH TINH KẾ TIẾP ▶"
 		_pending_planet_map = true
 	else:
@@ -253,27 +323,110 @@ func _on_board_solved(moves: int, stars: int) -> void:
 		next_btn.text = "TIẾP TỤC ▶"
 
 	victory_panel.visible = true
+	call_deferred("_fit_victory_title")
 	victory_panel.modulate.a = 0.0
-	create_tween().tween_property(victory_panel, "modulate:a", 1.0, 0.25)
+	victory_card.pivot_offset = victory_card.size * 0.5
+	victory_card.scale = Vector2(0.86, 0.86)
+	var popup_tw := create_tween().set_parallel(true)
+	popup_tw.tween_property(victory_panel, "modulate:a", 1.0, 0.24)
+	popup_tw.tween_property(victory_card, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	var accent: Color = meta.get("accent", Color(1.0, 0.86, 0.38))
+	var planet_sprite_path: String = str(meta.get("planet_sprite", ""))
+	call_deferred("_play_victory_celebration_overlay", is_planet_finished or is_ending, is_ending, planet_sprite_path, accent)
+
+
+func _play_victory_celebration_overlay(is_planet_clear: bool, is_ending: bool, planet_sprite_path: String, accent: Color) -> void:
+	if not is_inside_tree() or not victory_panel.visible:
+		return
+	victory_card.pivot_offset = victory_card.size * 0.5
+	if is_planet_clear:
+		var planet_tex: Texture2D = load(planet_sprite_path) if ResourceLoader.exists(planet_sprite_path) else null
+		celebration_fx.play_planet_clear(victory_card, planet_tex, accent, is_ending)
+	else:
+		celebration_fx.play_level_clear(victory_card, accent)
+
+
+func _fit_victory_title() -> void:
+	ResponsiveUI.apply_adaptive_text_rules(victory_panel, get_viewport())
+	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, Vector2(636.0, 196.0))
 
 
 func _on_board_failed() -> void:
+	if is_auto_solving:
+		return
+	cached_hint_path.clear()
+	celebration_fx.stop_and_hide()
+	victory_card.scale = Vector2.ONE
 	victory_title.set("text", "HẾT LƯỢT ĐI!")
-	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.19, 0.26, 0.81, 0.58], 54, 26, 0.22, Vector2(636.0, 196.0))
-	victory_stars.text = "☆☆☆"
+	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, Vector2(636.0, 196.0))
 	victory_stats.text = "Dung nham quá nhiệt — thử lại nhé!"
 	key_reward_box.visible = false
 	next_btn.text = "CHƠI LẠI"
 	victory_panel.visible = true
+	call_deferred("_fit_victory_title")
 
 
 func _on_hint_pressed() -> void:
+	if is_auto_solving or not board.input_enabled:
+		return
+	if _show_hud_guide_if_first_time("hud_hint"):
+		return
 	if GameState.get_hints_remaining() <= 0:
 		ad_hint_overlay.visible = true
 		return
-	if board.show_smart_hint():
+	if cached_hint_path.is_empty():
+		cached_hint_path = board.compute_solution_path()
+	if not cached_hint_path.is_empty() and board.highlight_tile_at(cached_hint_path[0], true):
 		GameState.consume_hint()
 		_refresh_hint_button()
+
+
+func _set_action_buttons_disabled(disabled: bool) -> void:
+	hint_btn.disabled = disabled
+	auto_solve_btn.disabled = disabled
+	undo_btn.disabled = disabled
+	reset_btn.disabled = disabled
+
+
+func _on_auto_solve_pressed() -> void:
+	if is_auto_solving or not board.input_enabled:
+		return
+	if _show_hud_guide_if_first_time("hud_auto_solve"):
+		return
+	start_auto_solve()
+
+
+func start_auto_solve() -> void:
+	if is_auto_solving or not board.input_enabled:
+		return
+	is_auto_solving = true
+	board.is_auto_solving = true
+	board.input_enabled = false
+	cached_hint_path.clear()
+	_set_action_buttons_disabled(true)
+
+	var path: Array[Vector2i] = board.compute_solution_path()
+	if path.is_empty():
+		is_auto_solving = false
+		board.is_auto_solving = false
+		board.input_enabled = true
+		_set_action_buttons_disabled(false)
+		return
+
+	var slide_dur := 0.11 if board.grid_size >= 5 else 0.15
+	for i in range(path.size()):
+		if not is_inside_tree() or not is_auto_solving:
+			return
+		var pitch := clampf(0.95 + float(i) * 0.015, 0.95, 1.55)
+		await board.execute_auto_slide_step(path[i], slide_dur, pitch)
+		if not is_inside_tree() or not is_auto_solving:
+			return
+
+	is_auto_solving = false
+	board.is_auto_solving = false
+	if is_inside_tree():
+		board.finish_auto_solve_victory()
 
 
 func _on_watch_ad_btn_pressed() -> void:
@@ -299,18 +452,33 @@ func _on_close_guide_pressed() -> void:
 
 
 func _on_reset_pressed() -> void:
+	if is_auto_solving:
+		return
+	if _show_hud_guide_if_first_time("hud_reset"):
+		return
+	cached_hint_path.clear()
 	_start_level(GameState.current_planet_id, GameState.current_level_num, true)
 
 
 func _on_map_pressed() -> void:
+	is_auto_solving = false
+	board.is_auto_solving = false
+	cached_hint_path.clear()
+	celebration_fx.stop_and_hide()
 	SceneTransition.change_scene("res://scenes/map/planet_map_3d.tscn")
 
 
 func _on_next_btn_pressed() -> void:
+	celebration_fx.stop_and_hide()
 	if _pending_ending:
 		SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
 	elif _pending_planet_map:
-		SceneTransition.change_scene("res://scenes/map/planet_map_3d.tscn")
+		var cur_idx := GameState.PLANET_ORDER.find(GameState.current_planet_id)
+		if cur_idx >= 0 and cur_idx + 1 < GameState.PLANET_ORDER.size():
+			var next_planet := GameState.PLANET_ORDER[cur_idx + 1]
+			_start_level(next_planet, 1, true)
+		else:
+			SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
 	elif victory_title.text == "HẾT LƯỢT ĐI!":
 		_start_level(GameState.current_planet_id, GameState.current_level_num, true)
 	else:
@@ -319,48 +487,37 @@ func _on_next_btn_pressed() -> void:
 		if next_lv <= total:
 			_start_level(GameState.current_planet_id, next_lv, true)
 		else:
-			SceneTransition.change_scene("res://scenes/map/planet_map_3d.tscn")
+			var cur_idx := GameState.PLANET_ORDER.find(GameState.current_planet_id)
+			if cur_idx >= 0 and cur_idx + 1 < GameState.PLANET_ORDER.size():
+				_start_level(GameState.PLANET_ORDER[cur_idx + 1], 1, true)
+			else:
+				SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
 
 
 func _on_undo_pressed() -> void:
-	board.undo_last_move()
-
-
-func _refresh_surge_button(planet_id: String) -> void:
-	var power := GameState.get_chapter_key_power(planet_id)
-	var charges := GameState.get_surge_charges()
-	if power.is_empty():
-		surge_btn.visible = false
+	if is_auto_solving:
 		return
-	surge_btn.visible = true
-	surge_btn.text = "%s (%d)" % [str(power["title"]), charges]
-	surge_btn.disabled = charges <= 0
-
-	if _surge_pulse_tween and _surge_pulse_tween.is_running():
-		_surge_pulse_tween.kill()
-	surge_btn.scale = Vector2.ONE
-	surge_btn.pivot_offset = surge_btn.size * 0.5
-
-	# Highlight & nudge player to immediately fire their new Key Power on entering the new chapter!
-	if charges > 0 and GameState.current_level_num == 1:
-		mechanic_label.text = str(power["prompt"])
-		_surge_pulse_tween = create_tween().set_loops()
-		_surge_pulse_tween.tween_property(surge_btn, "scale", Vector2(1.07, 1.07), 0.55).set_trans(Tween.TRANS_SINE)
-		_surge_pulse_tween.tween_property(surge_btn, "scale", Vector2(1.0, 1.0), 0.55).set_trans(Tween.TRANS_SINE)
-
-
-func _on_surge_pressed() -> void:
-	if GameState.get_surge_charges() <= 0:
+	if _show_hud_guide_if_first_time("hud_undo"):
 		return
-	var pid := GameState.current_planet_id
-	var power := GameState.get_chapter_key_power(pid)
-	if GameState.consume_surge_charge():
-		_refresh_surge_button(pid)
-		if not power.is_empty():
-			mechanic_label.text = str(power["toast"])
-		board.activate_key_surge(pid)
+	if board.undo_last_move():
+		cached_hint_path.clear()
+
+
+func _refresh_sound_button() -> void:
+	var tex: Texture2D = _sound_off_tex if AudioManager.audio_muted else _sound_on_tex
+	if tex == null:
+		return
+	var normal_sb := StyleBoxTexture.new()
+	normal_sb.texture = tex
+	var pressed_sb := StyleBoxTexture.new()
+	pressed_sb.texture = tex
+	pressed_sb.modulate_color = Color(0.84, 0.78, 0.68, 1.0)
+	sound_btn.text = ""
+	sound_btn.add_theme_stylebox_override("normal", normal_sb)
+	sound_btn.add_theme_stylebox_override("hover", normal_sb)
+	sound_btn.add_theme_stylebox_override("pressed", pressed_sb)
 
 
 func _on_sound_btn_pressed() -> void:
-	var muted := AudioManager.toggle_mute()
-	sound_btn.text = "🔇" if muted else "🔊"
+	AudioManager.toggle_mute()
+	_refresh_sound_button()

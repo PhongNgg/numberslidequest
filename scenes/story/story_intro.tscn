@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/story/story_intro.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/textures/01_backdrops/bg_story_ice_planet.webp" id="2_bg"]
@@ -7,6 +7,11 @@
 [ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_blue_pill.webp" id="5_blue_pill"]
 [ext_resource type="Texture2D" path="res://assets/textures/04_story_map_victory_ribbons/ribbon_story_gold.webp" id="6_ribbon"]
 [ext_resource type="Texture2D" path="res://assets/textures/01_chat_box/chat_box_ice.webp" id="7_chatbox"]
+[ext_resource type="Theme" path="res://assets/themes/koro_alien_theme.tres" id="8_theme"]
+[ext_resource type="FontFile" path="res://assets/fonts/Tektur-ExtraBold.ttf" id="9_tektur"]
+[ext_resource type="FontFile" path="res://assets/fonts/ChakraPetch-Bold.ttf" id="10_chakra"]
+[ext_resource type="FontFile" path="res://assets/fonts/Exo2-SemiBold.ttf" id="11_exo_semi"]
+[ext_resource type="FontFile" path="res://assets/fonts/Exo2-Bold.ttf" id="12_exo_bold"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait_mask"]
 bg_color = Color(0.10, 0.24, 0.40, 0.85)
@@ -37,6 +42,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("8_theme")
 script = ExtResource("1_script")
 
 [node name="BgRect" type="TextureRect" parent="."]
@@ -89,14 +95,18 @@ stretch_mode = 0
 layout_mode = 1
 anchors_preset = 15
 anchor_left = 0.10
-anchor_top = 0.22
+anchor_top = 0.24
 anchor_right = 0.90
-anchor_bottom = 0.78
+anchor_bottom = 0.76
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.66, 1)
-theme_override_colors/font_outline_color = Color(0.10, 0.07, 0.04, 1)
-theme_override_constants/outline_size = 12
+theme_override_colors/font_color = Color(1, 0.902, 0.6, 1)
+theme_override_colors/font_shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+theme_override_colors/font_outline_color = Color(0.369, 0.263, 0.118, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 8
+theme_override_fonts/font = ExtResource("9_tektur")
 theme_override_font_sizes/font_size = 50
 text = "HÀNH TRÌNH CỦA KORO"
 horizontal_alignment = 1
@@ -104,16 +114,16 @@ vertical_alignment = 1
 
 [node name="SkipBtn" type="Button" parent="."]
 layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
+anchors_preset = 3
+anchor_left = 1.0
 anchor_top = 1.0
-anchor_right = 0.5
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -150.0
+offset_left = -336.0
 offset_top = -114.0
-offset_right = 150.0
+offset_right = -36.0
 offset_bottom = -40.0
-grow_horizontal = 2
+grow_horizontal = 0
 grow_vertical = 0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.05, 0.12, 0.24, 1)
@@ -160,6 +170,7 @@ mouse_filter = 2
 texture = ExtResource("4_portrait")
 expand_mode = 1
 stretch_mode = 5
+flip_h = true
 
 [node name="SpeakerLabel" type="Label" parent="DialoguePanel"]
 layout_mode = 1
@@ -170,9 +181,13 @@ anchor_right = 0.21
 anchor_bottom = 0.58
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(0.02, 0.14, 0.30, 1)
-theme_override_colors/font_outline_color = Color(0.98, 1, 1, 1)
-theme_override_constants/outline_size = 8
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+theme_override_colors/font_outline_color = Color(0.051, 0.231, 0.4, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("10_chakra")
 theme_override_font_sizes/font_size = 34
 text = "KORO"
 horizontal_alignment = 1
@@ -194,21 +209,35 @@ theme_override_constants/separation = 8
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
-theme_override_colors/default_color = Color(0.02, 0.08, 0.18, 1)
-theme_override_colors/font_outline_color = Color(0.98, 0.99, 1, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/normal_font_size = 40
+theme_override_colors/default_color = Color(0.055, 0.153, 0.259, 1)
+theme_override_colors/font_shadow_color = Color(1, 1, 1, 0.4)
+theme_override_colors/font_outline_color = Color(0.91, 0.969, 1, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 1
+theme_override_constants/outline_size = 2
+theme_override_constants/line_separation = 4
+theme_override_fonts/normal_font = ExtResource("11_exo_semi")
+theme_override_fonts/bold_font = ExtResource("12_exo_bold")
+theme_override_font_sizes/normal_font_size = 36
+theme_override_font_sizes/bold_font_size = 36
 bbcode_enabled = true
 text = "..."
 fit_content = false
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="ContinueHint" type="Label" parent="DialoguePanel/TextVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.03, 0.15, 0.32, 1)
-theme_override_colors/font_outline_color = Color(0.98, 1, 1, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(0.102, 0.294, 0.451, 1)
+theme_override_colors/font_shadow_color = Color(1, 1, 1, 0.5)
+theme_override_colors/font_outline_color = Color(0.902, 0.965, 1, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 1
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = ExtResource("12_exo_bold")
+theme_override_font_sizes/font_size = 26
 text = "Chạm để tiếp tục"
-horizontal_alignment = 2
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [connection signal="pressed" from="SkipBtn" to="." method="_on_skip_pressed"]

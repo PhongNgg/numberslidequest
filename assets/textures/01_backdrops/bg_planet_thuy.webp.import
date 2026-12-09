@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4gm62hw7sfrf"
-path="res://.godot/imported/bg_planet_thuy.webp-a353a05a6200278ec34b620931feafcf.ctex"
+path.s3tc="res://.godot/imported/bg_planet_thuy.webp-a353a05a6200278ec34b620931feafcf.s3tc.ctex"
+path.etc2="res://.godot/imported/bg_planet_thuy.webp-a353a05a6200278ec34b620931feafcf.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/01_backdrops/bg_planet_thuy.webp"
-dest_files=["res://.godot/imported/bg_planet_thuy.webp-a353a05a6200278ec34b620931feafcf.ctex"]
+dest_files=["res://.godot/imported/bg_planet_thuy.webp-a353a05a6200278ec34b620931feafcf.s3tc.ctex", "res://.godot/imported/bg_planet_thuy.webp-a353a05a6200278ec34b620931feafcf.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

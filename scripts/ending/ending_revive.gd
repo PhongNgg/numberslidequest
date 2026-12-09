@@ -115,7 +115,7 @@ func _apply_safe_area() -> void:
 	ResponsiveUI.fit_label_in_ribbon(
 		ending_ribbon,
 		ending_title,
-		[0.10, 0.22, 0.90, 0.78],
+		[0.10, 0.24, 0.90, 0.76],
 		48,
 		24,
 		Vector2(ending_ribbon.offset_right - ending_ribbon.offset_left, ending_ribbon.offset_bottom - ending_ribbon.offset_top)

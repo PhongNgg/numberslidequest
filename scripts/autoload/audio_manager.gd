@@ -34,19 +34,11 @@ var _current_bgm: String = ""
 var _next_idx: int = 0
 var _last_slide_variant: int = 0
 var audio_muted: bool = false
+var _prewarm_queue: Array[String] = ["slide_1", "slide_2", "slide_3", "snap", "blocked", "hint", "undo"]
+var _prewarm_cooldown: int = 4
 
 
 func _ready() -> void:
-	for k in SFX_PATHS.keys():
-		if ResourceLoader.exists(SFX_PATHS[k]):
-			_sfx_streams[k] = load(SFX_PATHS[k])
-	for k in BGM_PATHS.keys():
-		if ResourceLoader.exists(BGM_PATHS[k]):
-			var s = load(BGM_PATHS[k])
-			if s is AudioStreamOggVorbis:
-				s.loop = true
-			_bgm_streams[k] = s
-
 	for i in range(10):
 		var p := AudioStreamPlayer.new()
 		p.bus = &"SFX"
@@ -60,17 +52,64 @@ func _ready() -> void:
 	_bgm_b = AudioStreamPlayer.new()
 	_bgm_b.bus = &"Music"
 	add_child(_bgm_b)
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	# Gently prewarm common gameplay SFX one-per-idle-frames after first render
+	if _prewarm_queue.is_empty():
+		set_process(false)
+		return
+	if _prewarm_cooldown > 0:
+		_prewarm_cooldown -= 1
+		return
+	_prewarm_cooldown = 2
+	var key: String = _prewarm_queue.pop_front()
+	_get_sfx_stream(key)
+
+
+func _get_sfx_stream(sfx_name: String) -> AudioStream:
+	if _sfx_streams.has(sfx_name):
+		return _sfx_streams[sfx_name]
+	if not SFX_PATHS.has(sfx_name):
+		return null
+	var path: String = SFX_PATHS[sfx_name]
+	if not ResourceLoader.exists(path):
+		return null
+	var s := load(path) as AudioStream
+	if s != null:
+		_sfx_streams[sfx_name] = s
+	return s
+
+
+func _get_bgm_stream(track_name: String) -> AudioStream:
+	if _bgm_streams.has(track_name):
+		return _bgm_streams[track_name]
+	if not BGM_PATHS.has(track_name):
+		return null
+	var path: String = BGM_PATHS[track_name]
+	if not ResourceLoader.exists(path):
+		return null
+	var s := load(path) as AudioStream
+	if s is AudioStreamOggVorbis:
+		s.loop = true
+	if s != null:
+		_bgm_streams[track_name] = s
+	return s
 
 
 func play_bgm(track_name: String, fade_time: float = 1.0) -> void:
-	if track_name == _current_bgm or not _bgm_streams.has(track_name):
+	if track_name == _current_bgm:
+		return
+	var stream := _get_bgm_stream(track_name)
+	if stream == null:
 		return
 	_current_bgm = track_name
 	var incoming := _bgm_a if _using_a else _bgm_b
 	var outgoing := _bgm_b if _using_a else _bgm_a
 	_using_a = not _using_a
 
-	incoming.stream = _bgm_streams[track_name]
+	incoming.stream = stream
 	incoming.volume_db = -36.0
 	incoming.play()
 
@@ -82,11 +121,14 @@ func play_bgm(track_name: String, fade_time: float = 1.0) -> void:
 
 
 func play_sfx(sfx_name: String, pitch_scale: float = 1.0, volume_db: float = -2.0) -> void:
-	if audio_muted or not _sfx_streams.has(sfx_name):
+	if audio_muted:
+		return
+	var stream := _get_sfx_stream(sfx_name)
+	if stream == null:
 		return
 	var p := _sfx_players[_next_idx]
 	_next_idx = (_next_idx + 1) % _sfx_players.size()
-	p.stream = _sfx_streams[sfx_name]
+	p.stream = stream
 	p.pitch_scale = pitch_scale
 	p.volume_db = volume_db
 	p.play()

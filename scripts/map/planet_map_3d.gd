@@ -1,51 +1,167 @@
 extends Control
 
+@onready var bg_rect: TextureRect = $BgRect
+@onready var bg_rect_fade: TextureRect = $BgRectFade
 @onready var map_canvas: Control = $MapCanvas
 @onready var safe_margin: MarginContainer = $SafeMargin
 @onready var header_banner: TextureRect = $SafeMargin/VBox/HeaderBanner
 @onready var title_label: Control = $SafeMargin/VBox/HeaderBanner/TitleLabel
+@onready var top_sub_bar: HBoxContainer = $SafeMargin/VBox/TopSubBar
 @onready var koro_marker: TextureRect = $MapCanvas/KoroMarker
 @onready var aura_glow: ColorRect = $MapCanvas/ActiveAura
 @onready var revive_btn: Button = $SafeMargin/VBox/BottomBar/ReviveBtn
-@onready var keys_label: Label = $SafeMargin/VBox/TopSubBar/KeysBadge/KeysHBox/KeysLabel
+@onready var normal_active_bg: TextureRect = $SafeMargin/VBox/TopSubBar/DifficultyToggle/NormalActiveBg
+@onready var challenge_active_bg: TextureRect = $SafeMargin/VBox/TopSubBar/DifficultyToggle/ChallengeActiveBg
+@onready var easy_btn: Button = $SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/EasyBtn
+@onready var easy_icon: TextureRect = $SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/EasyBtn/Content/Icon
+@onready var easy_label: Label = $SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/EasyBtn/Content/Label
+@onready var hard_btn: Button = $SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn
+@onready var hard_icon: TextureRect = $SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn/Content/Icon
+@onready var hard_label: Label = $SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn/Content/Label
 @onready var ice_planet_rect: TextureRect = $MapCanvas/IceHomePlanet
 @onready var ice_label: Label = $MapCanvas/IceHomePlanet/IceLabel
 
-# Normalized anchor positions (x, y) along the winding stardust path from bottom to top
+const BG_MAP_NORMAL_PATH := "res://assets/textures/01_backdrops_2_modes/bg_planet_map_normal.webp"
+const BG_MAP_CHALLENGE_PATH := "res://assets/textures/01_backdrops_2_modes/bg_planet_map_challenge.webp"
+
+# Normalized positions: x in usable corridor [0..1], y in safe vertical band [0..1]
+# (0.0 = top just below DifficultyToggle, 1.0 = bottom just above IceHomePlanet)
 const PLANET_POSITIONS: Dictionary = {
-	"kim": Vector2(0.28, 0.67),
-	"moc": Vector2(0.74, 0.57),
-	"thuy": Vector2(0.27, 0.47),
-	"hoa": Vector2(0.73, 0.375),
-	"tho": Vector2(0.28, 0.285),
-	"trai_dat": Vector2(0.68, 0.20),
+	"kim": Vector2(0.28, 1.00),
+	"moc": Vector2(0.74, 0.80),
+	"thuy": Vector2(0.27, 0.60),
+	"hoa": Vector2(0.73, 0.40),
+	"tho": Vector2(0.28, 0.20),
+	"trai_dat": Vector2(0.68, 0.00),
 }
 
 var _planet_nodes: Dictionary = {}
 var _active_planet_id: String = "kim"
+var _planet_scale: float = 1.0
 var _pulse_tween: Tween
+var _koro_bob_tween: Tween
+var _bg_fade_tween: Tween
+var _bg_normal_tex: Texture2D
+var _bg_challenge_tex: Texture2D
+var _planet_tex_cache: Dictionary = {}
+var _key_tex_cache: Texture2D
 
 
 func _ready() -> void:
 	AudioManager.play_bgm("space")
-	var unlocked_idx := clampi(int(GameState.progress.get("unlocked_planet_index", 0)), 0, GameState.PLANET_ORDER.size() - 1)
-	_active_planet_id = GameState.PLANET_ORDER[unlocked_idx]
-
-	var keys_count: int = GameState.progress.get("keys_collected", []).size()
-	keys_label.text = "Chìa khóa: %d / 6" % keys_count
-	_update_ice_planet_thaw(keys_count)
-	revive_btn.visible = bool(GameState.progress.get("life_restored", false))
-
-	_build_planet_nodes()
+	_bg_normal_tex = bg_rect.texture
+	_apply_mode_backdrop(false)
+	_refresh_difficulty_buttons(false)
+	_refresh_map_for_current_mode()
 	await get_tree().process_frame
 	_layout_planets()
 	get_viewport().size_changed.connect(_layout_planets)
 	_start_active_glow_animation()
+	# Preload the alternate mode backdrop in the background so switching modes is instant
+	var alt_path := BG_MAP_NORMAL_PATH if GameState.get_difficulty() == GameState.DIFFICULTY_HARD else BG_MAP_CHALLENGE_PATH
+	ResourceLoader.load_threaded_request(alt_path)
+
+
+func _refresh_map_for_current_mode() -> void:
+	var unlocked_idx := clampi(GameState.get_unlocked_planet_index(), 0, GameState.PLANET_ORDER.size() - 1)
+	_active_planet_id = GameState.PLANET_ORDER[unlocked_idx]
+
+	var keys_count: int = GameState.get_keys_collected().size()
+	_update_ice_planet_thaw(keys_count)
+	revive_btn.visible = GameState.is_life_restored()
+
+	for pid in _planet_nodes.keys():
+		var old_holder: Control = _planet_nodes[pid]
+		if is_instance_valid(old_holder):
+			old_holder.queue_free()
+	_planet_nodes.clear()
+
+	_build_planet_nodes()
+
+
+func _get_mode_backdrop(is_hard: bool) -> Texture2D:
+	if is_hard:
+		if _bg_challenge_tex == null:
+			if ResourceLoader.load_threaded_get_status(BG_MAP_CHALLENGE_PATH) == ResourceLoader.THREAD_LOAD_LOADED:
+				_bg_challenge_tex = ResourceLoader.load_threaded_get(BG_MAP_CHALLENGE_PATH) as Texture2D
+			else:
+				_bg_challenge_tex = load(BG_MAP_CHALLENGE_PATH) as Texture2D
+		return _bg_challenge_tex
+	if _bg_normal_tex == null:
+		if ResourceLoader.load_threaded_get_status(BG_MAP_NORMAL_PATH) == ResourceLoader.THREAD_LOAD_LOADED:
+			_bg_normal_tex = ResourceLoader.load_threaded_get(BG_MAP_NORMAL_PATH) as Texture2D
+		else:
+			_bg_normal_tex = load(BG_MAP_NORMAL_PATH) as Texture2D
+	return _bg_normal_tex
+
+
+func _apply_mode_backdrop(animate: bool) -> void:
+	var is_hard := (GameState.get_difficulty() == GameState.DIFFICULTY_HARD)
+	var target_tex: Texture2D = _get_mode_backdrop(is_hard)
+	if target_tex == null:
+		return
+	if not animate or bg_rect.texture == target_tex:
+		bg_rect.texture = target_tex
+		bg_rect_fade.visible = false
+		return
+	if _bg_fade_tween and _bg_fade_tween.is_running():
+		_bg_fade_tween.kill()
+	bg_rect_fade.texture = bg_rect.texture
+	bg_rect_fade.modulate = Color(1, 1, 1, 1)
+	bg_rect_fade.visible = true
+	bg_rect.texture = target_tex
+	_bg_fade_tween = create_tween()
+	_bg_fade_tween.tween_property(bg_rect_fade, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_bg_fade_tween.tween_callback(func(): bg_rect_fade.visible = false)
+
+
+func _refresh_difficulty_buttons(animate: bool = false) -> void:
+	var is_hard := (GameState.get_difficulty() == GameState.DIFFICULTY_HARD)
+	normal_active_bg.visible = not is_hard
+	challenge_active_bg.visible = is_hard
+
+	var active_normal_col := Color(0.847, 0.961, 1.0, 1.0)
+	var active_hard_col := Color(1.0, 0.902, 0.60, 1.0)
+	var inactive_font_col := Color(0.76, 0.80, 0.88, 0.80)
+	easy_label.add_theme_color_override("font_color", inactive_font_col if is_hard else active_normal_col)
+	hard_label.add_theme_color_override("font_color", active_hard_col if is_hard else inactive_font_col)
+	title_label.set("font_color", active_hard_col if is_hard else active_normal_col)
+	easy_icon.modulate = Color(0.62, 0.66, 0.76, 0.72) if is_hard else Color(1.0, 1.0, 1.0, 1.0)
+	hard_icon.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_hard else Color(0.62, 0.56, 0.58, 0.72)
+
+	if animate:
+		var active_bg: TextureRect = challenge_active_bg if is_hard else normal_active_bg
+		active_bg.pivot_offset = active_bg.size * 0.5
+		active_bg.scale = Vector2(0.92, 0.92)
+		var tw := create_tween()
+		tw.tween_property(active_bg, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _on_easy_btn_pressed() -> void:
+	_switch_difficulty(GameState.DIFFICULTY_EASY)
+
+
+func _on_hard_btn_pressed() -> void:
+	_switch_difficulty(GameState.DIFFICULTY_HARD)
+
+
+func _switch_difficulty(mode: String) -> void:
+	if GameState.get_difficulty() == mode:
+		return
+	AudioManager.play_sfx("snap", 1.15 if mode == GameState.DIFFICULTY_HARD else 0.96, -4.0)
+	GameState.set_difficulty(mode)
+	_apply_mode_backdrop(true)
+	_refresh_difficulty_buttons(true)
+	_refresh_map_for_current_mode()
+	_layout_planets()
+	_start_active_glow_animation()
 
 
 func _build_planet_nodes() -> void:
-	var key_tex: Texture2D = load("res://assets/textures/02_characters_props/key_elemental.webp")
-	var keys_owned: Array = GameState.progress.get("keys_collected", [])
+	if _key_tex_cache == null:
+		_key_tex_cache = load("res://assets/textures/02_characters_props/key_elemental.webp")
+	var key_tex: Texture2D = _key_tex_cache
+	var keys_owned: Array = GameState.get_keys_collected()
 
 	for pid in GameState.PLANET_ORDER:
 		var meta := GameState.get_planet_meta(pid)
@@ -59,7 +175,10 @@ func _build_planet_nodes() -> void:
 		holder.pivot_offset = Vector2(130, 130)
 
 		var btn := TextureButton.new()
-		btn.texture_normal = load(str(meta["planet_sprite"]))
+		var sprite_path := str(meta["planet_sprite"])
+		if not _planet_tex_cache.has(sprite_path):
+			_planet_tex_cache[sprite_path] = load(sprite_path)
+		btn.texture_normal = _planet_tex_cache[sprite_path]
 		btn.ignore_texture_size = true
 		btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 		btn.size = Vector2(236, 236)
@@ -97,10 +216,10 @@ func _layout_planets() -> void:
 	ResponsiveUI.fit_curved_ribbon_label(
 		header_banner,
 		title_label,
-		[0.16, 0.34, 0.84, 0.76],
+		[0.15, 0.34, 0.85, 0.74],
 		50,
 		24,
-		0.14,
+		0.0,
 		Vector2(920.0, 260.0)
 	)
 
@@ -108,19 +227,37 @@ func _layout_planets() -> void:
 	# Keep planet corridor centered within <= 960px on wide tablets so winding path looks identical to phone
 	var usable_w := minf(area.x, 960.0)
 	var offset_x := (area.x - usable_w) * 0.5
-	var planet_scale := clampf(usable_w / 1080.0, 0.78, 1.05)
+
+	# Compute vertical safe band strictly below DifficultyToggle (including Challenge glow overflow)
+	# and above IceHomePlanet so Earth is never obscured by the mode toggle on any aspect ratio/notch.
+	var safe_top := float(safe_margin.get_theme_constant("margin_top"))
+	var est_top_edge := safe_top + maxf(header_banner.size.y, header_banner.custom_minimum_size.y) + 4.0 + maxf(top_sub_bar.size.y, 102.0) + 20.0
+	var actual_top_edge := top_sub_bar.global_position.y + top_sub_bar.size.y + 20.0
+	var top_edge := maxf(est_top_edge, actual_top_edge)
+	var bottom_edge := minf(ice_planet_rect.position.y + 20.0, area.y - 220.0)
+	var avail_h := maxf(320.0, bottom_edge - top_edge)
+
+	var scale_w := clampf(usable_w / 1080.0, 0.72, 1.02)
+	var scale_h := clampf(avail_h / 1060.0, 0.68, 1.02)
+	_planet_scale = minf(scale_w, scale_h)
+
+	var planet_radius := 118.0 * _planet_scale
+	var y_top := top_edge + planet_radius
+	var y_bottom := maxf(y_top + 120.0, bottom_edge - planet_radius)
 
 	for pid in _planet_nodes.keys():
 		var norm: Vector2 = PLANET_POSITIONS[pid]
 		var holder: Control = _planet_nodes[pid]
-		holder.scale = Vector2(planet_scale, planet_scale)
-		holder.position = Vector2(offset_x + norm.x * usable_w - holder.size.x * 0.5, norm.y * area.y - holder.size.y * 0.5)
+		holder.scale = Vector2(_planet_scale, _planet_scale)
+		var cx := offset_x + norm.x * usable_w
+		var cy := lerpf(y_top, y_bottom, norm.y)
+		holder.position = Vector2(cx - holder.size.x * 0.5, cy - 118.0)
 
 	if _planet_nodes.has(_active_planet_id):
 		var active_node: Control = _planet_nodes[_active_planet_id]
 		var center := active_node.position + Vector2(active_node.size.x * 0.5, active_node.size.y * 0.42)
 		aura_glow.position = center - aura_glow.size * 0.5
-		koro_marker.position = center + Vector2(74 * planet_scale, -64 * planet_scale)
+		koro_marker.position = center + Vector2(74.0 * _planet_scale, -64.0 * _planet_scale)
 
 
 func _start_active_glow_animation() -> void:
@@ -128,13 +265,17 @@ func _start_active_glow_animation() -> void:
 		_pulse_tween.kill()
 	if _planet_nodes.has(_active_planet_id):
 		var active_node: Control = _planet_nodes[_active_planet_id]
+		var base_s := Vector2(_planet_scale, _planet_scale)
+		var peak_s := base_s * 1.08
 		_pulse_tween = create_tween().set_loops()
-		_pulse_tween.tween_property(active_node, "scale", Vector2(1.08, 1.08), 1.0).set_trans(Tween.TRANS_SINE)
-		_pulse_tween.tween_property(active_node, "scale", Vector2(1.0, 1.0), 1.0).set_trans(Tween.TRANS_SINE)
+		_pulse_tween.tween_property(active_node, "scale", peak_s, 1.0).set_trans(Tween.TRANS_SINE)
+		_pulse_tween.tween_property(active_node, "scale", base_s, 1.0).set_trans(Tween.TRANS_SINE)
 
-	var k_tw := create_tween().set_loops()
-	k_tw.tween_property(koro_marker, "rotation_degrees", 4.0, 1.1).set_trans(Tween.TRANS_SINE)
-	k_tw.tween_property(koro_marker, "rotation_degrees", -4.0, 1.1).set_trans(Tween.TRANS_SINE)
+	if _koro_bob_tween and _koro_bob_tween.is_running():
+		_koro_bob_tween.kill()
+	_koro_bob_tween = create_tween().set_loops()
+	_koro_bob_tween.tween_property(koro_marker, "rotation_degrees", 4.0, 1.1).set_trans(Tween.TRANS_SINE)
+	_koro_bob_tween.tween_property(koro_marker, "rotation_degrees", -4.0, 1.1).set_trans(Tween.TRANS_SINE)
 
 
 func _travel_and_enter(pid: String) -> void:
@@ -148,17 +289,12 @@ func _travel_and_enter(pid: String) -> void:
 		await tw.finished
 
 	GameState.current_planet_id = pid
-	var highest: int = int(GameState.progress.get("highest_level", {}).get(pid, 1))
-	GameState.current_level_num = highest
+	GameState.current_level_num = GameState.get_highest_level(pid)
 	SceneTransition.change_scene("res://scenes/gameplay/gameplay_3d.tscn")
 
 
 func _on_continue_btn_pressed() -> void:
 	_travel_and_enter(_active_planet_id)
-
-
-func _on_story_btn_pressed() -> void:
-	SceneTransition.change_scene("res://scenes/story/story_intro.tscn")
 
 
 func _on_revive_btn_pressed() -> void:

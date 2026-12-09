@@ -18,13 +18,29 @@ func change_scene(path: String) -> void:
 		return
 	_busy = true
 	_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Start threaded background load immediately while screen fades to dark
+	var use_threaded := (ResourceLoader.load_threaded_request(path) == OK)
 	var tw := create_tween()
-	tw.tween_property(_rect, "color:a", 1.0, 0.24).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_rect, "color:a", 1.0, 0.20).set_trans(Tween.TRANS_SINE)
 	await tw.finished
-	get_tree().change_scene_to_file(path)
+
+	var switched := false
+	if use_threaded:
+		var status := ResourceLoader.load_threaded_get_status(path)
+		while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+			status = ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			var packed := ResourceLoader.load_threaded_get(path) as PackedScene
+			if packed != null:
+				get_tree().change_scene_to_packed(packed)
+				switched = true
+	if not switched:
+		get_tree().change_scene_to_file(path)
+
 	await get_tree().process_frame
 	var tw2 := create_tween()
-	tw2.tween_property(_rect, "color:a", 0.0, 0.28).set_trans(Tween.TRANS_SINE)
+	tw2.tween_property(_rect, "color:a", 0.0, 0.24).set_trans(Tween.TRANS_SINE)
 	await tw2.finished
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_busy = false

@@ -1,0 +1,13 @@
+[gd_resource type="LabelSettings" load_steps=2 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/Tektur-ExtraBold.ttf" id="1_font"]
+
+[resource]
+font = ExtResource("1_font")
+font_size = 48
+font_color = Color(1, 0.902, 0.6, 1)
+outline_size = 7
+outline_color = Color(0.369, 0.263, 0.118, 1)
+shadow_size = 4
+shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+shadow_offset = Vector2(0, 3)

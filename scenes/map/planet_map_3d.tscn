@@ -1,15 +1,21 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/map/planet_map_3d.gd" id="1_map"]
-[ext_resource type="Texture2D" path="res://assets/textures/01_backdrops/bg_planet_map.webp" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/textures/01_backdrops_2_modes/bg_planet_map_normal.webp" id="2_bg"]
 [ext_resource type="Texture2D" path="res://assets/textures/03_planets/planet_bang.webp" id="3_ice"]
 [ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/koro_idle.webp" id="4_koro"]
 [ext_resource type="Shader" path="res://shaders/planet_aura.gdshader" id="5_aura"]
 [ext_resource type="Texture2D" path="res://assets/textures/04_story_map_victory_ribbons/ribbon_map_winged.webp" id="6_banner"]
 [ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_blue_pill.webp" id="7_blue_pill"]
 [ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_green_pill.webp" id="8_green_pill"]
-[ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/key_elemental.webp" id="9_key"]
 [ext_resource type="Script" path="res://scripts/ui/curved_ribbon_label.gd" id="10_curved"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_ui_mode_toggle/toggle_mode_track.webp" id="11_toggle_track"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_ui_mode_toggle/btn_mode_normal.webp" id="12_btn_normal"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_ui_mode_toggle/btn_mode_challenge.webp" id="13_btn_challenge"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_ui_mode_toggle/icon_mode_normal.webp" id="14_icon_normal"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_ui_mode_toggle/icon_mode_challenge.webp" id="15_icon_challenge"]
+[ext_resource type="Theme" path="res://assets/themes/koro_alien_theme.tres" id="16_theme"]
+[ext_resource type="FontFile" path="res://assets/fonts/ChakraPetch-Bold.ttf" id="17_chakra"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_aura"]
 shader = ExtResource("5_aura")
@@ -66,6 +72,8 @@ content_margin_right = 26.0
 content_margin_bottom = 10.0
 modulate_color = Color(0.82, 0.90, 1.0, 1)
 
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_toggle_btn"]
+
 [node name="PlanetMap3D" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -73,6 +81,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("16_theme")
 script = ExtResource("1_map")
 
 [node name="BgRect" type="TextureRect" parent="."]
@@ -84,6 +93,18 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="BgRectFade" type="TextureRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 expand_mode = 1
 stretch_mode = 6
 
@@ -182,10 +203,10 @@ stretch_mode = 5
 [node name="TitleLabel" type="Control" parent="SafeMargin/VBox/HeaderBanner"]
 layout_mode = 1
 anchors_preset = 15
-anchor_left = 0.16
+anchor_left = 0.15
 anchor_top = 0.34
-anchor_right = 0.84
-anchor_bottom = 0.76
+anchor_right = 0.85
+anchor_bottom = 0.74
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -193,61 +214,176 @@ script = ExtResource("10_curved")
 text = "BẢN ĐỒ HÀNH TRÌNH"
 max_font_size = 50
 min_font_size = 24
-font_color = Color(1, 0.90, 0.50, 1)
-outline_color = Color(0.04, 0.09, 0.16, 1)
-outline_size = 12
-arch_ratio = 0.14
+font_color = Color(0.847, 0.961, 1, 1)
+outline_color = Color(0.369, 0.263, 0.118, 1)
+outline_size = 8
+shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+shadow_offset = Vector2(0, 3)
+arch_ratio = 0.0
 
 [node name="TopSubBar" type="HBoxContainer" parent="SafeMargin/VBox"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
-
-[node name="StoryBtn" type="Button" parent="SafeMargin/VBox/TopSubBar"]
-custom_minimum_size = Vector2(260, 74)
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0.05, 0.12, 0.24, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 25
-theme_override_styles/normal = SubResource("StyleBoxTexture_blue")
-theme_override_styles/hover = SubResource("StyleBoxTexture_blue")
-theme_override_styles/pressed = SubResource("StyleBoxTexture_blue_pressed")
-text = "📖 Dẫn chuyện"
+theme_override_constants/separation = 10
 
 [node name="MidSpacer" type="Control" parent="SafeMargin/VBox/TopSubBar"]
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 
-[node name="KeysBadge" type="PanelContainer" parent="SafeMargin/VBox/TopSubBar"]
+[node name="DifficultyToggle" type="Control" parent="SafeMargin/VBox/TopSubBar"]
+custom_minimum_size = Vector2(540, 102)
 layout_mode = 2
 size_flags_vertical = 4
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
 
-[node name="KeysHBox" type="HBoxContainer" parent="SafeMargin/VBox/TopSubBar/KeysBadge"]
-layout_mode = 2
+[node name="TrackBg" type="TextureRect" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/separation = 8
+texture = ExtResource("11_toggle_track")
+expand_mode = 1
+
+[node name="NormalActiveBg" type="TextureRect" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle"]
+layout_mode = 1
+anchors_preset = 15
+anchor_left = -0.01
+anchor_top = -0.04
+anchor_right = 0.515
+anchor_bottom = 1.04
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("12_btn_normal")
+expand_mode = 1
+
+[node name="ChallengeActiveBg" type="TextureRect" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.48
+anchor_top = -0.14
+anchor_right = 1.02
+anchor_bottom = 1.14
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("13_btn_challenge")
+expand_mode = 1
+
+[node name="DiffHBox" type="HBoxContainer" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="EasyBtn" type="Button" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_toggle_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_toggle_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_toggle_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_toggle_btn")
+flat = true
+
+[node name="Content" type="HBoxContainer" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/EasyBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_right = -6.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
 alignment = 1
 
-[node name="KeyMiniIcon" type="TextureRect" parent="SafeMargin/VBox/TopSubBar/KeysBadge/KeysHBox"]
-custom_minimum_size = Vector2(30, 38)
+[node name="Icon" type="TextureRect" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/EasyBtn/Content"]
+custom_minimum_size = Vector2(46, 46)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
-texture = ExtResource("9_key")
+texture = ExtResource("14_icon_normal")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="KeysLabel" type="Label" parent="SafeMargin/VBox/TopSubBar/KeysBadge/KeysHBox"]
+[node name="Label" type="Label" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/EasyBtn/Content"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.93, 0.56, 1)
-theme_override_colors/font_outline_color = Color(0.08, 0.10, 0.18, 1)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 25
-text = "Chìa khóa: 0 / 6"
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.847, 0.961, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+theme_override_colors/font_outline_color = Color(0.369, 0.263, 0.118, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 7
+theme_override_fonts/font = ExtResource("17_chakra")
+theme_override_font_sizes/font_size = 24
+text = "THƯỜNG"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HardBtn" type="Button" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_toggle_btn")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_toggle_btn")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_toggle_btn")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_toggle_btn")
+flat = true
+
+[node name="Content" type="HBoxContainer" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_right = -10.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="Icon" type="TextureRect" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn/Content"]
+custom_minimum_size = Vector2(46, 46)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("15_icon_challenge")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.76, 0.80, 0.88, 0.82)
+theme_override_colors/font_shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+theme_override_colors/font_outline_color = Color(0.369, 0.263, 0.118, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 7
+theme_override_fonts/font = ExtResource("17_chakra")
+theme_override_font_sizes/font_size = 22
+text = "THỬ THÁCH"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RightSpacer" type="Control" parent="SafeMargin/VBox/TopSubBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
 
 [node name="MapSpacer" type="Control" parent="SafeMargin/VBox"]
 layout_mode = 2
@@ -287,6 +423,7 @@ theme_override_styles/hover = SubResource("StyleBoxTexture_green")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pressed")
 text = "TIẾP TỤC HÀNH TRÌNH ▶"
 
-[connection signal="pressed" from="SafeMargin/VBox/TopSubBar/StoryBtn" to="." method="_on_story_btn_pressed"]
+[connection signal="pressed" from="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/EasyBtn" to="." method="_on_easy_btn_pressed"]
+[connection signal="pressed" from="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn" to="." method="_on_hard_btn_pressed"]
 [connection signal="pressed" from="SafeMargin/VBox/BottomBar/ReviveBtn" to="." method="_on_revive_btn_pressed"]
 [connection signal="pressed" from="SafeMargin/VBox/BottomBar/ContinueBtn" to="." method="_on_continue_btn_pressed"]

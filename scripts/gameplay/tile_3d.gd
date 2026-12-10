@@ -12,7 +12,6 @@ var _mesh_instance: MeshInstance3D
 var _label: Label3D
 var _overlay_sprite: Sprite3D
 var _badge_sprite: Sprite3D
-var _mat: ShaderMaterial
 var _move_tween: Tween
 var _shake_tween: Tween
 var _flash_tween: Tween
@@ -20,6 +19,8 @@ var _shake_origin_x: float = 0.0
 var _is_shaking: bool = false
 var _accent_color: Color = Color(1.0, 0.86, 0.38)
 var _tile_size: float = 1.0
+var _metallic: float = 0.2
+var _roughness: float = 0.35
 
 const TEX_WOOD_OBSTACLE := "res://assets/textures/tile_modifiers/tile_wood_obstacle.webp"
 const TEX_LOCK_FRAME := "res://assets/textures/tile_modifiers/tile_lock_frame.webp"
@@ -32,6 +33,36 @@ static var _shared_tile_mesh: ArrayMesh = null
 static var _shared_tile_shader: Shader = null
 static var _shared_tile_font: Font = null
 static var _mod_tex_cache: Dictionary = {}
+static var _shared_mat_cache: Dictionary = {}
+
+
+static func clear_shared_caches() -> void:
+	_shared_mat_cache.clear()
+	_mod_tex_cache.clear()
+	_shared_tile_mesh = null
+	_shared_tile_shader = null
+	_shared_tile_font = null
+
+
+static func _get_shared_material(tile_tex: Texture2D, metallic: float, roughness: float) -> ShaderMaterial:
+	if _shared_tile_shader == null:
+		_shared_tile_shader = load("res://shaders/tile_highlight.gdshader")
+	var tex_id: int = tile_tex.get_instance_id() if tile_tex != null else 0
+	var met := metallic * 0.65 if tile_tex != null else metallic
+	var key := "%d_%d_%d" % [tex_id, int(round(met * 100.0)), int(round(roughness * 100.0))]
+	if _shared_mat_cache.has(key):
+		return _shared_mat_cache[key] as ShaderMaterial
+	var mat := ShaderMaterial.new()
+	mat.shader = _shared_tile_shader
+	if tile_tex != null:
+		mat.set_shader_parameter("albedo_tex", tile_tex)
+		mat.set_shader_parameter("use_texture", 1.0)
+	else:
+		mat.set_shader_parameter("use_texture", 0.0)
+	mat.set_shader_parameter("metallic_val", met)
+	mat.set_shader_parameter("roughness_val", roughness)
+	_shared_mat_cache[key] = mat
+	return mat
 
 
 static func _get_mod_tex(path: String) -> Texture2D:
@@ -44,9 +75,10 @@ static func _get_mod_tex(path: String) -> Texture2D:
 
 func _make_tile_sprite(tex: Texture2D, world_span: float, local_pos: Vector3, priority: int) -> Sprite3D:
 	var sp := Sprite3D.new()
-	sp.texture = tex
-	var tex_w := maxf(float(tex.get_width()), 1.0)
-	sp.pixel_size = world_span / tex_w
+	if tex != null:
+		sp.texture = tex
+		var tex_w := maxf(float(tex.get_width()), 1.0)
+		sp.pixel_size = world_span / tex_w
 	sp.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	sp.position = local_pos
 	sp.no_depth_test = false
@@ -81,6 +113,8 @@ func setup(
 	heavy_axis = axis_lock
 	_tile_size = tile_size
 	_accent_color = accent_col
+	_metallic = metallic
+	_roughness = roughness
 
 	if value > 0:
 		target_grid_pos = Vector2i((value - 1) % board_size, (value - 1) / board_size)
@@ -93,30 +127,22 @@ func setup(
 	_mesh_instance = MeshInstance3D.new()
 	_mesh_instance.mesh = _shared_tile_mesh
 	_mesh_instance.scale = Vector3(tile_size * 0.95, tile_size * 0.30, tile_size * 0.95)
-	_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	add_child(_mesh_instance)
-
-	_mat = ShaderMaterial.new()
-	if _shared_tile_shader == null:
-		_shared_tile_shader = load("res://shaders/tile_highlight.gdshader")
-	_mat.shader = _shared_tile_shader
+	_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh_instance.material_override = _get_shared_material(tile_tex, metallic, roughness)
 	if tile_tex != null:
-		_mat.set_shader_parameter("albedo_tex", tile_tex)
-		_mat.set_shader_parameter("use_texture", 1.0)
 		if obstacle:
-			_mat.set_shader_parameter("base_color", Color(0.28, 0.22, 0.16, 1.0))
+			_mesh_instance.set_instance_shader_parameter("base_color", Color(0.28, 0.22, 0.16, 1.0))
 		elif locked:
-			_mat.set_shader_parameter("base_color", Color(0.76, 0.78, 0.82, 1.0))
+			_mesh_instance.set_instance_shader_parameter("base_color", Color(0.76, 0.78, 0.82, 1.0))
 		else:
-			_mat.set_shader_parameter("base_color", Color(1.0, 1.0, 1.0, 1.0))
+			_mesh_instance.set_instance_shader_parameter("base_color", Color(1.0, 1.0, 1.0, 1.0))
 	else:
 		var col := Color(0.24, 0.17, 0.11) if obstacle else (base_col.darkened(0.28) if locked else base_col)
-		_mat.set_shader_parameter("use_texture", 0.0)
-		_mat.set_shader_parameter("base_color", col)
-	_mat.set_shader_parameter("accent_color", accent_col)
-	_mat.set_shader_parameter("metallic_val", metallic * 0.65 if tile_tex != null else metallic)
-	_mat.set_shader_parameter("roughness_val", roughness)
-	_mesh_instance.material_override = _mat
+		_mesh_instance.set_instance_shader_parameter("base_color", col)
+	_mesh_instance.set_instance_shader_parameter("accent_color", accent_col)
+	_mesh_instance.set_instance_shader_parameter("glow_strength", 0.0)
+	_mesh_instance.set_instance_shader_parameter("pulse_speed", 0.0)
+	add_child(_mesh_instance)
 
 	var wood_obs_tex := _get_mod_tex(TEX_WOOD_OBSTACLE) if obstacle else null
 	var lock_frame_tex := _get_mod_tex(TEX_LOCK_FRAME) if locked else null
@@ -178,14 +204,13 @@ func unlock_metal_seal(restored_color: Color, restored_tex: Texture2D = null) ->
 	if not is_locked:
 		return
 	is_locked = false
-	if _mat:
+	if _mesh_instance != null:
 		if restored_tex != null:
-			_mat.set_shader_parameter("albedo_tex", restored_tex)
-			_mat.set_shader_parameter("use_texture", 1.0)
-			_mat.set_shader_parameter("base_color", Color(1.0, 1.0, 1.0, 1.0))
+			_mesh_instance.material_override = _get_shared_material(restored_tex, _metallic, _roughness)
+			_mesh_instance.set_instance_shader_parameter("base_color", Color(1.0, 1.0, 1.0, 1.0))
 		else:
-			_mat.set_shader_parameter("base_color", restored_color)
-		_mat.set_shader_parameter("glow_strength", 1.8)
+			_mesh_instance.set_instance_shader_parameter("base_color", restored_color)
+		_mesh_instance.set_instance_shader_parameter("glow_strength", 1.8)
 	if _label:
 		_label.pixel_size = _tile_size * 0.0040
 	if _overlay_sprite:
@@ -237,18 +262,18 @@ func play_blocked_shake() -> void:
 
 
 func flash_gold_highlight(duration: float = 0.6) -> void:
-	if _mat == null:
+	if _mesh_instance == null:
 		return
 	if _flash_tween and _flash_tween.is_running():
 		_flash_tween.kill()
-	_mat.set_shader_parameter("accent_color", Color(1.0, 0.86, 0.22, 1.0))
-	_mat.set_shader_parameter("glow_strength", 2.4)
-	_mat.set_shader_parameter("pulse_speed", 12.0)
+	_mesh_instance.set_instance_shader_parameter("accent_color", Color(1.0, 0.86, 0.22, 1.0))
+	_mesh_instance.set_instance_shader_parameter("glow_strength", 2.4)
+	_mesh_instance.set_instance_shader_parameter("pulse_speed", 12.0)
 	_flash_tween = create_tween()
 	_flash_tween.tween_interval(duration)
 	_flash_tween.tween_callback(func():
-		if _mat:
-			_mat.set_shader_parameter("accent_color", _accent_color)
+		if _mesh_instance != null:
+			_mesh_instance.set_instance_shader_parameter("accent_color", _accent_color)
 		update_correct_feedback(false)
 	)
 
@@ -293,24 +318,24 @@ func is_in_correct_slot() -> bool:
 
 
 func update_correct_feedback(play_sound: bool = true) -> void:
-	if _mat == null or is_obstacle:
+	if _mesh_instance == null or is_obstacle:
 		return
 	if is_in_correct_slot():
-		_mat.set_shader_parameter("glow_strength", 0.58)
-		_mat.set_shader_parameter("pulse_speed", 0.0)
+		_mesh_instance.set_instance_shader_parameter("glow_strength", 0.58)
+		_mesh_instance.set_instance_shader_parameter("pulse_speed", 0.0)
 		if play_sound:
 			AudioManager.play_snap(tile_value)
 	else:
-		_mat.set_shader_parameter("glow_strength", 0.0)
-		_mat.set_shader_parameter("pulse_speed", 0.0)
+		_mesh_instance.set_instance_shader_parameter("glow_strength", 0.0)
+		_mesh_instance.set_instance_shader_parameter("pulse_speed", 0.0)
 
 
 func set_hint_highlight(active: bool) -> void:
-	if _mat == null:
+	if _mesh_instance == null:
 		return
 	if active:
-		_mat.set_shader_parameter("glow_strength", 2.1)
-		_mat.set_shader_parameter("pulse_speed", 8.0)
+		_mesh_instance.set_instance_shader_parameter("glow_strength", 2.1)
+		_mesh_instance.set_instance_shader_parameter("pulse_speed", 8.0)
 	else:
 		update_correct_feedback(false)
 
@@ -354,8 +379,8 @@ func play_victory_ripple(delay: float) -> void:
 	var tw := create_tween()
 	tw.tween_interval(delay)
 	tw.tween_callback(func():
-		if _mat:
-			_mat.set_shader_parameter("glow_strength", 1.7)
+		if _mesh_instance != null:
+			_mesh_instance.set_instance_shader_parameter("glow_strength", 1.7)
 	)
 	tw.tween_property(self, "position:y", base_y + _tile_size * 0.28, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "position:y", base_y, 0.20).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
@@ -373,9 +398,9 @@ func melt_heavy_axis(glow_col: Color) -> void:
 	if heavy_axis == "":
 		return
 	heavy_axis = ""
-	if _mat:
-		_mat.set_shader_parameter("accent_color", glow_col)
-		_mat.set_shader_parameter("glow_strength", 1.6)
+	if _mesh_instance != null:
+		_mesh_instance.set_instance_shader_parameter("accent_color", glow_col)
+		_mesh_instance.set_instance_shader_parameter("glow_strength", 1.6)
 	if _badge_sprite:
 		var badge_ref := _badge_sprite
 		_badge_sprite = null

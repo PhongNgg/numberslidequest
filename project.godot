@@ -25,6 +25,7 @@ AudioManager="*res://scripts/autoload/audio_manager.gd"
 SceneTransition="*res://scripts/autoload/scene_transition.gd"
 ResponsiveUI="*res://scripts/autoload/responsive_ui.gd"
 AdService="*res://scripts/autoload/ad_service.gd"
+PerfOverlay="*res://scripts/debug/PerfOverlay.gd"
 
 [display]
 

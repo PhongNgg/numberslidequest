@@ -1,13 +1,18 @@
 extends Control
 
 @onready var bg_rect: TextureRect = $BgRect
+@onready var viewport_container: SubViewportContainer = $ViewportContainer
+@onready var sub_viewport: SubViewport = $ViewportContainer/SubViewport
 @onready var camera: Camera3D = $ViewportContainer/SubViewport/World3D/Camera3D
 @onready var board: Board3D = $ViewportContainer/SubViewport/World3D/Board3D
-@onready var koro_sprite: Sprite3D = $ViewportContainer/SubViewport/World3D/KoroSprite3D
+@onready var koro_anchor: Control = $KoroLayer/KoroRimAnchor
+@onready var koro_shadow: TextureRect = $KoroLayer/KoroRimAnchor/KoroContactShadow
+@onready var koro_sprite: TextureRect = $KoroLayer/KoroRimAnchor/KoroSprite
 
 @onready var safe_margin: MarginContainer = $HUD/SafeMargin
 @onready var header_banner: TextureRect = $HUD/SafeMargin/RootVBox/TopRow/HeaderBanner
 @onready var chapter_label: Control = $HUD/SafeMargin/RootVBox/TopRow/HeaderBanner/ChapterLabel
+@onready var key_energy_row: HBoxContainer = $HUD/SafeMargin/RootVBox/KeyEnergyRow
 @onready var key_progress_bar: ProgressBar = $HUD/SafeMargin/RootVBox/KeyEnergyRow/KeyProgressBar
 @onready var sound_btn: Button = $HUD/SafeMargin/RootVBox/TopRow/SoundBtn
 @onready var mechanic_label: Label = $HUD/SafeMargin/RootVBox/MechanicHint
@@ -36,13 +41,25 @@ extends Control
 @onready var next_btn: Button = $HUD/VictoryOverlay/Card/VBox/NextBtn
 @onready var celebration_fx: Control = $HUD/VictoryOverlay/CelebrationFX
 
+const KORO_TOP_PAD_RATIO: float = 0.075       # Transparent margin above crystal antlers (58/768)
+const KORO_BOTTOM_PAD_RATIO: float = 0.084    # Transparent margin below solid foot soles (~64/768)
+const KORO_FEET_X_IDLE: float = 0.435         # Horizontal midpoint between Koro's two feet (koro_idle.webp)
+const KORO_FEET_X_CHEER: float = 0.465        # Horizontal midpoint in koro_celebrate.webp
+const KORO_FOOT_PLANT_PX: float = 3.0         # Gentle positive Y sink so soles sit firmly on the rim face
+const KORO_BOUNCE_PX: float = 10.0            # Upward-only idle bounce amplitude
+const KORO_TOP_CLEARANCE_PX: float = 20.0     # Minimum gap between Koro's antler tips and KeyEnergyRow
+const BOARD_5X5_BOTTOM_GAP_PX: float = 30.0   # 24-36px clearance above BottomDock for enlarged 5x5 board
+const BOARD_STD_BOTTOM_GAP_PX: float = 34.0   # Clearance above BottomDock for 3x3 & 4x4 boards
+
 var _koro_idle_tex: Texture2D
 var _koro_cheer_tex: Texture2D
 var _sound_on_tex: Texture2D
 var _sound_off_tex: Texture2D
 var _bg_cache: Dictionary = {}
 var _ribbon_cache: Dictionary = {}
-var _koro_base_pos: Vector3
+var _koro_base_y: float = 0.0
+var _koro_size_px: float = 240.0
+var _koro_is_cheering: bool = false
 var _koro_tween: Tween
 var _pending_ending: bool = false
 var _pending_planet_map: bool = false
@@ -51,24 +68,31 @@ var cached_hint_path: Array[Vector2i] = []
 var is_auto_solving: bool = false
 
 
+func _load_tex_safe(path: String) -> Texture2D:
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
+
 func _ready() -> void:
 	AudioManager.play_bgm("puzzle")
-	_koro_idle_tex = load("res://assets/textures/02_characters_props/koro_idle.webp")
-	_koro_cheer_tex = load("res://assets/textures/02_characters_props/koro_celebrate.webp")
-	_sound_on_tex = load("res://assets/textures/02_icon_buttons/btn_icon_sound_on.webp")
-	_sound_off_tex = load("res://assets/textures/02_icon_buttons/btn_icon_sound_off.webp")
-	if _koro_idle_tex != null:
-		koro_sprite.offset = Vector2(0.0, float(_koro_idle_tex.get_height()) * 0.42)
-	_koro_base_pos = koro_sprite.position
+	_koro_idle_tex = _load_tex_safe("res://assets/textures/02_characters_props/koro_idle.webp")
+	_koro_cheer_tex = _load_tex_safe("res://assets/textures/02_characters_props/koro_celebrate.webp")
+	_sound_on_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_on.webp")
+	_sound_off_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_off.webp")
+	_setup_koro_contact_shadow()
 
 	_on_viewport_resized()
 	get_viewport().size_changed.connect(_on_viewport_resized)
+	if viewport_container != null:
+		viewport_container.resized.connect(_on_viewport_resized)
 
 	board.move_made.connect(_on_move_made)
 	board.player_slid.connect(_on_player_slid)
 	board.board_solved.connect(_on_board_solved)
 	board.board_failed_limit.connect(_on_board_failed)
 	board.status_toast.connect(_on_status_toast)
+	board.board_layout_changed.connect(_on_board_layout_changed)
 	AdService.rewarded_ad_completed.connect(_on_ad_reward_received)
 
 	victory_panel.visible = false
@@ -77,7 +101,33 @@ func _ready() -> void:
 	ad_hint_overlay.visible = false
 
 	_start_level(GameState.current_planet_id, GameState.current_level_num, false)
-	_start_koro_idle_bob()
+	call_deferred("_refresh_board_and_koro_layout")
+
+
+func _exit_tree() -> void:
+	if AdService != null and AdService.rewarded_ad_completed.is_connected(_on_ad_reward_received):
+		AdService.rewarded_ad_completed.disconnect(_on_ad_reward_received)
+
+
+func _setup_koro_contact_shadow() -> void:
+	if koro_shadow == null:
+		return
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.45, 0.78, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.02, 0.05, 0.12, 0.36),
+		Color(0.02, 0.05, 0.12, 0.24),
+		Color(0.02, 0.05, 0.12, 0.07),
+		Color(0.02, 0.05, 0.12, 0.0),
+	])
+	var gtex := GradientTexture2D.new()
+	gtex.width = 128
+	gtex.height = 64
+	gtex.fill = GradientTexture2D.FILL_RADIAL
+	gtex.fill_from = Vector2(0.5, 0.5)
+	gtex.fill_to = Vector2(0.5, 0.0)
+	gtex.gradient = grad
+	koro_shadow.texture = gtex
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -91,9 +141,22 @@ func _on_viewport_resized() -> void:
 	ResponsiveUI.apply_adaptive_text_rules($HUD, vp)
 	_fit_chapter_label_to_ribbon()
 	_resize_bottom_hud_buttons(vp)
-	_adjust_camera_for_large_board()
+	_refresh_board_and_koro_layout()
+	call_deferred("_refresh_board_and_koro_layout")
 	if victory_panel != null and victory_panel.visible:
 		celebration_fx.sync_to_card(victory_card if victory_card.visible else null)
+
+
+func _on_board_layout_changed() -> void:
+	_refresh_board_and_koro_layout()
+	call_deferred("_refresh_board_and_koro_layout")
+
+
+func _refresh_board_and_koro_layout() -> void:
+	if not is_inside_tree() or camera == null or board == null:
+		return
+	_adjust_camera_for_large_board()
+	_position_koro_on_board_rim()
 
 
 func _resize_bottom_hud_buttons(vp: Viewport) -> void:
@@ -110,23 +173,207 @@ func _resize_bottom_hud_buttons(vp: Viewport) -> void:
 			b.custom_minimum_size = Vector2(btn_sz, btn_sz)
 
 
+func _sync_subviewport_size(vp_size: Vector2) -> void:
+	if sub_viewport == null:
+		return
+	# When SubViewportContainer.stretch is enabled, Godot manages SubViewport.size automatically.
+	if viewport_container != null and viewport_container.stretch:
+		return
+	var target_sz := Vector2i(
+		maxi(1, int(round(vp_size.x))),
+		maxi(1, int(round(vp_size.y)))
+	)
+	if viewport_container != null and viewport_container.size.x > 10.0 and viewport_container.size.y > 10.0:
+		target_sz = Vector2i(
+			maxi(1, int(round(viewport_container.size.x))),
+			maxi(1, int(round(viewport_container.size.y)))
+		)
+	if sub_viewport.size != target_sz:
+		sub_viewport.size = target_sz
+
+
+func _get_hud_vertical_bounds(vp_size: Vector2) -> Dictionary:
+	var top_pad := float(safe_margin.get_theme_constant("margin_top")) if safe_margin != null else 28.0
+	var bottom_pad := float(safe_margin.get_theme_constant("margin_bottom")) if safe_margin != null else 36.0
+	var banner_h := header_banner.custom_minimum_size.y if header_banner != null else 236.0
+	var key_row_h := key_energy_row.custom_minimum_size.y if key_energy_row != null else 62.0
+	var key_row_bottom := top_pad + banner_h + 4.0 + key_row_h
+	if key_energy_row != null and key_energy_row.size.y > 10.0:
+		var live_end_y := key_energy_row.get_global_rect().end.y
+		if live_end_y > top_pad + 60.0:
+			key_row_bottom = live_end_y
+
+	var btn_h := guide_btn.custom_minimum_size.y if guide_btn != null else 184.0
+	var bottom_dock_top := vp_size.y - bottom_pad - (btn_h + 28.0)
+	if bottom_dock != null and bottom_dock.size.y > 40.0:
+		var live_top_y := bottom_dock.get_global_rect().position.y
+		if live_top_y > key_row_bottom + 120.0 and live_top_y < vp_size.y:
+			bottom_dock_top = live_top_y
+
+	return {
+		"key_row_bottom": key_row_bottom,
+		"bottom_dock_top": bottom_dock_top,
+	}
+
+
+func _get_desired_koro_size(vp_size: Vector2) -> float:
+	var ref_w := minf(vp_size.x, ResponsiveUI.MAX_TABLET_CONTENT_WIDTH)
+	return clampf(ref_w * 0.275, 196.0, 268.0)
+
+
+func _apply_camera_rig(dist: float, look_z: float) -> void:
+	camera.position = Vector3(0.0, dist * 0.87, look_z + dist * 0.49)
+	camera.look_at(Vector3(0.0, 0.0, look_z), Vector3.UP)
+
+
 func _position_koro_on_board_rim() -> void:
-	_koro_base_pos = Vector3(0.0, 0.24, board.get_top_rim_world_z())
-	koro_sprite.position = _koro_base_pos
-	_start_koro_idle_bob()
+	if koro_anchor == null or koro_sprite == null or camera == null or board == null:
+		return
+	var vp_size := get_viewport().get_visible_rect().size
+	if vp_size.x <= 10.0 or vp_size.y <= 10.0:
+		return
+	_sync_subviewport_size(vp_size)
+
+	# 1. Dynamically project exact board top-rim center & inner edge from 3D world to screen space
+	var rim_screen := _project_world_to_hud(board.get_top_rim_world_pos())
+	var inner_top_screen := _project_world_to_hud(board.get_top_inner_world_pos())
+	var board_center_x := rim_screen.x
+	var board_top_rim_y := rim_screen.y
+
+	# 2. Verify vertical headroom below KeyEnergyRow so Koro's antlers never overlap the key bar
+	var hud_bounds := _get_hud_vertical_bounds(vp_size)
+	var key_row_bottom := float(hud_bounds["key_row_bottom"])
+	var desired_sz := _get_desired_koro_size(vp_size)
+	var visible_ratio := 1.0 - KORO_BOTTOM_PAD_RATIO - KORO_TOP_PAD_RATIO
+	var avail_headroom := maxf(120.0, board_top_rim_y - (key_row_bottom + KORO_TOP_CLEARANCE_PX + KORO_BOUNCE_PX))
+	var max_fit_sz := avail_headroom / maxf(0.5, visible_ratio)
+	_koro_size_px = clampf(minf(desired_sz, max_fit_sz), 148.0, desired_sz)
+
+	# 3. Anchor KoroRimAnchor at (board_center_x, board_top_rim_y)
+	koro_anchor.position = Vector2(board_center_x, board_top_rim_y)
+
+	# Positive Y offset compensates transparent bottom margin so feet rest firmly ON the rim face,
+	# while staying strictly above row-1 tiles (inner_top_screen.y).
+	var rim_half_band := maxf(6.0, inner_top_screen.y - board_top_rim_y)
+	var foot_plant_px := clampf(KORO_FOOT_PLANT_PX, 1.5, rim_half_band * 0.25)
+
+	# 4. Soft elliptical contact shadow (alpha ~0.35) directly under Koro's two feet on the top rim
+	if koro_shadow != null:
+		var shadow_w := _koro_size_px * 0.44
+		var shadow_h := _koro_size_px * 0.115
+		koro_shadow.size = Vector2(shadow_w, shadow_h)
+		koro_shadow.pivot_offset = Vector2(shadow_w * 0.5, shadow_h * 0.5)
+		koro_shadow.position = Vector2(-shadow_w * 0.5, -shadow_h * 0.48 + foot_plant_px)
+		koro_shadow.scale = Vector2.ONE
+		koro_shadow.modulate = Color(1.0, 1.0, 1.0, 1.0)
+
+	# 5. Bottom-center pivot at the midpoint of Koro's two feet
+	var feet_x_ratio := KORO_FEET_X_CHEER if _koro_is_cheering else KORO_FEET_X_IDLE
+	koro_sprite.size = Vector2(_koro_size_px, _koro_size_px)
+	koro_sprite.pivot_offset = Vector2(_koro_size_px * feet_x_ratio, _koro_size_px * (1.0 - KORO_BOTTOM_PAD_RATIO))
+	_koro_base_y = -_koro_size_px * (1.0 - KORO_BOTTOM_PAD_RATIO) + foot_plant_px
+	koro_sprite.position = Vector2(-_koro_size_px * feet_x_ratio, _koro_base_y)
+	koro_sprite.scale = Vector2.ONE
+
+	if not _koro_is_cheering and koro_anchor.visible:
+		_start_koro_idle_bob()
 
 
 func _adjust_camera_for_large_board() -> void:
-	var vp := get_viewport().get_visible_rect().size
-	var aspect := vp.x / maxf(1.0, vp.y)
-	# Fit full 3D board + ornate planet frame (effective span ~8.2) with clean side margins
-	# and angled 3D perspective showing tile bevels, tray depth, and Koro standing above
-	var half_board_w := (Board3D.BOARD_WORLD_SPAN + 2.0) * 0.5
+	var vp_size := get_viewport().get_visible_rect().size
+	if vp_size.x <= 10.0 or vp_size.y <= 10.0:
+		return
+	_sync_subviewport_size(vp_size)
+
+	var aspect := vp_size.x / maxf(1.0, vp_size.y)
 	var tan_half_v := tan(deg_to_rad(camera.fov * 0.5))
+	var hud_bounds := _get_hud_vertical_bounds(vp_size)
+	var key_row_bottom := float(hud_bounds["key_row_bottom"])
+	var bottom_dock_top := float(hud_bounds["bottom_dock_top"])
+
+	var desired_koro_sz := _get_desired_koro_size(vp_size)
+	var visible_koro_h := desired_koro_sz * (1.0 - KORO_BOTTOM_PAD_RATIO - KORO_TOP_PAD_RATIO)
+	var min_top_rim_y := key_row_bottom + KORO_TOP_CLEARANCE_PX + KORO_BOUNCE_PX + visible_koro_h
+
+	if board.grid_size >= 5:
+		# 5x5 boards (Ch.5 Tho, Ch.6 Trai Dat, Challenge 5x5):
+		# Expand board edge-to-edge (~96-98% width on phones with 6-10px safe margins),
+		# capped cleanly on tablets via ResponsiveUI.MAX_TABLET_CONTENT_WIDTH so it never overflows vertically.
+		var side_margin_px := clampf(vp_size.x * 0.0085, 6.0, 10.0)
+		var tablet_max_w := ResponsiveUI.MAX_TABLET_CONTENT_WIDTH * 1.152  # ~1060px max on wide tablets
+		var target_board_w := minf(vp_size.x - side_margin_px * 2.0, tablet_max_w)
+		var max_board_bottom_y := bottom_dock_top - BOARD_5X5_BOTTOM_GAP_PX
+		var avail_board_h := maxf(320.0, max_board_bottom_y - min_top_rim_y)
+
+		var metrics := board.get_frame_metrics()
+		var half_w := float(metrics["outer_half_x"])
+		var fill_ratio := clampf(target_board_w / vp_size.x, 0.45, 0.99)
+		var dist := maxf(11.5, (half_w / fill_ratio) / maxf(0.05, tan_half_v * aspect))
+		var look_z := board.global_position.z - 0.55
+
+		var p_left_w := board.get_frame_widest_left_world_pos()
+		var p_right_w := board.get_frame_widest_right_world_pos()
+		var p_rim_w := board.get_top_rim_world_pos()
+		var p_bot_w := board.get_bottom_outer_world_pos()
+		var rim_to_bot_z := maxf(1.0, p_bot_w.z - p_rim_w.z)
+
+		for _iter in range(4):
+			_apply_camera_rig(dist, look_z)
+			var cur_w := absf(_project_world_to_hud(p_right_w).x - _project_world_to_hud(p_left_w).x)
+			var cur_rim_y := _project_world_to_hud(p_rim_w).y
+			var cur_bot_y := _project_world_to_hud(p_bot_w).y
+			var cur_h := maxf(1.0, cur_bot_y - cur_rim_y)
+
+			var scale_h := cur_w / maxf(1.0, target_board_w)
+			var scale_v := cur_h / avail_board_h
+			dist = maxf(10.5, dist * maxf(scale_h, scale_v))
+
+			_apply_camera_rig(dist, look_z)
+			cur_rim_y = _project_world_to_hud(p_rim_w).y
+			cur_bot_y = _project_world_to_hud(p_bot_w).y
+			cur_h = maxf(1.0, cur_bot_y - cur_rim_y)
+
+			# Vertically balance the (Koro + 5x5 board) composition between KeyEnergyRow and BottomDock
+			# while strictly honoring bottom clearance (>= 30px) and Koro top headroom.
+			var extra_v := maxf(0.0, avail_board_h - cur_h)
+			var desired_bot_y := minf(max_board_bottom_y, min_top_rim_y + cur_h + extra_v * 0.58)
+			var px_per_z := maxf(10.0, cur_h / rim_to_bot_z)
+			look_z -= (desired_bot_y - cur_bot_y) / px_per_z
+
+		_apply_camera_rig(dist, look_z)
+		return
+
+	# Keep existing clean proportions for 3x3 & 4x4 boards, with safe top/bottom clearance check
+	var half_board_w := (Board3D.BOARD_WORLD_SPAN + 2.0) * 0.5
 	var dist_horiz := (half_board_w / 0.88) / maxf(0.05, tan_half_v * aspect)
 	var base_dist := maxf(19.6, dist_horiz)
+	var look_z_std := -0.35
 	camera.position = Vector3(0.0, base_dist * 0.87, base_dist * 0.49)
-	camera.look_at(Vector3(0.0, 0.0, -0.35), Vector3.UP)
+	camera.look_at(Vector3(0.0, 0.0, look_z_std), Vector3.UP)
+
+	var p_rim_std := board.get_top_rim_world_pos()
+	var p_bot_std := board.get_bottom_outer_world_pos()
+	var max_bot_std := bottom_dock_top - BOARD_STD_BOTTOM_GAP_PX
+	var avail_std_h := maxf(280.0, max_bot_std - min_top_rim_y)
+	var rim_to_bot_std := maxf(1.0, p_bot_std.z - p_rim_std.z)
+
+	for _std_iter in range(3):
+		var rim_y := _project_world_to_hud(p_rim_std).y
+		var bot_y := _project_world_to_hud(p_bot_std).y
+		var board_h := maxf(1.0, bot_y - rim_y)
+		if board_h > avail_std_h:
+			base_dist *= (board_h / avail_std_h)
+			_apply_camera_rig(base_dist, look_z_std)
+			rim_y = _project_world_to_hud(p_rim_std).y
+			bot_y = _project_world_to_hud(p_bot_std).y
+			board_h = maxf(1.0, bot_y - rim_y)
+		if rim_y < min_top_rim_y or bot_y > max_bot_std:
+			var px_per_z_std := maxf(10.0, board_h / rim_to_bot_std)
+			var target_bot := clampf(bot_y, min_top_rim_y + board_h, max_bot_std)
+			look_z_std -= (target_bot - bot_y) / px_per_z_std
+			_apply_camera_rig(base_dist, look_z_std)
+		else:
+			break
 
 
 func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
@@ -143,6 +390,8 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 	_pending_ending = false
 	_pending_planet_map = false
 
+	_koro_is_cheering = false
+	koro_anchor.visible = true
 	koro_sprite.visible = true
 	koro_sprite.texture = _koro_idle_tex
 	var meta := GameState.get_planet_meta(planet_id)
@@ -156,15 +405,18 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 	_refresh_sound_button()
 
 	var bg_path: String = str(meta.get("bg_texture", "res://assets/textures/01_backdrops/bg_planet_kim.webp"))
-	if not _bg_cache.has(bg_path) and ResourceLoader.exists(bg_path):
-		_bg_cache.clear()
-		_bg_cache[bg_path] = load(bg_path)
+	if not _bg_cache.has(bg_path):
+		var bg_tex := _load_tex_safe(bg_path)
+		if bg_tex != null:
+			_bg_cache.clear()
+			_bg_cache[bg_path] = bg_tex
 	if _bg_cache.has(bg_path):
 		bg_rect.texture = _bg_cache[bg_path]
 
 	var lvl_data := GameState.get_level_data(planet_id, level_num)
 	board.load_level(planet_id, lvl_data, animate)
-	_position_koro_on_board_rim()
+	_refresh_board_and_koro_layout()
+	call_deferred("_refresh_board_and_koro_layout")
 
 	var guide_key := _get_chapter_guide_key(planet_id)
 	if not GameState.has_seen_guide(guide_key):
@@ -181,9 +433,11 @@ func _apply_planet_hud_theme(meta: Dictionary) -> void:
 
 	# Swap per-chapter ornate ribbon + adapt curved bold text color, outline, arch, and safe anchor rect
 	var ribbon_path: String = str(meta.get("ribbon_texture", "res://assets/textures/03_chapter_ribbons/ribbon_ch1_kim.webp"))
-	if not _ribbon_cache.has(ribbon_path) and ResourceLoader.exists(ribbon_path):
-		_ribbon_cache.clear()
-		_ribbon_cache[ribbon_path] = load(ribbon_path)
+	if not _ribbon_cache.has(ribbon_path):
+		var rtex := _load_tex_safe(ribbon_path)
+		if rtex != null:
+			_ribbon_cache.clear()
+			_ribbon_cache[ribbon_path] = rtex
 	if _ribbon_cache.has(ribbon_path):
 		header_banner.texture = _ribbon_cache[ribbon_path]
 
@@ -288,11 +542,27 @@ func _show_hud_guide_if_first_time(guide_key: String) -> bool:
 
 
 func _start_koro_idle_bob() -> void:
+	if koro_sprite == null:
+		return
 	if _koro_tween and _koro_tween.is_running():
 		_koro_tween.kill()
+	koro_sprite.position.y = _koro_base_y
+	koro_sprite.scale = Vector2.ONE
+	if koro_shadow != null:
+		koro_shadow.scale = Vector2.ONE
+		koro_shadow.modulate.a = 1.0
+	# Strictly upward bounce from board_top_rim_y (never dips down onto row-1 tiles)
 	_koro_tween = create_tween().set_loops()
-	_koro_tween.tween_property(koro_sprite, "position:y", _koro_base_pos.y + 0.14, 1.1).set_trans(Tween.TRANS_SINE)
-	_koro_tween.tween_property(koro_sprite, "position:y", _koro_base_pos.y, 1.1).set_trans(Tween.TRANS_SINE)
+	_koro_tween.tween_property(koro_sprite, "position:y", _koro_base_y - KORO_BOUNCE_PX, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_koro_tween.parallel().tween_property(koro_sprite, "scale", Vector2(0.985, 1.022), 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if koro_shadow != null:
+		_koro_tween.parallel().tween_property(koro_shadow, "scale", Vector2(0.88, 0.88), 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_koro_tween.parallel().tween_property(koro_shadow, "modulate:a", 0.72, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_koro_tween.tween_property(koro_sprite, "position:y", _koro_base_y, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_koro_tween.parallel().tween_property(koro_sprite, "scale", Vector2.ONE, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if koro_shadow != null:
+		_koro_tween.parallel().tween_property(koro_shadow, "scale", Vector2.ONE, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_koro_tween.parallel().tween_property(koro_shadow, "modulate:a", 1.0, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _on_move_made(_moves: int, remaining_limit: int) -> void:
@@ -333,12 +603,20 @@ func _on_board_solved(moves: int) -> void:
 		_play_quick_level_celebration_and_advance(accent)
 		return
 
+	_koro_is_cheering = true
 	koro_sprite.texture = _koro_cheer_tex
+	_position_koro_on_board_rim()
 	if _koro_tween and _koro_tween.is_running():
 		_koro_tween.kill()
 	var jump := create_tween()
-	jump.tween_property(koro_sprite, "position:y", _koro_base_pos.y + 0.60, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	jump.tween_property(koro_sprite, "position:y", _koro_base_pos.y, 0.26).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	jump.tween_property(koro_sprite, "position:y", _koro_base_y - 54.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if koro_shadow != null:
+		jump.parallel().tween_property(koro_shadow, "scale", Vector2(0.68, 0.68), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		jump.parallel().tween_property(koro_shadow, "modulate:a", 0.45, 0.22)
+	jump.tween_property(koro_sprite, "position:y", _koro_base_y, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	if koro_shadow != null:
+		jump.parallel().tween_property(koro_shadow, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		jump.parallel().tween_property(koro_shadow, "modulate:a", 1.0, 0.28)
 
 	if is_ending:
 		victory_title.set("text", "HỒI SINH!")
@@ -397,23 +675,16 @@ func _play_quick_level_celebration_and_advance(accent: Color) -> void:
 	if _koro_tween and _koro_tween.is_running():
 		_koro_tween.kill()
 
-	# Project 3D Koro's exact visual center and on-screen height on the board rim for a seamless 3D -> 2D leap
-	var cam_up := camera.global_transform.basis.y.normalized()
-	var tex_h := float(_koro_idle_tex.get_height()) if _koro_idle_tex != null else 512.0
-	var koro_bottom_3d := koro_sprite.global_position
-	var koro_center_3d := koro_bottom_3d + cam_up * (koro_sprite.offset.y * koro_sprite.pixel_size)
-	var koro_top_3d := koro_bottom_3d + cam_up * (tex_h * koro_sprite.pixel_size)
-
-	var start_screen_pos := _project_world_to_hud(koro_center_3d)
-	var bottom_2d := _project_world_to_hud(koro_bottom_3d)
-	var top_2d := _project_world_to_hud(koro_top_3d)
+	# Read exact 2D Koro visual center & on-screen size on the board rim for a seamless takeoff leap
+	var koro_rect := koro_sprite.get_global_rect()
+	var start_screen_pos := koro_rect.get_center()
 	var vp_w := maxf(get_viewport().get_visible_rect().size.x, 720.0)
 	var target_koro_sz := minf(680.0, vp_w * 0.66)
-	var start_px := clampf(absf(bottom_2d.y - top_2d.y), 110.0, 260.0)
-	var start_scale := clampf(start_px / maxf(1.0, target_koro_sz), 0.18, 0.48)
+	var start_px := clampf(koro_rect.size.y, 120.0, 300.0)
+	var start_scale := clampf(start_px / maxf(1.0, target_koro_sz), 0.18, 0.50)
 
-	# Hide 3D Koro on the board rim the exact instant 2D celebrating Koro leaps off that spot
-	koro_sprite.visible = false
+	# Hide anchored Koro + contact shadow the exact instant celebrating Koro leaps off the rim
+	koro_anchor.visible = false
 
 	victory_card.visible = false
 	victory_panel.color = Color(0.02, 0.04, 0.09, 0.42)
@@ -437,6 +708,7 @@ func _play_quick_level_celebration_and_advance(accent: Color) -> void:
 	victory_panel.visible = false
 	victory_panel.modulate.a = 1.0
 	victory_card.visible = true
+	koro_anchor.visible = true
 	koro_sprite.visible = true
 
 	var next_lv := GameState.current_level_num + 1

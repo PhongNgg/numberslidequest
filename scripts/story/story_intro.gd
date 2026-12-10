@@ -106,13 +106,17 @@ func _finish_intro() -> void:
 
 
 func _apply_safe_area() -> void:
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var vp_size := vp.get_visible_rect().size
 	var safe := DisplayServer.get_display_safe_area()
 	var win_size := DisplayServer.window_get_size()
 	if win_size.y > 0:
-		var scale_y := 1920.0 / float(win_size.y)
+		var scale_y := vp_size.y / float(win_size.y)
 		var top_pad := maxf(32.0, float(safe.position.y) * scale_y + 14.0)
 		var bottom_inset := maxf(0.0, float(win_size.y - (safe.position.y + safe.size.y))) * scale_y
-		var vp_w := get_viewport().get_visible_rect().size.x
+		var vp_w := vp_size.x
 		var side_pad := maxf(36.0, (vp_w - ResponsiveUI.MAX_TABLET_CONTENT_WIDTH) * 0.5)
 		var ribbon_half_w := minf(430.0, (vp_w - side_pad * 2.0) * 0.5)
 		story_ribbon.offset_top = top_pad

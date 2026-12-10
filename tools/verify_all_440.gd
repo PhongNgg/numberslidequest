@@ -167,7 +167,7 @@ func _test_mode(db: Dictionary, mode_name: String, rng: RandomNumberGenerator) -
 			var sim_board := board.duplicate()
 			var sim_empty := empty_pos
 			var sim_locked := locked_set.duplicate()
-			_update_locks(sim_board, sim_locked)
+			_update_locks(sim_board, size, sim_locked)
 			var history: Array[Vector2i] = []
 			var prev_empty := Vector2i(-1, -1)
 			var rand_steps := rng.randi_range(25, 40)
@@ -200,7 +200,7 @@ func _test_mode(db: Dictionary, mode_name: String, rng: RandomNumberGenerator) -
 				history.append(sim_empty)
 				prev_empty = sim_empty
 				sim_empty = pick
-				_update_locks(sim_board, sim_locked)
+				_update_locks(sim_board, size, sim_locked)
 
 			# 3) Solve from the randomly scrambled state using PuzzleSolver
 			var t0 := Time.get_ticks_msec()
@@ -260,10 +260,18 @@ func _test_mode(db: Dictionary, mode_name: String, rng: RandomNumberGenerator) -
 	}
 
 
-func _update_locks(b: PackedInt32Array, locked_set: Dictionary) -> void:
+func _update_locks(b: PackedInt32Array, size: int, locked_set: Dictionary) -> void:
 	for v in locked_set.keys():
-		var req: int = maxi(1, int(v) - 1)
+		var val := int(v)
+		var req: int = val - 1
+		if req < 1:
+			locked_set.erase(v)
+			continue
 		if req - 1 < b.size() and b[req - 1] == req:
+			locked_set.erase(v)
+			continue
+		var lidx := b.find(val)
+		if lidx > 0 and (lidx % size) > 0 and b[lidx - 1] == req:
 			locked_set.erase(v)
 
 
@@ -289,7 +297,7 @@ func _execute_and_check(board: PackedInt32Array, size: int, epos: Vector2i, lock
 	var b := board.duplicate()
 	var e := epos
 	var lck := locked_set.duplicate()
-	_update_locks(b, lck)
+	_update_locks(b, size, lck)
 
 	if _is_solved(b):
 		return {"ok": true, "loop": false, "illegal": false, "reason": ""}
@@ -319,7 +327,7 @@ func _execute_and_check(board: PackedInt32Array, size: int, epos: Vector2i, lock
 		b[e.y * size + e.x] = val
 		b[mv.y * size + mv.x] = 0
 		e = mv
-		_update_locks(b, lck)
+		_update_locks(b, size, lck)
 
 		var sg := _sig(b, lck)
 		if seen_states.has(sg):

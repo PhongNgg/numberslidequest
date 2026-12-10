@@ -44,10 +44,10 @@ func _ready() -> void:
 	visible = false
 	_rng.randomize()
 
-	_koro_tex = load(KORO_CHEER_PATH)
-	_koro_receive_key_tex = load(KORO_RECEIVE_KEY_PATH) if ResourceLoader.exists(KORO_RECEIVE_KEY_PATH) else _koro_tex
-	_key_tex = load(KEY_ICON_PATH)
-	_seed_tex = load(SEED_ICON_PATH)
+	_koro_tex = load(KORO_CHEER_PATH) as Texture2D if ResourceLoader.exists(KORO_CHEER_PATH) else null
+	_koro_receive_key_tex = load(KORO_RECEIVE_KEY_PATH) as Texture2D if ResourceLoader.exists(KORO_RECEIVE_KEY_PATH) else _koro_tex
+	_key_tex = load(KEY_ICON_PATH) as Texture2D if ResourceLoader.exists(KEY_ICON_PATH) else null
+	_seed_tex = load(SEED_ICON_PATH) as Texture2D if ResourceLoader.exists(SEED_ICON_PATH) else null
 
 	_hero_layer = Control.new()
 	_hero_layer.name = "HeroShowcase"

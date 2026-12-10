@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddtg6sy8n8gjs"
-path="res://.godot/imported/ribbon_story_gold.webp-c9aeb48b640bdb4b61a86894f4b1466b.ctex"
+path.s3tc="res://.godot/imported/ribbon_story_gold.webp-c9aeb48b640bdb4b61a86894f4b1466b.s3tc.ctex"
+path.etc2="res://.godot/imported/ribbon_story_gold.webp-c9aeb48b640bdb4b61a86894f4b1466b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/04_story_map_victory_ribbons/ribbon_story_gold.webp"
-dest_files=["res://.godot/imported/ribbon_story_gold.webp-c9aeb48b640bdb4b61a86894f4b1466b.ctex"]
+dest_files=["res://.godot/imported/ribbon_story_gold.webp-c9aeb48b640bdb4b61a86894f4b1466b.s3tc.ctex", "res://.godot/imported/ribbon_story_gold.webp-c9aeb48b640bdb4b61a86894f4b1466b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

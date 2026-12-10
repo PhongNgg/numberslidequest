@@ -6,8 +6,20 @@ signal player_slid(tile_pos: Vector2i, chain_len: int)
 signal board_solved(moves: int)
 signal board_failed_limit()
 signal status_toast(message: String)
+signal board_layout_changed()
 
 const BOARD_WORLD_SPAN: float = 6.1
+
+# Measured outer/rim bounds (in Board3D local XZ units, on frame_plane at local y = 0.20)
+# derived from each chapter's ornate frame_*.webp texture and frame_inner_ratio.
+const PLANET_FRAME_METRICS: Dictionary = {
+	"kim":      {"outer_half_x": 4.28, "top_outer_z": -4.25, "top_rim_z": -3.66, "top_inner_z": -3.11, "bottom_outer_z": 4.26},
+	"moc":      {"outer_half_x": 4.65, "top_outer_z": -4.60, "top_rim_z": -3.84, "top_inner_z": -3.16, "bottom_outer_z": 4.60},
+	"thuy":     {"outer_half_x": 4.46, "top_outer_z": -4.45, "top_rim_z": -3.74, "top_inner_z": -3.11, "bottom_outer_z": 4.46},
+	"hoa":      {"outer_half_x": 4.72, "top_outer_z": -4.66, "top_rim_z": -3.80, "top_inner_z": -3.06, "bottom_outer_z": 4.74},
+	"tho":      {"outer_half_x": 3.66, "top_outer_z": -3.63, "top_rim_z": -3.38, "top_inner_z": -3.10, "bottom_outer_z": 3.64},
+	"trai_dat": {"outer_half_x": 3.84, "top_outer_z": -3.79, "top_rim_z": -3.48, "top_inner_z": -3.16, "bottom_outer_z": 3.76},
+}
 
 var grid_size: int = 4
 var tile_size: float = 1.5
@@ -137,6 +149,7 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 	var heavy_axes: Dictionary = mods.get("heavy_axes", {})
 
 	_build_board_frame()
+	board_layout_changed.emit()
 
 	var raw_board: Array = level_data.get("board", [])
 	_grid.resize(grid_size * grid_size)
@@ -221,12 +234,55 @@ func _clear_board() -> void:
 	_grid.clear()
 
 
-func get_top_rim_world_z() -> float:
+func get_frame_metrics() -> Dictionary:
+	if PLANET_FRAME_METRICS.has(_current_planet_id):
+		return PLANET_FRAME_METRICS[_current_planet_id]
 	var inner_ratio := clampf(float(_planet_meta.get("frame_inner_ratio", 0.70)), 0.50, 0.92)
 	var plane_span := (BOARD_WORLD_SPAN + 0.14) / inner_ratio
-	# Place Koro right on the upper edge of the ornate planet frame above the top row
-	var rim_half := lerpf(BOARD_WORLD_SPAN * 0.5 + 0.35, plane_span * 0.5, 0.80)
-	return global_position.z - rim_half
+	var outer_half := plane_span * 0.485
+	var inner_half := BOARD_WORLD_SPAN * 0.5 + 0.07
+	return {
+		"outer_half_x": outer_half,
+		"top_outer_z": -outer_half,
+		"top_rim_z": -lerpf(inner_half, outer_half, 0.52),
+		"top_inner_z": -inner_half,
+		"bottom_outer_z": outer_half,
+	}
+
+
+func get_top_rim_world_pos() -> Vector3:
+	var m := get_frame_metrics()
+	return to_global(Vector3(0.0, 0.20, float(m["top_rim_z"])))
+
+
+func get_top_outer_world_pos() -> Vector3:
+	var m := get_frame_metrics()
+	return to_global(Vector3(0.0, 0.20, float(m["top_outer_z"])))
+
+
+func get_top_inner_world_pos() -> Vector3:
+	var m := get_frame_metrics()
+	return to_global(Vector3(0.0, 0.20, float(m["top_inner_z"])))
+
+
+func get_bottom_outer_world_pos() -> Vector3:
+	var m := get_frame_metrics()
+	return to_global(Vector3(0.0, 0.20, float(m["bottom_outer_z"])))
+
+
+func get_frame_widest_left_world_pos() -> Vector3:
+	var m := get_frame_metrics()
+	# Bottom-side outer edge projects widest horizontally under the tilted perspective camera
+	return to_global(Vector3(-float(m["outer_half_x"]), 0.20, float(m["bottom_outer_z"]) * 0.82))
+
+
+func get_frame_widest_right_world_pos() -> Vector3:
+	var m := get_frame_metrics()
+	return to_global(Vector3(float(m["outer_half_x"]), 0.20, float(m["bottom_outer_z"]) * 0.82))
+
+
+func get_top_rim_world_z() -> float:
+	return get_top_rim_world_pos().z
 
 
 func _build_board_frame() -> void:
@@ -245,6 +301,7 @@ func _build_board_frame() -> void:
 	tmesh.size = Vector3(BOARD_WORLD_SPAN + 0.24, 0.26, BOARD_WORLD_SPAN + 0.24)
 	tray.mesh = tmesh
 	tray.material_override = base_mat
+	tray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tray.position = Vector3(0, -0.22, 0)
 	_frame_root.add_child(tray)
 
@@ -259,6 +316,7 @@ func _build_board_frame() -> void:
 		smesh.size = Vector3(BOARD_WORLD_SPAN + 0.88, 0.34, BOARD_WORLD_SPAN + 0.88)
 		skirt.mesh = smesh
 		skirt.material_override = skirt_mat
+		skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		skirt.position = Vector3(0, -0.27, 0)
 		_frame_root.add_child(skirt)
 
@@ -381,7 +439,8 @@ func _raycast_board(cam: Camera3D, screen_pos: Vector2) -> Vector2i:
 			)
 	var ray_origin := cam.project_ray_origin(vp_pos)
 	var ray_dir := cam.project_ray_normal(vp_pos)
-	var plane_y := global_position.y + 0.08 + tile_size * 0.14
+	var scale_y := maxf(0.001, global_transform.basis.get_scale().y)
+	var plane_y := global_position.y + (0.08 + tile_size * 0.145) * scale_y
 	var plane := Plane(Vector3.UP, plane_y)
 	var hit = plane.intersects_ray(ray_origin, ray_dir)
 	if hit == null:

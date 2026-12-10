@@ -160,7 +160,9 @@ func _switch_difficulty(mode: String) -> void:
 
 func _build_planet_nodes() -> void:
 	if _key_tex_cache == null:
-		_key_tex_cache = load("res://assets/textures/02_characters_props/key_elemental.webp")
+		const KEY_PATH := "res://assets/textures/02_characters_props/key_elemental.webp"
+		if ResourceLoader.exists(KEY_PATH):
+			_key_tex_cache = load(KEY_PATH) as Texture2D
 	var key_tex: Texture2D = _key_tex_cache
 	var keys_owned: Array = GameState.get_keys_collected()
 
@@ -174,12 +176,16 @@ func _build_planet_nodes() -> void:
 		holder.custom_minimum_size = Vector2(260, 290)
 		holder.size = Vector2(260, 290)
 		holder.pivot_offset = Vector2(130, 130)
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 		var btn := TextureButton.new()
 		var sprite_path := str(meta["planet_sprite"])
-		if not _planet_tex_cache.has(sprite_path):
-			_planet_tex_cache[sprite_path] = load(sprite_path)
-		btn.texture_normal = _planet_tex_cache[sprite_path]
+		if not _planet_tex_cache.has(sprite_path) and ResourceLoader.exists(sprite_path):
+			var ptex := load(sprite_path) as Texture2D
+			if ptex != null:
+				_planet_tex_cache[sprite_path] = ptex
+		if _planet_tex_cache.has(sprite_path):
+			btn.texture_normal = _planet_tex_cache[sprite_path]
 		btn.ignore_texture_size = true
 		btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 		btn.size = Vector2(236, 236)
@@ -193,7 +199,7 @@ func _build_planet_nodes() -> void:
 		holder.add_child(btn)
 
 		# Golden key badge on completed planets
-		if has_key:
+		if has_key and key_tex != null:
 			var key_icon := TextureRect.new()
 			key_icon.texture = key_tex
 			key_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

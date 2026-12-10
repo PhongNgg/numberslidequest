@@ -274,6 +274,10 @@ func _ready() -> void:
 	# Defer JSON level parsing until first requested (avoids cold-start stall before first frame)
 
 
+func _exit_tree() -> void:
+	Tile3D.clear_shared_caches()
+
+
 func _ensure_levels_loaded() -> void:
 	if _levels_loaded_mode == current_difficulty and not levels_db.is_empty():
 		return

@@ -15,7 +15,11 @@ var _shader_mat: ShaderMaterial
 func _ready() -> void:
 	AudioManager.play_bgm("space")
 	_shader_mat = ShaderMaterial.new()
-	_shader_mat.shader = load("res://shaders/planet_revive.gdshader")
+	const REVIVE_SHADER_PATH := "res://shaders/planet_revive.gdshader"
+	if ResourceLoader.exists(REVIVE_SHADER_PATH):
+		var sh := load(REVIVE_SHADER_PATH) as Shader
+		if sh != null:
+			_shader_mat.shader = sh
 	_shader_mat.set_shader_parameter("life_progress", 0.0)
 	planet_mesh.material_override = _shader_mat
 
@@ -65,18 +69,24 @@ func _run_revive_sequence() -> void:
 	tw.parallel().tween_property(seed_rect, "scale", Vector2(1.22, 1.22), 2.5).set_trans(Tween.TRANS_SINE)
 
 	await tw.finished
+	if not is_inside_tree():
+		return
 
 	# Step 2: Cross-fade to radiant golden sunrise revived Ice Planet panorama
 	AudioManager.play_sfx("win", 1.0, -2.0)
 	var tw2 := create_tween()
 	tw2.tween_property(bg_revived, "modulate:a", 1.0, 1.4).set_trans(Tween.TRANS_SINE)
 	await tw2.finished
+	if not is_inside_tree():
+		return
 
 	epilogue_label.text = "[center]Hành tinh Băng đã hồi sinh rực rỡ! Cảm ơn bạn đã đồng hành cùng Koro![/center]"
 	epilogue_label.visible_ratio = 0.0
 	var tw3 := create_tween()
 	tw3.tween_property(epilogue_label, "visible_ratio", 1.0, 2.2)
 	await tw3.finished
+	if not is_inside_tree():
+		return
 	finish_btn.visible = true
 
 
@@ -97,10 +107,10 @@ func _apply_safe_area() -> void:
 	var ending_ribbon := $UI/EndingRibbon as TextureRect
 	var ending_title := $UI/EndingRibbon/EndingTitle as Label
 	if win_size.y > 0:
-		var scale_y := 1920.0 / float(win_size.y)
+		var scale_y := vp_size.y / float(win_size.y)
 		var top_pad := maxf(48.0, float(safe.position.y) * scale_y + 20.0)
 		var bottom_inset := maxf(0.0, float(win_size.y - (safe.position.y + safe.size.y))) * scale_y
-		var vp_w := get_viewport().get_visible_rect().size.x
+		var vp_w := vp_size.x
 		var side_pad := maxf(36.0, (vp_w - ResponsiveUI.MAX_TABLET_CONTENT_WIDTH) * 0.5)
 		var ribbon_half_w := minf(440.0, (vp_w - side_pad * 2.0) * 0.5)
 		ending_ribbon.offset_top = top_pad

@@ -29,11 +29,14 @@ var _bgm_streams: Dictionary = {}
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _bgm_a: AudioStreamPlayer
 var _bgm_b: AudioStreamPlayer
+var _bgm_tween: Tween
 var _using_a: bool = true
 var _current_bgm: String = ""
 var _next_idx: int = 0
 var _last_slide_variant: int = 0
 var audio_muted: bool = false
+var _app_audio_paused: bool = false
+var _ad_audio_paused: bool = false
 var _prewarm_queue: Array[String] = ["slide_1", "slide_2", "slide_3", "snap", "blocked", "hint", "undo"]
 var _prewarm_cooldown: int = 4
 
@@ -53,6 +56,24 @@ func _ready() -> void:
 	_bgm_b.bus = &"Music"
 	add_child(_bgm_b)
 	set_process(true)
+
+
+func _exit_tree() -> void:
+	if _bgm_tween != null and _bgm_tween.is_running():
+		_bgm_tween.kill()
+	_bgm_tween = null
+	if _bgm_a != null:
+		_bgm_a.stop()
+		_bgm_a.stream = null
+	if _bgm_b != null:
+		_bgm_b.stop()
+		_bgm_b.stream = null
+	for p in _sfx_players:
+		if p != null:
+			p.stop()
+			p.stream = null
+	_sfx_streams.clear()
+	_bgm_streams.clear()
 
 
 func _process(_delta: float) -> void:
@@ -98,6 +119,39 @@ func _get_bgm_stream(track_name: String) -> AudioStream:
 	return s
 
 
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_app_audio_paused = true
+			_apply_pause_state()
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			_app_audio_paused = false
+			_apply_pause_state()
+
+
+func set_ad_audio_paused(paused: bool) -> void:
+	if _ad_audio_paused == paused:
+		return
+	_ad_audio_paused = paused
+	_apply_pause_state()
+
+
+func _is_audio_suspended() -> bool:
+	return _app_audio_paused or _ad_audio_paused
+
+
+func _apply_pause_state() -> void:
+	var suspended := _is_audio_suspended()
+	if _bgm_a != null:
+		_bgm_a.stream_paused = suspended
+	if _bgm_b != null:
+		_bgm_b.stream_paused = suspended
+	if suspended:
+		for p in _sfx_players:
+			if p != null and p.playing:
+				p.stop()
+
+
 func play_bgm(track_name: String, fade_time: float = 1.0) -> void:
 	if track_name == _current_bgm:
 		return
@@ -105,31 +159,40 @@ func play_bgm(track_name: String, fade_time: float = 1.0) -> void:
 	if stream == null:
 		return
 	_current_bgm = track_name
+	if _bgm_tween != null and _bgm_tween.is_running():
+		_bgm_tween.kill()
 	var incoming := _bgm_a if _using_a else _bgm_b
 	var outgoing := _bgm_b if _using_a else _bgm_a
 	_using_a = not _using_a
 
+	if incoming.playing:
+		incoming.stop()
 	incoming.stream = stream
 	incoming.volume_db = -36.0
+	incoming.stream_paused = false
 	incoming.play()
+	if _is_audio_suspended():
+		incoming.stream_paused = true
 
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(incoming, "volume_db", 0.0, fade_time).set_trans(Tween.TRANS_SINE)
+	_bgm_tween = create_tween().set_parallel(true)
+	_bgm_tween.tween_property(incoming, "volume_db", 0.0, fade_time).set_trans(Tween.TRANS_SINE)
 	if outgoing.playing:
-		tw.tween_property(outgoing, "volume_db", -36.0, fade_time).set_trans(Tween.TRANS_SINE)
-		tw.chain().tween_callback(outgoing.stop)
+		_bgm_tween.tween_property(outgoing, "volume_db", -36.0, fade_time).set_trans(Tween.TRANS_SINE)
+		_bgm_tween.chain().tween_callback(outgoing.stop)
 
 
 func play_sfx(sfx_name: String, pitch_scale: float = 1.0, volume_db: float = -2.0) -> void:
-	if audio_muted:
+	if audio_muted or _is_audio_suspended():
 		return
 	var stream := _get_sfx_stream(sfx_name)
 	if stream == null:
 		return
 	var p := _sfx_players[_next_idx]
 	_next_idx = (_next_idx + 1) % _sfx_players.size()
+	if p.playing:
+		p.stop()
 	p.stream = stream
-	p.pitch_scale = pitch_scale
+	p.pitch_scale = clampf(pitch_scale, 0.5, 1.8)
 	p.volume_db = volume_db
 	p.play()
 

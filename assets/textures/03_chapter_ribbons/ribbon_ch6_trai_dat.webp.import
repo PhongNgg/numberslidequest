@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://yty10wx7ul8j"
-path="res://.godot/imported/ribbon_ch6_trai_dat.webp-36365f34fdaa134c38a0ff09729a337d.ctex"
+path.s3tc="res://.godot/imported/ribbon_ch6_trai_dat.webp-36365f34fdaa134c38a0ff09729a337d.s3tc.ctex"
+path.etc2="res://.godot/imported/ribbon_ch6_trai_dat.webp-36365f34fdaa134c38a0ff09729a337d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/03_chapter_ribbons/ribbon_ch6_trai_dat.webp"
-dest_files=["res://.godot/imported/ribbon_ch6_trai_dat.webp-36365f34fdaa134c38a0ff09729a337d.ctex"]
+dest_files=["res://.godot/imported/ribbon_ch6_trai_dat.webp-36365f34fdaa134c38a0ff09729a337d.s3tc.ctex", "res://.godot/imported/ribbon_ch6_trai_dat.webp-36365f34fdaa134c38a0ff09729a337d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

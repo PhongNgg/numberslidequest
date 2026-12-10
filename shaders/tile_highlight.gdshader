@@ -3,12 +3,12 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
 uniform float use_texture : hint_range(0.0, 1.0) = 0.0;
-uniform vec4 base_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
-uniform vec4 accent_color : source_color = vec4(1.0, 0.90, 0.55, 1.0);
 uniform float metallic_val : hint_range(0.0, 1.0) = 0.25;
 uniform float roughness_val : hint_range(0.0, 1.0) = 0.35;
-uniform float glow_strength : hint_range(0.0, 2.5) = 0.0;
-uniform float pulse_speed : hint_range(0.0, 10.0) = 0.0;
+instance uniform vec4 base_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+instance uniform vec4 accent_color : source_color = vec4(1.0, 0.90, 0.55, 1.0);
+instance uniform float glow_strength : hint_range(0.0, 2.5) = 0.0;
+instance uniform float pulse_speed : hint_range(0.0, 10.0) = 0.0;
 
 void fragment() {
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);

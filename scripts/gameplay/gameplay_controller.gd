@@ -103,6 +103,8 @@ func _ready() -> void:
 	board.status_toast.connect(_on_status_toast)
 	board.board_layout_changed.connect(_on_board_layout_changed)
 	AdService.rewarded_ad_completed.connect(_on_ad_reward_received)
+	AdService.rewarded_ad_failed.connect(_on_ad_failed)
+	AdService.rewarded_ad_dismissed.connect(_on_ad_dismissed)
 
 	victory_panel.visible = false
 	celebration_fx.stop_and_hide()
@@ -114,8 +116,13 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if AdService != null and AdService.rewarded_ad_completed.is_connected(_on_ad_reward_received):
-		AdService.rewarded_ad_completed.disconnect(_on_ad_reward_received)
+	if AdService != null:
+		if AdService.rewarded_ad_completed.is_connected(_on_ad_reward_received):
+			AdService.rewarded_ad_completed.disconnect(_on_ad_reward_received)
+		if AdService.rewarded_ad_failed.is_connected(_on_ad_failed):
+			AdService.rewarded_ad_failed.disconnect(_on_ad_failed)
+		if AdService.rewarded_ad_dismissed.is_connected(_on_ad_dismissed):
+			AdService.rewarded_ad_dismissed.disconnect(_on_ad_dismissed)
 
 
 func _setup_koro_contact_shadow() -> void:
@@ -183,7 +190,9 @@ func _refresh_board_and_koro_layout() -> void:
 	if not bool(hud_bounds.get("ready", false)):
 		if _hud_layout_retries < MAX_HUD_LAYOUT_RETRIES:
 			_hud_layout_retries += 1
-			_request_layout()
+			var tree := get_tree()
+			if tree != null and not tree.process_frame.is_connected(_request_layout):
+				tree.process_frame.connect(_request_layout, CONNECT_ONE_SHOT)
 			return
 	_hud_layout_retries = 0
 	_adjust_camera_for_large_board(hud_bounds)
@@ -682,6 +691,7 @@ func _on_board_solved(moves: int) -> void:
 	if koro_shadow != null:
 		_koro_jump_tween.parallel().tween_property(koro_shadow, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		_koro_jump_tween.parallel().tween_property(koro_shadow, "modulate:a", 1.0, 0.28)
+	_koro_jump_tween.finished.connect(_request_layout)
 
 	if is_ending:
 		victory_title.set("text", "HỒI SINH!")
@@ -891,6 +901,19 @@ func _on_ad_reward_received(reward_hints: int) -> void:
 	ad_hint_overlay.visible = false
 	_refresh_hint_button()
 	mechanic_label.text = "Đã nhận thêm +%d lượt Gợi ý!" % reward_hints
+
+
+func _on_ad_failed(reason: String) -> void:
+	ad_hint_overlay.visible = false
+	if reason == "timeout":
+		mechanic_label.text = "Quảng cáo phản hồi quá lâu, vui lòng thử lại!"
+	else:
+		mechanic_label.text = "Không tải được quảng cáo, vui lòng thử lại sau!"
+
+
+func _on_ad_dismissed() -> void:
+	ad_hint_overlay.visible = false
+	mechanic_label.text = "Bạn cần xem hết quảng cáo để nhận lượt Gợi ý."
 
 
 func _on_close_ad_modal_pressed() -> void:

@@ -8,22 +8,36 @@ signal rewarded_ad_dismissed()
 # Connect real SDK callbacks to on_sdk_reward_earned / on_sdk_ad_failed / on_sdk_ad_dismissed.
 const REWARD_HINTS_PER_AD: int = 3
 const DEV_SIM_AD_DELAY_SEC: float = 0.35
+const AD_TIMEOUT_SEC: float = 45.0
 
 var _ad_in_progress: bool = false
+var _ad_gen: int = 0
 
 
 func request_rewarded_hints() -> void:
 	if _ad_in_progress:
 		return
 	_ad_in_progress = true
+	_ad_gen += 1
+	var my_gen := _ad_gen
 	# Pause game audio while fullscreen ad plays (Android audio focus safety)
 	AudioManager.set_ad_audio_paused(true)
-	_simulate_rewarded_ad()
+	_watch_ad_timeout(my_gen)
+	_simulate_rewarded_ad(my_gen)
 
 
-func _simulate_rewarded_ad() -> void:
+func _watch_ad_timeout(gen: int) -> void:
+	await get_tree().create_timer(AD_TIMEOUT_SEC).timeout
+	if not is_inside_tree() or not _ad_in_progress or gen != _ad_gen:
+		return
+	on_sdk_ad_failed("timeout")
+
+
+func _simulate_rewarded_ad(gen: int) -> void:
 	# Clean dev-mode grant so gameplay loop can be tested immediately without external SDK
 	await get_tree().create_timer(DEV_SIM_AD_DELAY_SEC).timeout
+	if not is_inside_tree() or not _ad_in_progress or gen != _ad_gen:
+		return
 	on_sdk_reward_earned()
 
 
@@ -40,6 +54,8 @@ func on_sdk_ad_dismissed() -> void:
 
 
 func _finish_ad(granted: bool, fail_reason: String = "") -> void:
+	if not _ad_in_progress:
+		return
 	_ad_in_progress = false
 	AudioManager.set_ad_audio_paused(false)
 	if granted:

@@ -33,7 +33,8 @@ const CHAPTER_KEY_REWARDS: Dictionary = {
 	"hard": {"hints": 4, "surges": 4, "auto_solves": 2},
 }
 
-const DEFAULT_AUTO_SOLVES: int = 2
+const DEFAULT_HINTS: int = 5
+const DEFAULT_AUTO_SOLVES: int = 999  # TEMP: high balance for playtesting levels (restore to 2 before release)
 
 const STAR_3_PAR_RATIO: float = 1.15
 const STAR_2_PAR_RATIO: float = 1.60
@@ -265,6 +266,8 @@ static func _make_default_mode_progress() -> Dictionary:
 		"level_stats": {},
 		"life_restored": false,
 		"surge_charges": 0,
+		"hints_remaining": DEFAULT_HINTS,
+		"auto_solves_remaining": DEFAULT_AUTO_SOLVES,
 		"highest_level": {
 			"kim": 1, "moc": 1, "thuy": 1, "hoa": 1, "tho": 1, "trai_dat": 1
 		},
@@ -276,8 +279,6 @@ func _init_default_progress() -> void:
 		"difficulty": DIFFICULTY_EASY,
 		"seen_intro": false,
 		"seen_guides": [],
-		"hints_remaining": 5,
-		"auto_solves_remaining": DEFAULT_AUTO_SOLVES,
 		"easy": _make_default_mode_progress(),
 		"hard": _make_default_mode_progress(),
 	}
@@ -397,34 +398,31 @@ func load_save() -> void:
 					comp[sk] = true
 			migrated["completed_levels"] = comp
 		migrated["surge_charges"] = maxi(0, int(parsed.get("surge_charges", 0)))
+		migrated["hints_remaining"] = maxi(0, int(parsed.get("hints_remaining", DEFAULT_HINTS)))
+		migrated["auto_solves_remaining"] = maxi(DEFAULT_AUTO_SOLVES, int(parsed.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
 		progress["easy"] = migrated
 		progress["hard"] = _make_default_mode_progress()
 		progress["seen_intro"] = bool(parsed.get("seen_intro", false))
 		progress["seen_guides"] = parsed.get("seen_guides", [])
-		progress["hints_remaining"] = int(parsed.get("hints_remaining", 5))
-		progress["auto_solves_remaining"] = maxi(0, int(parsed.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
 		progress["difficulty"] = DIFFICULTY_EASY
 		return
 
 	for k in parsed.keys():
 		progress[k] = parsed[k]
-	if not progress.has("auto_solves_remaining"):
-		progress["auto_solves_remaining"] = DEFAULT_AUTO_SOLVES
-	else:
-		progress["auto_solves_remaining"] = maxi(0, int(progress.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
 	if not progress.has("easy") or typeof(progress["easy"]) != TYPE_DICTIONARY:
 		progress["easy"] = _make_default_mode_progress()
 	if not progress.has("hard") or typeof(progress["hard"]) != TYPE_DICTIONARY:
 		progress["hard"] = _make_default_mode_progress()
 
-	# Migrate legacy shared top-level surge_charges into per-mode buckets once
+	# Migrate legacy shared top-level resources (surge_charges, hints_remaining, auto_solves_remaining) into per-mode buckets once
 	var easy_mp: Dictionary = progress["easy"]
 	var hard_mp: Dictionary = progress["hard"]
+	var saved_mode := str(progress.get("difficulty", DIFFICULTY_EASY))
+	if saved_mode != DIFFICULTY_HARD:
+		saved_mode = DIFFICULTY_EASY
+
 	if not easy_mp.has("surge_charges") and not hard_mp.has("surge_charges"):
 		var legacy_surges := maxi(0, int(progress.get("surge_charges", 0)))
-		var saved_mode := str(progress.get("difficulty", DIFFICULTY_EASY))
-		if saved_mode != DIFFICULTY_HARD:
-			saved_mode = DIFFICULTY_EASY
 		easy_mp["surge_charges"] = legacy_surges if saved_mode == DIFFICULTY_EASY else 0
 		hard_mp["surge_charges"] = legacy_surges if saved_mode == DIFFICULTY_HARD else 0
 	else:
@@ -434,12 +432,48 @@ func load_save() -> void:
 			hard_mp["surge_charges"] = 0
 	progress.erase("surge_charges")
 
+	if not easy_mp.has("hints_remaining") and not hard_mp.has("hints_remaining"):
+		var legacy_hints := maxi(0, int(progress.get("hints_remaining", DEFAULT_HINTS)))
+		easy_mp["hints_remaining"] = legacy_hints if saved_mode == DIFFICULTY_EASY else DEFAULT_HINTS
+		hard_mp["hints_remaining"] = legacy_hints if saved_mode == DIFFICULTY_HARD else DEFAULT_HINTS
+	else:
+		if not easy_mp.has("hints_remaining"):
+			easy_mp["hints_remaining"] = DEFAULT_HINTS
+		if not hard_mp.has("hints_remaining"):
+			hard_mp["hints_remaining"] = DEFAULT_HINTS
+	progress.erase("hints_remaining")
+
+	if not easy_mp.has("auto_solves_remaining") and not hard_mp.has("auto_solves_remaining"):
+		var legacy_autos := maxi(0, int(progress.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
+		easy_mp["auto_solves_remaining"] = legacy_autos if saved_mode == DIFFICULTY_EASY else DEFAULT_AUTO_SOLVES
+		hard_mp["auto_solves_remaining"] = legacy_autos if saved_mode == DIFFICULTY_HARD else DEFAULT_AUTO_SOLVES
+	else:
+		if not easy_mp.has("auto_solves_remaining"):
+			easy_mp["auto_solves_remaining"] = DEFAULT_AUTO_SOLVES
+		if not hard_mp.has("auto_solves_remaining"):
+			hard_mp["auto_solves_remaining"] = DEFAULT_AUTO_SOLVES
+	# TEMP: ensure existing saves in both modes also receive 999 playtest charges on launch
+	easy_mp["auto_solves_remaining"] = maxi(DEFAULT_AUTO_SOLVES, int(easy_mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
+	hard_mp["auto_solves_remaining"] = maxi(DEFAULT_AUTO_SOLVES, int(hard_mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
+	progress.erase("auto_solves_remaining")
+
 
 func save_game() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(progress, "\t"))
 		f.close()
+
+
+func reset_current_mode_progress(mode: String = "") -> void:
+	var m := current_difficulty if mode.is_empty() else mode
+	if m != DIFFICULTY_HARD:
+		m = DIFFICULTY_EASY
+	progress[m] = _make_default_mode_progress()
+	if m == current_difficulty:
+		current_planet_id = "kim"
+		current_level_num = 1
+	save_game()
 
 
 func get_planet_meta(planet_id: String) -> Dictionary:
@@ -506,39 +540,45 @@ func is_planet_unlocked(planet_id: String) -> bool:
 	return idx >= 0 and idx <= get_unlocked_planet_index()
 
 
-func get_hints_remaining() -> int:
-	return int(progress.get("hints_remaining", 5))
+func get_hints_remaining(mode: String = "") -> int:
+	var mp := get_mode_progress(mode)
+	return maxi(0, int(mp.get("hints_remaining", DEFAULT_HINTS)))
 
 
-func consume_hint() -> bool:
-	var cur := get_hints_remaining()
+func consume_hint(mode: String = "") -> bool:
+	var mp := get_mode_progress(mode)
+	var cur := maxi(0, int(mp.get("hints_remaining", DEFAULT_HINTS)))
 	if cur <= 0:
 		return false
-	progress["hints_remaining"] = cur - 1
+	mp["hints_remaining"] = cur - 1
 	save_game()
 	return true
 
 
-func add_hints(amount: int) -> void:
-	progress["hints_remaining"] = get_hints_remaining() + max(0, amount)
+func add_hints(amount: int, mode: String = "") -> void:
+	var mp := get_mode_progress(mode)
+	mp["hints_remaining"] = maxi(0, int(mp.get("hints_remaining", DEFAULT_HINTS))) + maxi(0, amount)
 	save_game()
 
 
-func get_auto_solves_remaining() -> int:
-	return maxi(0, int(progress.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
+func get_auto_solves_remaining(mode: String = "") -> int:
+	var mp := get_mode_progress(mode)
+	return maxi(0, int(mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
 
 
-func consume_auto_solve() -> bool:
-	var cur := get_auto_solves_remaining()
+func consume_auto_solve(mode: String = "") -> bool:
+	var mp := get_mode_progress(mode)
+	var cur := maxi(0, int(mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
 	if cur <= 0:
 		return false
-	progress["auto_solves_remaining"] = cur - 1
+	mp["auto_solves_remaining"] = cur - 1
 	save_game()
 	return true
 
 
-func add_auto_solves(amount: int) -> void:
-	progress["auto_solves_remaining"] = get_auto_solves_remaining() + maxi(0, amount)
+func add_auto_solves(amount: int, mode: String = "") -> void:
+	var mp := get_mode_progress(mode)
+	mp["auto_solves_remaining"] = maxi(0, int(mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES))) + maxi(0, amount)
 	save_game()
 
 
@@ -677,13 +717,17 @@ func complete_level(planet_id: String, level_num: int, moves: int = 0) -> Dictio
 		elif planet_id == "trai_dat":
 			mp["life_restored"] = true
 			triggered_ending = true
+			# Final level of the mode: all stages are cleared, so no bonus consumables are granted
+			reward_hints = 0
+			reward_surges = 0
+			reward_auto_solves = 0
 
 	if reward_hints > 0:
-		progress["hints_remaining"] = get_hints_remaining() + reward_hints
+		mp["hints_remaining"] = get_hints_remaining() + reward_hints
 	if reward_surges > 0:
 		mp["surge_charges"] = get_surge_charges() + reward_surges
 	if reward_auto_solves > 0:
-		progress["auto_solves_remaining"] = get_auto_solves_remaining() + reward_auto_solves
+		mp["auto_solves_remaining"] = get_auto_solves_remaining() + reward_auto_solves
 
 	save_game()
 	return {

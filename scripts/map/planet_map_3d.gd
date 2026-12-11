@@ -9,7 +9,10 @@ extends Control
 @onready var top_sub_bar: HBoxContainer = $SafeMargin/VBox/TopSubBar
 @onready var koro_marker: TextureRect = $MapCanvas/KoroMarker
 @onready var aura_glow: ColorRect = $MapCanvas/ActiveAura
-@onready var revive_btn: Button = $SafeMargin/VBox/BottomBar/ReviveBtn
+@onready var new_game_btn: Button = $SafeMargin/VBox/BottomBar/NewGameBtn
+@onready var continue_btn: Button = $SafeMargin/VBox/BottomBar/ContinueBtn
+@onready var new_game_overlay: ColorRect = $NewGameConfirmOverlay
+@onready var new_game_desc: Label = $NewGameConfirmOverlay/Card/VBox/Desc
 @onready var normal_active_bg: TextureRect = $SafeMargin/VBox/TopSubBar/DifficultyToggle/NormalActiveBg
 @onready var challenge_active_bg: TextureRect = $SafeMargin/VBox/TopSubBar/DifficultyToggle/ChallengeActiveBg
 @onready var easy_btn: Button = $SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/EasyBtn
@@ -76,7 +79,6 @@ func _refresh_map_for_current_mode() -> void:
 
 	var keys_count: int = GameState.get_keys_collected().size()
 	_update_ice_planet_thaw(keys_count)
-	revive_btn.visible = GameState.is_life_restored()
 
 	for pid in _planet_nodes.keys():
 		var old_holder: Control = _planet_nodes[pid]
@@ -368,13 +370,42 @@ func _on_continue_btn_pressed() -> void:
 	_travel_and_enter(_active_planet_id)
 
 
-func _on_revive_btn_pressed() -> void:
-	SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
+func _refresh_new_game_confirm_text() -> void:
+	if new_game_desc == null:
+		return
+	var mode_key := "UI_MODE_CHALLENGE" if GameState.get_difficulty() == GameState.DIFFICULTY_HARD else "UI_MODE_NORMAL"
+	new_game_desc.text = tr("UI_NEW_GAME_CONFIRM_DESC") % tr(mode_key)
+
+
+func _on_new_game_btn_pressed() -> void:
+	if _is_traveling or new_game_overlay == null:
+		return
+	AudioManager.play_sfx("snap", 1.0, -4.0)
+	_refresh_new_game_confirm_text()
+	new_game_overlay.visible = true
+
+
+func _on_new_game_cancel_pressed() -> void:
+	if new_game_overlay != null:
+		new_game_overlay.visible = false
+
+
+func _on_new_game_confirm_pressed() -> void:
+	if new_game_overlay != null:
+		new_game_overlay.visible = false
+	GameState.reset_current_mode_progress()
+	_refresh_energy_badge(false)
+	_refresh_map_for_current_mode()
+	_layout_planets()
+	_start_active_glow_animation()
+	_travel_and_enter("kim")
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
 		_update_ice_planet_thaw(GameState.get_keys_collected().size())
+		if new_game_overlay != null and new_game_overlay.visible:
+			_refresh_new_game_confirm_text()
 		_layout_planets()
 
 

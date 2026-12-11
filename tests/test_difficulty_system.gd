@@ -117,13 +117,43 @@ func _init() -> void:
 	_assert_eq(gs.get_surge_charges("easy"), 1, "easy mode surge decremented by 3 to 1")
 	_assert_eq(gs.get_surge_charges("hard"), surges_before + 6, "hard mode surge untouched by easy consume")
 
-	# Normal chapter finale awards +1 auto_solve and consume/add work cleanly
+	# Normal chapter finale awards +1 auto_solve and hints/auto_solves are isolated per mode (easy vs hard)
+	_assert_eq(gs.get_hints_remaining("hard"), hints_before + 7, "hard mode hints balance preserved")
+	_assert_eq(gs.get_hints_remaining("easy"), GameStateScript.DEFAULT_HINTS, "easy mode hints isolated at default")
+	_assert_eq(gs.get_auto_solves_remaining("hard"), auto_before + 2, "hard mode auto_solves balance preserved")
+	_assert_eq(gs.get_auto_solves_remaining("easy"), GameStateScript.DEFAULT_AUTO_SOLVES, "easy mode auto_solves isolated at default")
+
+	var hints_before_easy: int = gs.get_hints_remaining()
 	var auto_before_easy: int = gs.get_auto_solves_remaining()
 	var res_easy: Dictionary = gs.complete_level("kim", 30, 12)
 	_assert_eq(int(res_easy["reward_auto_solves"]), 1, "Normal Kim Lv30 awards 1 auto_solve")
 	_assert_eq(gs.get_auto_solves_remaining(), auto_before_easy + 1, "auto_solves incremented by 1 on Normal chapter clear")
+	_assert_eq(gs.get_hints_remaining(), hints_before_easy + int(res_easy["reward_hints"]), "easy mode hints incremented on Normal chapter clear")
+	_assert_eq(gs.get_hints_remaining("hard"), hints_before + 7, "hard mode hints untouched by easy clear")
+	_assert_eq(gs.get_auto_solves_remaining("hard"), auto_before + 2, "hard mode auto_solves untouched by easy clear")
+	_assert_true(gs.consume_hint(), "consume_hint succeeds in easy")
+	_assert_eq(gs.get_hints_remaining("hard"), hints_before + 7, "hard mode hints untouched by easy consume")
 	_assert_true(gs.consume_auto_solve(), "consume_auto_solve succeeds when > 0")
 	_assert_eq(gs.get_auto_solves_remaining(), auto_before_easy, "auto_solves decremented by 1")
+	_assert_eq(gs.get_auto_solves_remaining("hard"), auto_before + 2, "hard mode auto_solves untouched by easy consume")
+
+	# Final level (trai_dat Lv40) triggers ending and grants no bonus consumables
+	var res_end: Dictionary = gs.complete_level("trai_dat", 40, 45)
+	_assert_true(bool(res_end["triggered_ending"]), "trai_dat Lv40 triggers ending")
+	_assert_eq(int(res_end["reward_hints"]), 0, "ending level grants 0 hints")
+	_assert_eq(int(res_end["reward_surges"]), 0, "ending level grants 0 surges")
+	_assert_eq(int(res_end["reward_auto_solves"]), 0, "ending level grants 0 auto_solves")
+
+	# Resetting current mode (easy) clears easy progress without touching hard mode
+	gs.reset_current_mode_progress()
+	_assert_eq(gs.get_unlocked_planet_index(), 0, "easy unlocked planet reset to 0")
+	_assert_eq(gs.get_keys_collected().size(), 0, "easy keys reset to 0")
+	_assert_eq(gs.get_surge_charges("easy"), 0, "easy surges reset to 0")
+	_assert_eq(gs.get_hints_remaining("easy"), GameStateScript.DEFAULT_HINTS, "easy hints reset to default")
+	_assert_eq(gs.get_auto_solves_remaining("easy"), GameStateScript.DEFAULT_AUTO_SOLVES, "easy auto_solves reset to default")
+	gs.set_difficulty("hard")
+	_assert_eq(gs.get_keys_collected().size(), 1, "hard keys untouched by easy reset")
+	_assert_eq(gs.get_surge_charges("hard"), surges_before + 6, "hard surges untouched by easy reset")
 	gs.free()
 
 	# 4) LevelTelemetry logging & blocker detection

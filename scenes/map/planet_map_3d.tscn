@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="Script" path="res://scripts/map/planet_map_3d.gd" id="1_map"]
 [ext_resource type="Texture2D" path="res://assets/textures/01_backdrops_2_modes/bg_planet_map_normal.webp" id="2_bg"]
@@ -17,6 +17,9 @@
 [ext_resource type="Theme" path="res://assets/themes/koro_alien_theme.tres" id="16_theme"]
 [ext_resource type="FontFile" path="res://assets/fonts/ChakraPetch-Bold.ttf" id="17_chakra"]
 [ext_resource type="Texture2D" path="res://assets/textures/02_icon_buttons/icon_energy.webp" id="18_icon_energy"]
+[ext_resource type="Texture2D" path="res://assets/textures/popup_hint_frame.webp" id="19_popup_card"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_icon_buttons/btn_icon_close.webp" id="20_close_x"]
+[ext_resource type="FontFile" path="res://assets/fonts/Exo2-SemiBold.ttf" id="21_exo"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_aura"]
 shader = ExtResource("5_aura")
@@ -45,33 +48,43 @@ content_margin_bottom = 8.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_green"]
 texture = ExtResource("8_green_pill")
-content_margin_left = 42.0
+content_margin_left = 24.0
 content_margin_top = 14.0
-content_margin_right = 42.0
+content_margin_right = 24.0
 content_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_green_pressed"]
 texture = ExtResource("8_green_pill")
-content_margin_left = 42.0
+content_margin_left = 24.0
 content_margin_top = 16.0
-content_margin_right = 42.0
+content_margin_right = 24.0
 content_margin_bottom = 16.0
 modulate_color = Color(0.84, 0.94, 0.84, 1)
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_blue"]
 texture = ExtResource("7_blue_pill")
-content_margin_left = 26.0
-content_margin_top = 10.0
-content_margin_right = 26.0
-content_margin_bottom = 12.0
+content_margin_left = 24.0
+content_margin_top = 14.0
+content_margin_right = 24.0
+content_margin_bottom = 18.0
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_blue_pressed"]
 texture = ExtResource("7_blue_pill")
-content_margin_left = 26.0
-content_margin_top = 12.0
-content_margin_right = 26.0
-content_margin_bottom = 10.0
+content_margin_left = 24.0
+content_margin_top = 16.0
+content_margin_right = 24.0
+content_margin_bottom = 16.0
 modulate_color = Color(0.82, 0.90, 1.0, 1)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_confirm_card"]
+texture = ExtResource("19_popup_card")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_close_x"]
+texture = ExtResource("20_close_x")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_close_x_pressed"]
+texture = ExtResource("20_close_x")
+modulate_color = Color(0.84, 0.78, 0.72, 1)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_toggle_btn"]
 
@@ -451,40 +464,157 @@ layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="BottomBar" type="VBoxContainer" parent="SafeMargin/VBox"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="ReviveBtn" type="Button" parent="SafeMargin/VBox/BottomBar"]
-visible = false
-custom_minimum_size = Vector2(560, 84)
+[node name="BottomBar" type="HBoxContainer" parent="SafeMargin/VBox"]
+custom_minimum_size = Vector2(940, 118)
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_colors/font_color = Color(1, 0.94, 0.64, 1)
-theme_override_colors/font_outline_color = Color(0.06, 0.12, 0.24, 1)
-theme_override_constants/outline_size = 6
+mouse_filter = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="NewGameBtn" type="Button" parent="SafeMargin/VBox/BottomBar"]
+custom_minimum_size = Vector2(460, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.14, 0.32, 1)
+theme_override_constants/outline_size = 7
 theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_blue")
 theme_override_styles/hover = SubResource("StyleBoxTexture_blue")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_blue_pressed")
-text = "UI_REVIVE_ICE_PLANET"
+text = "UI_NEW_GAME"
 
 [node name="ContinueBtn" type="Button" parent="SafeMargin/VBox/BottomBar"]
-custom_minimum_size = Vector2(540, 128)
+custom_minimum_size = Vector2(460, 118)
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
+size_flags_vertical = 4
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.06, 0.26, 0.10, 1)
 theme_override_constants/outline_size = 7
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_green")
 theme_override_styles/hover = SubResource("StyleBoxTexture_green")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pressed")
 text = "UI_CONTINUE_JOURNEY"
 
+[node name="NewGameConfirmOverlay" type="ColorRect" parent="."]
+visible = false
+z_index = 20
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.09, 0.78)
+
+[node name="Card" type="Panel" parent="NewGameConfirmOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -470.0
+offset_top = -346.0
+offset_right = 470.0
+offset_bottom = 346.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_confirm_card")
+
+[node name="VBox" type="VBoxContainer" parent="NewGameConfirmOverlay/Card"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 104.0
+offset_top = 102.0
+offset_right = -104.0
+offset_bottom = -98.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 26
+alignment = 1
+
+[node name="Title" type="Label" parent="NewGameConfirmOverlay/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.902, 0.6, 1)
+theme_override_colors/font_shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+theme_override_colors/font_outline_color = Color(0.369, 0.263, 0.118, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 7
+theme_override_fonts/font = ExtResource("17_chakra")
+theme_override_font_sizes/font_size = 42
+text = "UI_NEW_GAME_CONFIRM_TITLE"
+horizontal_alignment = 1
+
+[node name="Desc" type="Label" parent="NewGameConfirmOverlay/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.949, 0.98, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.031, 0.071, 0.141, 0.69)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/line_spacing = 4
+theme_override_fonts/font = ExtResource("21_exo")
+theme_override_font_sizes/font_size = 30
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ButtonsRow" type="HBoxContainer" parent="NewGameConfirmOverlay/Card/VBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 22
+alignment = 1
+
+[node name="CancelBtn" type="Button" parent="NewGameConfirmOverlay/Card/VBox/ButtonsRow"]
+custom_minimum_size = Vector2(310, 110)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.14, 0.32, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxTexture_blue")
+theme_override_styles/hover = SubResource("StyleBoxTexture_blue")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_blue_pressed")
+text = "UI_NEW_GAME_CANCEL"
+
+[node name="ConfirmBtn" type="Button" parent="NewGameConfirmOverlay/Card/VBox/ButtonsRow"]
+custom_minimum_size = Vector2(350, 110)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.26, 0.10, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxTexture_green")
+theme_override_styles/hover = SubResource("StyleBoxTexture_green")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pressed")
+text = "UI_NEW_GAME_CONFIRM_BTN"
+
+[node name="CloseXBtn" type="Button" parent="NewGameConfirmOverlay/Card"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -104.0
+offset_top = 18.0
+offset_right = -18.0
+offset_bottom = 104.0
+grow_horizontal = 0
+theme_override_styles/normal = SubResource("StyleBoxTexture_close_x")
+theme_override_styles/hover = SubResource("StyleBoxTexture_close_x")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_close_x_pressed")
+text = ""
+
 [connection signal="pressed" from="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/EasyBtn" to="." method="_on_easy_btn_pressed"]
 [connection signal="pressed" from="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn" to="." method="_on_hard_btn_pressed"]
-[connection signal="pressed" from="SafeMargin/VBox/BottomBar/ReviveBtn" to="." method="_on_revive_btn_pressed"]
+[connection signal="pressed" from="SafeMargin/VBox/BottomBar/NewGameBtn" to="." method="_on_new_game_btn_pressed"]
 [connection signal="pressed" from="SafeMargin/VBox/BottomBar/ContinueBtn" to="." method="_on_continue_btn_pressed"]
+[connection signal="pressed" from="NewGameConfirmOverlay/Card/VBox/ButtonsRow/CancelBtn" to="." method="_on_new_game_cancel_pressed"]
+[connection signal="pressed" from="NewGameConfirmOverlay/Card/VBox/ButtonsRow/ConfirmBtn" to="." method="_on_new_game_confirm_pressed"]
+[connection signal="pressed" from="NewGameConfirmOverlay/Card/CloseXBtn" to="." method="_on_new_game_cancel_pressed"]

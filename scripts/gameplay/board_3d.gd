@@ -145,7 +145,12 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 
 	var locked_set: Dictionary = {}
 	for lv in mods.get("locked_tiles", []):
-		locked_set[int(lv)] = true
+		var lv_int := int(lv)
+		assert(LockRules.is_valid_locked_tile(lv_int), "Tile %d cannot be locked (must be >= 2)" % lv_int)
+		if not LockRules.is_valid_locked_tile(lv_int):
+			push_warning("[Board3D] Ignoring invalid locked tile %d in %s" % [lv_int, planet_id])
+			continue
+		locked_set[lv_int] = true
 	var heavy_axes: Dictionary = mods.get("heavy_axes", {})
 
 	_build_board_frame()
@@ -585,32 +590,33 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 	return true
 
 
-func _is_metal_unlock_satisfied(locked_tile: Tile3D) -> bool:
-	var req_val: int = max(1, locked_tile.tile_value - 1)
-	var req_idx := req_val - 1
-	if req_idx >= 0 and req_idx < _grid.size():
-		var req_tile = _grid[req_idx]
-		if req_tile is Tile3D and req_tile.tile_value == req_val:
-			return true
-	# Also unlock immediately when predecessor (val - 1) stands right to the left of the locked tile on the same row
-	if locked_tile.grid_pos.x > 0:
-		var left_idx := locked_tile.grid_pos.y * grid_size + (locked_tile.grid_pos.x - 1)
-		if left_idx >= 0 and left_idx < _grid.size():
-			var left_tile = _grid[left_idx]
-			if left_tile is Tile3D and left_tile.tile_value == req_val:
-				return true
-	return false
+func _to_board_values() -> PackedInt32Array:
+	var vals := PackedInt32Array()
+	vals.resize(_grid.size())
+	for i in range(_grid.size()):
+		var t = _grid[i]
+		vals[i] = t.tile_value if t is Tile3D else 0
+	return vals
+
+
+func _is_metal_unlock_satisfied(locked_tile: Tile3D, board_vals: PackedInt32Array = PackedInt32Array()) -> bool:
+	var vals := board_vals if not board_vals.is_empty() else _to_board_values()
+	return LockRules.is_unlock_satisfied(vals, grid_size, locked_tile.tile_value)
 
 
 func _check_metal_unlocks() -> void:
 	# Unlock any metal-locked tile when its predecessor (val - 1) is in its target slot OR directly left of it
+	var board_vals := PackedInt32Array()
 	for t in _grid:
-		if t is Tile3D and t.is_locked and _is_metal_unlock_satisfied(t):
-			t.unlock_metal_seal(
-				_tile_base_colors.get(t.tile_value, Color(0.88, 0.72, 0.32)),
-				_tile_base_textures.get(t.tile_value, null)
-			)
-			status_toast.emit("Đã mở khóa khối %d!" % t.tile_value)
+		if t is Tile3D and t.is_locked:
+			if board_vals.is_empty():
+				board_vals = _to_board_values()
+			if _is_metal_unlock_satisfied(t, board_vals):
+				t.unlock_metal_seal(
+					_tile_base_colors.get(t.tile_value, Color(0.88, 0.72, 0.32)),
+					_tile_base_textures.get(t.tile_value, null)
+				)
+				status_toast.emit("Đã mở khóa khối %d!" % t.tile_value)
 
 
 func _check_solved() -> bool:

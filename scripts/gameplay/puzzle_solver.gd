@@ -726,15 +726,7 @@ static func _extract_lock_vals(locked_set: Dictionary) -> PackedInt32Array:
 
 
 static func _is_lock_req_met(b: PackedInt32Array, size: int, locked_val: int) -> bool:
-	var req := locked_val - 1
-	if req < 1:
-		return true
-	if b[req - 1] == req:
-		return true
-	var lidx := b.find(locked_val)
-	if lidx > 0 and (lidx % size) > 0 and b[lidx - 1] == req:
-		return true
-	return false
+	return LockRules.is_unlock_satisfied(b, size, locked_val)
 
 
 static func _compute_initial_lock_mask(b: PackedInt32Array, size: int, lock_vals: PackedInt32Array) -> int:

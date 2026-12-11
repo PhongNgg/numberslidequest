@@ -9,6 +9,7 @@ const DIRS: Array[Vector2i] = [
 ]
 
 const PuzzleSolverScript := preload("res://scripts/gameplay/puzzle_solver.gd")
+const LockRulesScript := preload("res://scripts/gameplay/lock_rules.gd")
 
 
 func _init() -> void:
@@ -153,8 +154,17 @@ func _test_mode(db: Dictionary, mode_name: String, rng: RandomNumberGenerator) -
 					empty_pos = Vector2i(i % size, i / size)
 
 			var locked_set: Dictionary = {}
+			var invalid_lock := false
 			for lv_tile in mods.get("locked_tiles", []):
-				locked_set[int(lv_tile)] = true
+				var lv_int := int(lv_tile)
+				if not LockRulesScript.is_valid_locked_tile(lv_int):
+					illegal += 1
+					invalid_lock = true
+					printerr("INVALID LOCK [%s %s lv %d]: tile %d cannot be locked (must be >= 2)" % [mode_name, pid, lv, lv_int])
+					break
+				locked_set[lv_int] = true
+			if invalid_lock:
+				continue
 			var heavy_axes: Dictionary = mods.get("heavy_axes", {})
 
 			# 1) Verify initial solution_path has 0 deadlocks
@@ -262,16 +272,7 @@ func _test_mode(db: Dictionary, mode_name: String, rng: RandomNumberGenerator) -
 
 func _update_locks(b: PackedInt32Array, size: int, locked_set: Dictionary) -> void:
 	for v in locked_set.keys():
-		var val := int(v)
-		var req: int = val - 1
-		if req < 1:
-			locked_set.erase(v)
-			continue
-		if req - 1 < b.size() and b[req - 1] == req:
-			locked_set.erase(v)
-			continue
-		var lidx := b.find(val)
-		if lidx > 0 and (lidx % size) > 0 and b[lidx - 1] == req:
+		if LockRulesScript.is_unlock_satisfied(b, size, int(v)):
 			locked_set.erase(v)
 
 

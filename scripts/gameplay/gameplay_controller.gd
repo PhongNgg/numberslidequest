@@ -50,6 +50,7 @@ const KORO_BOUNCE_PX: float = 10.0            # Upward-only idle bounce amplitud
 const KORO_TOP_CLEARANCE_PX: float = 20.0     # Minimum gap between Koro's antler tips and KeyEnergyRow
 const BOARD_5X5_BOTTOM_GAP_PX: float = 30.0   # 24-36px clearance above BottomDock for enlarged 5x5 board
 const BOARD_STD_BOTTOM_GAP_PX: float = 34.0   # Clearance above BottomDock for 3x3 & 4x4 boards
+const KORO_LAYOUT_EPSILON_PX: float = 0.5     # Minimum Y/size delta required to restart Koro idle bob tween
 
 var _koro_idle_tex: Texture2D
 var _koro_cheer_tex: Texture2D
@@ -60,7 +61,10 @@ var _ribbon_cache: Dictionary = {}
 var _koro_base_y: float = 0.0
 var _koro_size_px: float = 240.0
 var _koro_is_cheering: bool = false
+var _koro_layout_initialized: bool = false
 var _koro_tween: Tween
+var _koro_jump_tween: Tween
+var _layout_dirty: bool = false
 var _pending_ending: bool = false
 var _pending_planet_map: bool = false
 var _advance_gen: int = 0
@@ -101,7 +105,7 @@ func _ready() -> void:
 	ad_hint_overlay.visible = false
 
 	_start_level(GameState.current_planet_id, GameState.current_level_num, false)
-	call_deferred("_refresh_board_and_koro_layout")
+	_request_layout()
 
 
 func _exit_tree() -> void:
@@ -141,15 +145,27 @@ func _on_viewport_resized() -> void:
 	ResponsiveUI.apply_adaptive_text_rules($HUD, vp)
 	_fit_chapter_label_to_ribbon()
 	_resize_bottom_hud_buttons(vp)
-	_refresh_board_and_koro_layout()
-	call_deferred("_refresh_board_and_koro_layout")
+	_request_layout()
 	if victory_panel != null and victory_panel.visible:
 		celebration_fx.sync_to_card(victory_card if victory_card.visible else null)
 
 
 func _on_board_layout_changed() -> void:
+	_request_layout()
+
+
+func _request_layout() -> void:
+	if _layout_dirty:
+		return
+	_layout_dirty = true
+	call_deferred("_flush_layout")
+
+
+func _flush_layout() -> void:
+	if not _layout_dirty:
+		return
+	_layout_dirty = false
 	_refresh_board_and_koro_layout()
-	call_deferred("_refresh_board_and_koro_layout")
 
 
 func _refresh_board_and_koro_layout() -> void:
@@ -240,6 +256,10 @@ func _position_koro_on_board_rim() -> void:
 	var board_center_x := rim_screen.x
 	var board_top_rim_y := rim_screen.y
 
+	var prev_size_px := _koro_size_px
+	var prev_base_y := _koro_base_y
+	var is_jumping := _koro_jump_tween != null and _koro_jump_tween.is_running()
+
 	# 2. Verify vertical headroom below KeyEnergyRow so Koro's antlers never overlap the key bar
 	var hud_bounds := _get_hud_vertical_bounds(vp_size)
 	var key_row_bottom := float(hud_bounds["key_row_bottom"])
@@ -264,18 +284,31 @@ func _position_koro_on_board_rim() -> void:
 		koro_shadow.size = Vector2(shadow_w, shadow_h)
 		koro_shadow.pivot_offset = Vector2(shadow_w * 0.5, shadow_h * 0.5)
 		koro_shadow.position = Vector2(-shadow_w * 0.5, -shadow_h * 0.48 + foot_plant_px)
-		koro_shadow.scale = Vector2.ONE
-		koro_shadow.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
 	# 5. Bottom-center pivot at the midpoint of Koro's two feet
 	var feet_x_ratio := KORO_FEET_X_CHEER if _koro_is_cheering else KORO_FEET_X_IDLE
 	koro_sprite.size = Vector2(_koro_size_px, _koro_size_px)
 	koro_sprite.pivot_offset = Vector2(_koro_size_px * feet_x_ratio, _koro_size_px * (1.0 - KORO_BOTTOM_PAD_RATIO))
 	_koro_base_y = -_koro_size_px * (1.0 - KORO_BOTTOM_PAD_RATIO) + foot_plant_px
-	koro_sprite.position = Vector2(-_koro_size_px * feet_x_ratio, _koro_base_y)
-	koro_sprite.scale = Vector2.ONE
 
-	if not _koro_is_cheering and koro_anchor.visible:
+	if is_jumping:
+		return
+
+	var layout_changed := (
+		not _koro_layout_initialized
+		or absf(_koro_base_y - prev_base_y) > KORO_LAYOUT_EPSILON_PX
+		or absf(_koro_size_px - prev_size_px) > KORO_LAYOUT_EPSILON_PX
+	)
+	_koro_layout_initialized = true
+	koro_sprite.position.x = -_koro_size_px * feet_x_ratio
+
+	if _koro_is_cheering or not koro_anchor.visible:
+		koro_sprite.position.y = _koro_base_y
+		koro_sprite.scale = Vector2.ONE
+		if koro_shadow != null:
+			koro_shadow.scale = Vector2.ONE
+			koro_shadow.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	elif layout_changed or _koro_tween == null or not _koro_tween.is_running():
 		_start_koro_idle_bob()
 
 
@@ -391,6 +424,9 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 	_pending_planet_map = false
 
 	_koro_is_cheering = false
+	_koro_layout_initialized = false
+	if _koro_jump_tween != null and _koro_jump_tween.is_running():
+		_koro_jump_tween.kill()
 	koro_anchor.visible = true
 	koro_sprite.visible = true
 	koro_sprite.texture = _koro_idle_tex
@@ -415,8 +451,7 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 
 	var lvl_data := GameState.get_level_data(planet_id, level_num)
 	board.load_level(planet_id, lvl_data, animate)
-	_refresh_board_and_koro_layout()
-	call_deferred("_refresh_board_and_koro_layout")
+	_request_layout()
 
 	var guide_key := _get_chapter_guide_key(planet_id)
 	if not GameState.has_seen_guide(guide_key):
@@ -605,18 +640,20 @@ func _on_board_solved(moves: int) -> void:
 
 	_koro_is_cheering = true
 	koro_sprite.texture = _koro_cheer_tex
-	_position_koro_on_board_rim()
 	if _koro_tween and _koro_tween.is_running():
 		_koro_tween.kill()
-	var jump := create_tween()
-	jump.tween_property(koro_sprite, "position:y", _koro_base_y - 54.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if _koro_jump_tween and _koro_jump_tween.is_running():
+		_koro_jump_tween.kill()
+	_position_koro_on_board_rim()
+	_koro_jump_tween = create_tween()
+	_koro_jump_tween.tween_property(koro_sprite, "position:y", _koro_base_y - 54.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if koro_shadow != null:
-		jump.parallel().tween_property(koro_shadow, "scale", Vector2(0.68, 0.68), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		jump.parallel().tween_property(koro_shadow, "modulate:a", 0.45, 0.22)
-	jump.tween_property(koro_sprite, "position:y", _koro_base_y, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		_koro_jump_tween.parallel().tween_property(koro_shadow, "scale", Vector2(0.68, 0.68), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_koro_jump_tween.parallel().tween_property(koro_shadow, "modulate:a", 0.45, 0.22)
+	_koro_jump_tween.tween_property(koro_sprite, "position:y", _koro_base_y, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	if koro_shadow != null:
-		jump.parallel().tween_property(koro_shadow, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		jump.parallel().tween_property(koro_shadow, "modulate:a", 1.0, 0.28)
+		_koro_jump_tween.parallel().tween_property(koro_shadow, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		_koro_jump_tween.parallel().tween_property(koro_shadow, "modulate:a", 1.0, 0.28)
 
 	if is_ending:
 		victory_title.set("text", "HỒI SINH!")

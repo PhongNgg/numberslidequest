@@ -689,11 +689,12 @@ func get_surge_charges(mode: String = "") -> int:
 	return maxi(0, int(get_mode_progress(mode).get("surge_charges", 0)))
 
 
-func consume_surge_charge(mode: String = "") -> bool:
+func consume_surge_charge(amount: int = 1, mode: String = "") -> bool:
+	var cost := maxi(1, amount)
 	var mp := get_mode_progress(mode)
 	var c := maxi(0, int(mp.get("surge_charges", 0)))
-	if c <= 0:
+	if c < cost:
 		return false
-	mp["surge_charges"] = c - 1
+	mp["surge_charges"] = c - cost
 	save_game()
 	return true

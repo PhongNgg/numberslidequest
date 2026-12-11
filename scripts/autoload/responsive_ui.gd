@@ -292,7 +292,7 @@ func _walk_and_adapt_text(node: Node, fscale: float) -> void:
 		var base_fs: int = int(lbl.get_meta("_base_font_size"))
 		var is_display_title := lbl.name in ["StoryTitle", "EndingTitle", "HintCountLabel"]
 		var is_ribbon_title := lbl.name in ["ChapterLabel", "TitleLabel", "Title", "GuideTitle", "SpeakerLabel"]
-		var is_toggle_lbl := (lbl.name == "Label" and lbl.get_parent() != null and lbl.get_parent().name == "Content")
+		var is_toggle_lbl := (lbl.name.begins_with("Label") and lbl.get_parent() != null and lbl.get_parent().name == "Content")
 		var is_title := is_display_title or is_ribbon_title or base_fs >= 36
 		if lbl.label_settings == null:
 			if is_display_title:

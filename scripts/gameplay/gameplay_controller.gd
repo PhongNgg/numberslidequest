@@ -51,7 +51,8 @@ const KORO_LAYOUT_EPSILON_PX: float = 0.5     # Minimum Y/size delta required to
 const MAX_HUD_LAYOUT_RETRIES: int = 4         # Max deferred frames to wait for HUD control rects to settle
 const LOW_MOVES_WARNING_THRESHOLD: int = 5    # Switch move counter to urgent warning color
 const NEAR_MISS_MAX_MANHATTAN: int = 8        # Board Manhattan distance threshold considered a Near-Miss
-const REVIVE_SURGE_EXTRA_MOVES: int = 10      # Extra moves granted when spending 1 surge charge
+const REVIVE_SURGE_COST: int = 3              # Energy cost to revive for extra moves
+const REVIVE_SURGE_EXTRA_MOVES: int = 10      # Extra moves granted when spending REVIVE_SURGE_COST energy
 const MAX_REVIVES_PER_ATTEMPT: int = 2        # Cap revives per attempt so move-limit tension stays meaningful
 const REWARD_ICON_SIZE_PX: float = 68.0       # Uniform icon size inside the gold reward plaque
 const REWARD_CHIP_SEPARATION_PX: int = 10     # Spacing between reward icon and its "+N" count
@@ -283,9 +284,8 @@ func _setup_revive_controls() -> void:
 	_revive_box.add_theme_constant_override("separation", 16)
 	_revive_box.visible = false
 
-	_revive_surge_btn = _create_revive_button(
-		"⚡ NĂNG LƯỢNG (+%d LƯỢT)" % REVIVE_SURGE_EXTRA_MOVES
-	)
+	_revive_surge_btn = _create_revive_button("")
+	_populate_revive_surge_button_content(_revive_surge_btn)
 	_revive_surge_btn.pressed.connect(_on_revive_surge_pressed)
 	_revive_box.add_child(_revive_surge_btn)
 
@@ -338,6 +338,55 @@ func _create_revive_button(label_text: String) -> Button:
 		btn.add_theme_stylebox_override("pressed", pressed_sb)
 		btn.add_theme_stylebox_override("disabled", disabled_sb)
 	return btn
+
+
+func _populate_revive_surge_button_content(btn: Button) -> void:
+	var content := HBoxContainer.new()
+	content.name = "Content"
+	content.set_anchors_preset(Control.PRESET_FULL_RECT)
+	content.offset_left = 28.0
+	content.offset_top = 10.0
+	content.offset_right = -28.0
+	content.offset_bottom = -14.0
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation", 8)
+
+	var cost_lbl := Label.new()
+	cost_lbl.name = "Label"
+	cost_lbl.text = str(REVIVE_SURGE_COST)
+	cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cost_lbl.add_theme_font_size_override("font_size", 32)
+	cost_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56, 1.0))
+	cost_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.14, 0.32, 1.0))
+	cost_lbl.add_theme_constant_override("outline_size", 6)
+	content.add_child(cost_lbl)
+
+	var icon_ctrl: Control
+	if _reward_energy_tex != null:
+		var tr := TextureRect.new()
+		tr.texture = _reward_energy_tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_ctrl = tr
+	else:
+		icon_ctrl = RewardEnergyIcon.new()
+	icon_ctrl.custom_minimum_size = Vector2(46.0, 46.0)
+	icon_ctrl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(icon_ctrl)
+
+	var moves_lbl := Label.new()
+	moves_lbl.name = "LabelMoves"
+	moves_lbl.text = "•  +%d LƯỢT" % REVIVE_SURGE_EXTRA_MOVES
+	moves_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	moves_lbl.add_theme_font_size_override("font_size", 30)
+	moves_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	moves_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.14, 0.32, 1.0))
+	moves_lbl.add_theme_constant_override("outline_size", 6)
+	content.add_child(moves_lbl)
+
+	btn.add_child(content)
 
 
 func _setup_koro_contact_shadow() -> void:
@@ -1276,9 +1325,8 @@ func _on_board_failed() -> void:
 		if can_revive:
 			var surges := GameState.get_surge_charges()
 			if _revive_surge_btn != null:
-				_revive_surge_btn.visible = surges > 0
+				_revive_surge_btn.visible = surges >= REVIVE_SURGE_COST
 				_revive_surge_btn.disabled = false
-				_revive_surge_btn.text = "⚡ NĂNG LƯỢNG (+%d LƯỢT) [Còn %d]" % [REVIVE_SURGE_EXTRA_MOVES, surges]
 			if _revive_ad_btn != null:
 				_revive_ad_btn.visible = true
 				_revive_ad_btn.disabled = false
@@ -1290,7 +1338,7 @@ func _on_board_failed() -> void:
 func _on_revive_surge_pressed() -> void:
 	if _revives_used >= MAX_REVIVES_PER_ATTEMPT:
 		return
-	if not GameState.consume_surge_charge():
+	if not GameState.consume_surge_charge(REVIVE_SURGE_COST):
 		if _revive_surge_btn != null:
 			_revive_surge_btn.visible = false
 		return
@@ -1299,7 +1347,7 @@ func _on_revive_surge_pressed() -> void:
 	victory_panel.visible = false
 	if _revive_box != null:
 		_revive_box.visible = false
-	_log_telemetry("surge_revive_used", {"extra_moves": REVIVE_SURGE_EXTRA_MOVES, "revives_used": _revives_used})
+	_log_telemetry("surge_revive_used", {"cost": REVIVE_SURGE_COST, "extra_moves": REVIVE_SURGE_EXTRA_MOVES, "revives_used": _revives_used})
 	board.grant_extra_moves(REVIVE_SURGE_EXTRA_MOVES)
 
 

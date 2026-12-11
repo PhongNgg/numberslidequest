@@ -105,6 +105,11 @@ func _init() -> void:
 	_assert_eq(gs.get_surge_charges("hard"), surges_before + 6, "hard mode surge untouched by easy add")
 	_assert_true(gs.consume_surge_charge(), "consume surge in easy succeeds")
 	_assert_eq(gs.get_surge_charges("easy"), 2, "easy mode surge decremented to 2")
+	_assert_true(not gs.consume_surge_charge(3), "consume 3 surges fails when only 2 left")
+	_assert_eq(gs.get_surge_charges("easy"), 2, "easy mode surge unchanged after failed multi-consume")
+	gs.add_surge_charges(2)
+	_assert_true(gs.consume_surge_charge(3), "consume 3 surges succeeds when 4 available")
+	_assert_eq(gs.get_surge_charges("easy"), 1, "easy mode surge decremented by 3 to 1")
 	_assert_eq(gs.get_surge_charges("hard"), surges_before + 6, "hard mode surge untouched by easy consume")
 	gs.free()
 

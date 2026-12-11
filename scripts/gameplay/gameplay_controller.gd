@@ -49,9 +49,47 @@ const BOARD_5X5_BOTTOM_GAP_PX: float = 30.0   # 24-36px clearance above BottomDo
 const BOARD_STD_BOTTOM_GAP_PX: float = 34.0   # Clearance above BottomDock for 3x3 & 4x4 boards
 const KORO_LAYOUT_EPSILON_PX: float = 0.5     # Minimum Y/size delta required to restart Koro idle bob tween
 const MAX_HUD_LAYOUT_RETRIES: int = 4         # Max deferred frames to wait for HUD control rects to settle
+const LOW_MOVES_WARNING_THRESHOLD: int = 5    # Switch move counter to urgent warning color
+const NEAR_MISS_MAX_MANHATTAN: int = 8        # Board Manhattan distance threshold considered a Near-Miss
+const REVIVE_SURGE_EXTRA_MOVES: int = 10      # Extra moves granted when spending 1 surge charge
+const MAX_REVIVES_PER_ATTEMPT: int = 2        # Cap revives per attempt so move-limit tension stays meaningful
+
+const MECHANIC_COLOR_DEFAULT: Color = Color(1.0, 0.96, 0.82, 0.96)
+const MECHANIC_COLOR_WARN: Color = Color(1.0, 0.42, 0.28, 1.0)
+
+const TIER_BADGE_STYLES: Dictionary = {
+	"hard": {
+		"label": "🔥 MÀN KHÓ",
+		"bg": Color(0.76, 0.34, 0.08, 0.94),
+		"border": Color(1.0, 0.82, 0.32, 1.0),
+		"text": Color(1.0, 0.96, 0.84, 1.0),
+	},
+	"super_hard": {
+		"label": "⚡ SIÊU KHÓ",
+		"bg": Color(0.76, 0.14, 0.18, 0.95),
+		"border": Color(1.0, 0.72, 0.24, 1.0),
+		"text": Color(1.0, 0.96, 0.88, 1.0),
+	},
+	"ultra_hard": {
+		"label": "👑 CỰC KHÓ",
+		"bg": Color(0.36, 0.10, 0.54, 0.96),
+		"border": Color(1.0, 0.84, 0.30, 1.0),
+		"text": Color(1.0, 0.95, 0.78, 1.0),
+	},
+}
 
 var _koro_metrics: KoroSpriteMetrics = null
 var _hud_layout_retries: int = 0
+var _tier_badge: PanelContainer = null
+var _tier_badge_label: Label = null
+var _revive_box: VBoxContainer = null
+var _revive_ad_btn: Button = null
+var _revive_surge_btn: Button = null
+var _revives_used: int = 0
+var _is_fail_modal: bool = false
+var _current_tier: String = "normal"
+var _current_attempts: int = 1
+var _used_auto_solve: bool = false
 
 var _koro_idle_tex: Texture2D
 var _koro_cheer_tex: Texture2D
@@ -90,6 +128,8 @@ func _ready() -> void:
 	_sound_on_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_on.webp")
 	_sound_off_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_off.webp")
 	_setup_koro_contact_shadow()
+	_setup_tier_badge()
+	_setup_revive_controls()
 
 	_on_viewport_resized()
 	get_viewport().size_changed.connect(_on_viewport_resized)
@@ -103,6 +143,7 @@ func _ready() -> void:
 	board.status_toast.connect(_on_status_toast)
 	board.board_layout_changed.connect(_on_board_layout_changed)
 	AdService.rewarded_ad_completed.connect(_on_ad_reward_received)
+	AdService.rewarded_revive_completed.connect(_on_ad_revive_received)
 	AdService.rewarded_ad_failed.connect(_on_ad_failed)
 	AdService.rewarded_ad_dismissed.connect(_on_ad_dismissed)
 
@@ -119,10 +160,134 @@ func _exit_tree() -> void:
 	if AdService != null:
 		if AdService.rewarded_ad_completed.is_connected(_on_ad_reward_received):
 			AdService.rewarded_ad_completed.disconnect(_on_ad_reward_received)
+		if AdService.rewarded_revive_completed.is_connected(_on_ad_revive_received):
+			AdService.rewarded_revive_completed.disconnect(_on_ad_revive_received)
 		if AdService.rewarded_ad_failed.is_connected(_on_ad_failed):
 			AdService.rewarded_ad_failed.disconnect(_on_ad_failed)
 		if AdService.rewarded_ad_dismissed.is_connected(_on_ad_dismissed):
 			AdService.rewarded_ad_dismissed.disconnect(_on_ad_dismissed)
+
+
+func _setup_tier_badge() -> void:
+	if key_energy_row == null:
+		return
+	var root_vbox := key_energy_row.get_parent()
+	if root_vbox == null:
+		return
+	_tier_badge = PanelContainer.new()
+	_tier_badge.name = "DifficultyTierBadge"
+	_tier_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_tier_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tier_badge.visible = false
+
+	_tier_badge_label = Label.new()
+	_tier_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tier_badge_label.add_theme_font_size_override("font_size", 24)
+	_tier_badge_label.add_theme_constant_override("outline_size", 5)
+	_tier_badge_label.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.02, 0.95))
+	_tier_badge.add_child(_tier_badge_label)
+
+	root_vbox.add_child(_tier_badge)
+	var key_idx := key_energy_row.get_index()
+	root_vbox.move_child(_tier_badge, key_idx + 1)
+
+
+func _update_tier_badge(tier: String) -> void:
+	_current_tier = tier
+	if _tier_badge == null or _tier_badge_label == null:
+		return
+	if not TIER_BADGE_STYLES.has(tier):
+		_tier_badge.visible = false
+		return
+	var cfg: Dictionary = TIER_BADGE_STYLES[tier]
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = cfg["bg"]
+	sb.border_color = cfg["border"]
+	sb.border_width_left = 3
+	sb.border_width_top = 3
+	sb.border_width_right = 3
+	sb.border_width_bottom = 4
+	sb.corner_radius_top_left = 18
+	sb.corner_radius_top_right = 18
+	sb.corner_radius_bottom_right = 18
+	sb.corner_radius_bottom_left = 18
+	sb.content_margin_left = 22.0
+	sb.content_margin_top = 5.0
+	sb.content_margin_right = 22.0
+	sb.content_margin_bottom = 5.0
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 6
+	_tier_badge.add_theme_stylebox_override("panel", sb)
+	_tier_badge_label.text = str(cfg["label"])
+	_tier_badge_label.add_theme_color_override("font_color", cfg["text"])
+	_tier_badge.visible = true
+
+
+func _setup_revive_controls() -> void:
+	if next_btn == null:
+		return
+	var vbox := next_btn.get_parent()
+	if vbox == null:
+		return
+	_revive_box = VBoxContainer.new()
+	_revive_box.name = "ReviveActionsBox"
+	_revive_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_revive_box.add_theme_constant_override("separation", 12)
+	_revive_box.visible = false
+
+	_revive_surge_btn = _create_revive_button(
+		"⚡ NĂNG LƯỢNG (+%d LƯỢT)" % REVIVE_SURGE_EXTRA_MOVES,
+		Color(0.18, 0.44, 0.86, 0.96),
+		Color(0.56, 0.88, 1.0, 1.0)
+	)
+	_revive_surge_btn.pressed.connect(_on_revive_surge_pressed)
+	_revive_box.add_child(_revive_surge_btn)
+
+	_revive_ad_btn = _create_revive_button(
+		"🎬 XEM QUẢNG CÁO (+%d LƯỢT)" % AdService.REWARD_REVIVE_MOVES_PER_AD,
+		Color(0.84, 0.42, 0.08, 0.96),
+		Color(1.0, 0.88, 0.42, 1.0)
+	)
+	_revive_ad_btn.pressed.connect(_on_revive_ad_pressed)
+	_revive_box.add_child(_revive_ad_btn)
+
+	vbox.add_child(_revive_box)
+	vbox.move_child(_revive_box, next_btn.get_index())
+
+
+func _create_revive_button(label_text: String, bg_col: Color, border_col: Color) -> Button:
+	var btn := Button.new()
+	btn.text = label_text
+	btn.custom_minimum_size = Vector2(470, 92)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn.add_theme_font_size_override("font_size", 28)
+	btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	btn.add_theme_color_override("font_outline_color", Color(0.12, 0.06, 0.02, 0.95))
+	btn.add_theme_constant_override("outline_size", 6)
+
+	var normal_sb := StyleBoxFlat.new()
+	normal_sb.bg_color = bg_col
+	normal_sb.border_color = border_col
+	normal_sb.border_width_left = 3
+	normal_sb.border_width_top = 3
+	normal_sb.border_width_right = 3
+	normal_sb.border_width_bottom = 5
+	normal_sb.corner_radius_top_left = 26
+	normal_sb.corner_radius_top_right = 26
+	normal_sb.corner_radius_bottom_right = 26
+	normal_sb.corner_radius_bottom_left = 26
+	normal_sb.content_margin_left = 20.0
+	normal_sb.content_margin_top = 10.0
+	normal_sb.content_margin_right = 20.0
+	normal_sb.content_margin_bottom = 12.0
+
+	var pressed_sb := normal_sb.duplicate() as StyleBoxFlat
+	pressed_sb.bg_color = bg_col.darkened(0.18)
+
+	btn.add_theme_stylebox_override("normal", normal_sb)
+	btn.add_theme_stylebox_override("hover", normal_sb)
+	btn.add_theme_stylebox_override("pressed", pressed_sb)
+	return btn
 
 
 func _setup_koro_contact_shadow() -> void:
@@ -240,6 +405,8 @@ func _get_hud_vertical_bounds(vp_size: Vector2) -> Dictionary:
 	var dock_ready := bottom_dock != null and bottom_dock.size.y > 0.0
 	if key_ready and dock_ready:
 		var live_key_bottom := key_energy_row.get_global_rect().end.y
+		if _tier_badge != null and _tier_badge.visible and _tier_badge.size.y > 0.0:
+			live_key_bottom = maxf(live_key_bottom, _tier_badge.get_global_rect().end.y)
 		var live_dock_top := bottom_dock.get_global_rect().position.y
 		if live_key_bottom > top_pad and live_dock_top > live_key_bottom and live_dock_top <= vp_size.y:
 			return {
@@ -457,6 +624,11 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 	victory_card.visible = true
 	celebration_fx.stop_and_hide()
 	ad_hint_overlay.visible = false
+	if _revive_box != null:
+		_revive_box.visible = false
+	_revives_used = 0
+	_is_fail_modal = false
+	_used_auto_solve = false
 	_pending_ending = false
 	_pending_planet_map = false
 
@@ -472,6 +644,7 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 	# Planet name ONLY (big curved ribbon title, no chapter/level numbers)
 	chapter_label.set("text", str(meta["name"]).to_upper())
 	mechanic_label.text = ""
+	mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_DEFAULT)
 	_apply_planet_hud_theme(meta)
 	_update_key_energy_bar(planet_id)
 	_refresh_hint_button()
@@ -487,6 +660,13 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 		bg_rect.texture = _bg_cache[bg_path]
 
 	var lvl_data := GameState.get_level_data(planet_id, level_num)
+	_update_tier_badge(str(lvl_data.get("tier", "normal")))
+	_current_attempts = GameState.record_level_attempt(planet_id, level_num, false)
+	_log_telemetry("level_start", {
+		"attempt": _current_attempts,
+		"par_moves": int(lvl_data.get("par_moves", 0)),
+		"move_limit": int(lvl_data.get("modifiers", {}).get("move_limit", 0)),
+	})
 	board.load_level(planet_id, lvl_data, animate)
 	_request_layout()
 
@@ -639,7 +819,12 @@ func _start_koro_idle_bob() -> void:
 
 func _on_move_made(_moves: int, remaining_limit: int) -> void:
 	if remaining_limit >= 0 and not is_auto_solving:
-		mechanic_label.text = "Còn %d lượt trước khi dung nham tràn!" % remaining_limit
+		if remaining_limit <= LOW_MOVES_WARNING_THRESHOLD:
+			mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_WARN)
+			mechanic_label.text = "⚠ Chỉ còn %d lượt đi!" % remaining_limit
+		else:
+			mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_DEFAULT)
+			mechanic_label.text = "Còn %d lượt trước khi dung nham tràn!" % remaining_limit
 
 
 func _on_player_slid(tile_pos: Vector2i, chain_len: int) -> void:
@@ -654,24 +839,76 @@ func _on_status_toast(msg: String) -> void:
 	mechanic_label.text = msg
 
 
+func _log_telemetry(event_name: String, extra: Dictionary = {}) -> void:
+	var is_test := GameState.save_path == GameState.TEST_SAVE_PATH
+	var path := LevelTelemetry.resolve_log_path(is_test)
+	LevelTelemetry.log_event(
+		event_name,
+		GameState.get_difficulty(),
+		GameState.current_planet_id,
+		GameState.current_level_num,
+		_current_tier,
+		extra,
+		path
+	)
+
+
+func _format_star_string(stars: int) -> String:
+	var out := ""
+	for i in range(3):
+		out += "★" if i < stars else "☆"
+	return out
+
+
+func _format_reward_summary(result: Dictionary) -> String:
+	var parts: Array[String] = []
+	var rh := int(result.get("reward_hints", 0))
+	var rs := int(result.get("reward_surges", 0))
+	if rh > 0:
+		parts.append("+%d Gợi ý" % rh)
+	if rs > 0:
+		parts.append("+%d Năng lượng" % rs)
+	return ", ".join(parts)
+
+
 func _on_board_solved(moves: int) -> void:
+	var solved_by_auto := _used_auto_solve
 	is_auto_solving = false
 	board.is_auto_solving = false
+	_is_fail_modal = false
+	if _revive_box != null:
+		_revive_box.visible = false
 	cached_hint_path.clear()
 	_set_action_buttons_disabled(false)
 
-	var result := GameState.complete_level(GameState.current_planet_id, GameState.current_level_num)
+	var result := GameState.complete_level(GameState.current_planet_id, GameState.current_level_num, moves)
 	var meta := GameState.get_planet_meta(GameState.current_planet_id)
 	_update_key_energy_bar(GameState.current_planet_id)
 	_refresh_hint_button()
+
+	_log_telemetry("level_complete", {
+		"moves": moves,
+		"par_moves": board.par_moves,
+		"attempts": int(result.get("attempts", _current_attempts)),
+		"stars": int(result.get("stars", 3)),
+		"auto_solved": solved_by_auto,
+		"revives_used": _revives_used,
+	})
 
 	var is_ending := bool(result["triggered_ending"])
 	var is_planet_finished := bool(result["is_planet_finished"])
 	var accent: Color = meta.get("accent", Color(1.0, 0.86, 0.38))
 	AudioManager.play_sfx("star", 1.16, -3.0)
 
+	var rew_txt := _format_reward_summary(result)
+	var stars_txt := _format_star_string(int(result.get("stars", 3)))
+	var attempts_n := int(result.get("attempts", _current_attempts))
+
 	# Normal level clear (not chapter finale): Koro leaps off the board rim & blooms big at screen center, then auto-advances!
 	if not is_planet_finished and not is_ending:
+		if not rew_txt.is_empty():
+			mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_DEFAULT)
+			mechanic_label.text = "%s • Thưởng: %s (Lần thử #%d)" % [stars_txt, rew_txt, attempts_n]
 		_play_quick_level_celebration_and_advance(accent)
 		return
 
@@ -698,8 +935,13 @@ func _on_board_solved(moves: int) -> void:
 	else:
 		victory_title.set("text", "CHIẾN THẮNG!")
 	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, Vector2(636.0, 196.0))
-	victory_stats.visible = false
-	victory_stats.text = ""
+	var best_m := int(result.get("best_moves", moves))
+	var stat_line := "%s  •  %d lượt (Kỷ lục: %d)  •  Lần thử #%d" % [stars_txt, moves, best_m, attempts_n]
+	if not rew_txt.is_empty():
+		stat_line += "\nThưởng: " + rew_txt
+	victory_stats.visible = true
+	victory_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	victory_stats.text = stat_line
 
 	if is_ending:
 		AudioManager.play_sfx("key", 1.0, -1.0)
@@ -819,16 +1061,78 @@ func _on_board_failed() -> void:
 		return
 	cached_hint_path.clear()
 	celebration_fx.stop_and_hide()
+	_is_fail_modal = true
 	victory_panel.color = Color(0.02, 0.04, 0.09, 0.76)
 	victory_card.visible = true
 	victory_card.scale = Vector2.ONE
-	victory_title.set("text", "HẾT LƯỢT ĐI!")
+	var remaining_md := board.get_current_manhattan()
+	var is_near_miss := remaining_md <= NEAR_MISS_MAX_MANHATTAN
+	GameState.save_game()
+	_log_telemetry("level_fail_limit", {
+		"moves": board.moves_count,
+		"move_limit": board.move_limit,
+		"remaining_md": remaining_md,
+		"near_miss": is_near_miss,
+		"attempt": _current_attempts,
+	})
+	victory_title.set("text", "SUÝT THẮNG!" if is_near_miss else "HẾT LƯỢT ĐI!")
 	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, Vector2(636.0, 196.0))
-	victory_stats.text = "Dung nham quá nhiệt — thử lại nhé!"
+	victory_stats.visible = true
+	victory_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if is_near_miss:
+		victory_stats.text = "Chỉ còn vài bước nữa là về đích! Hồi sinh ngay để hoàn thành màn này?"
+	else:
+		victory_stats.text = "Dung nham quá nhiệt — nhận thêm lượt hoặc thử lại nhé!"
 	key_reward_box.visible = false
+	if _revive_box != null:
+		var can_revive := _revives_used < MAX_REVIVES_PER_ATTEMPT
+		_revive_box.visible = can_revive
+		if can_revive:
+			var surges := GameState.get_surge_charges()
+			if _revive_surge_btn != null:
+				_revive_surge_btn.visible = surges > 0
+				_revive_surge_btn.disabled = false
+				_revive_surge_btn.text = "⚡ NĂNG LƯỢNG (+%d LƯỢT) [Còn %d]" % [REVIVE_SURGE_EXTRA_MOVES, surges]
+			if _revive_ad_btn != null:
+				_revive_ad_btn.visible = true
+				_revive_ad_btn.disabled = false
 	next_btn.text = "CHƠI LẠI"
 	victory_panel.visible = true
 	call_deferred("_fit_victory_title")
+
+
+func _on_revive_surge_pressed() -> void:
+	if _revives_used >= MAX_REVIVES_PER_ATTEMPT:
+		return
+	if not GameState.consume_surge_charge():
+		if _revive_surge_btn != null:
+			_revive_surge_btn.visible = false
+		return
+	_revives_used += 1
+	_is_fail_modal = false
+	victory_panel.visible = false
+	if _revive_box != null:
+		_revive_box.visible = false
+	_log_telemetry("surge_revive_used", {"extra_moves": REVIVE_SURGE_EXTRA_MOVES, "revives_used": _revives_used})
+	board.grant_extra_moves(REVIVE_SURGE_EXTRA_MOVES)
+
+
+func _on_revive_ad_pressed() -> void:
+	if _revives_used >= MAX_REVIVES_PER_ATTEMPT:
+		return
+	if _revive_ad_btn != null:
+		_revive_ad_btn.disabled = true
+	AdService.request_rewarded_revive()
+
+
+func _on_ad_revive_received(extra_moves: int) -> void:
+	_revives_used += 1
+	_is_fail_modal = false
+	victory_panel.visible = false
+	if _revive_box != null:
+		_revive_box.visible = false
+	_log_telemetry("ad_revive_used", {"extra_moves": extra_moves, "revives_used": _revives_used})
+	board.grant_extra_moves(extra_moves)
 
 
 func _on_hint_pressed() -> void:
@@ -843,6 +1147,7 @@ func _on_hint_pressed() -> void:
 		cached_hint_path = board.compute_solution_path()
 	if not cached_hint_path.is_empty() and board.highlight_tile_at(cached_hint_path[0], true):
 		GameState.consume_hint()
+		_log_telemetry("hint_used", {"moves": board.moves_count})
 		_refresh_hint_button()
 
 
@@ -864,6 +1169,7 @@ func _on_auto_solve_pressed() -> void:
 func start_auto_solve() -> void:
 	if is_auto_solving or not board.input_enabled:
 		return
+	_used_auto_solve = true
 	is_auto_solving = true
 	board.is_auto_solving = true
 	board.input_enabled = false
@@ -905,15 +1211,23 @@ func _on_ad_reward_received(reward_hints: int) -> void:
 
 func _on_ad_failed(reason: String) -> void:
 	ad_hint_overlay.visible = false
-	if reason == "timeout":
-		mechanic_label.text = "Quảng cáo phản hồi quá lâu, vui lòng thử lại!"
+	if _revive_ad_btn != null:
+		_revive_ad_btn.disabled = false
+	var msg := "Quảng cáo phản hồi quá lâu, vui lòng thử lại!" if reason == "timeout" else "Không tải được quảng cáo, vui lòng thử lại sau!"
+	if _is_fail_modal and victory_panel.visible:
+		victory_stats.text = msg
 	else:
-		mechanic_label.text = "Không tải được quảng cáo, vui lòng thử lại sau!"
+		mechanic_label.text = msg
 
 
 func _on_ad_dismissed() -> void:
 	ad_hint_overlay.visible = false
-	mechanic_label.text = "Bạn cần xem hết quảng cáo để nhận lượt Gợi ý."
+	if _revive_ad_btn != null:
+		_revive_ad_btn.disabled = false
+	if _is_fail_modal and victory_panel.visible:
+		victory_stats.text = "Bạn cần xem hết quảng cáo để nhận thêm lượt đi."
+	else:
+		mechanic_label.text = "Bạn cần xem hết quảng cáo để nhận lượt Gợi ý."
 
 
 func _on_close_ad_modal_pressed() -> void:
@@ -933,6 +1247,7 @@ func _on_reset_pressed() -> void:
 		return
 	if _show_hud_guide_if_first_time("hud_reset"):
 		return
+	_log_telemetry("level_reset", {"moves": board.moves_count, "attempt": _current_attempts})
 	cached_hint_path.clear()
 	_start_level(GameState.current_planet_id, GameState.current_level_num, true)
 
@@ -957,7 +1272,8 @@ func _on_next_btn_pressed() -> void:
 			_start_level(next_planet, 1, true)
 		else:
 			SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
-	elif victory_title.text == "HẾT LƯỢT ĐI!":
+	elif _is_fail_modal:
+		_is_fail_modal = false
 		_start_level(GameState.current_planet_id, GameState.current_level_num, true)
 	else:
 		var next_lv := GameState.current_level_num + 1

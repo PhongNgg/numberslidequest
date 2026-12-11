@@ -604,6 +604,31 @@ func _to_board_values() -> PackedInt32Array:
 	return vals
 
 
+func get_current_manhattan() -> int:
+	var md := 0
+	for i in range(_grid.size()):
+		var tile := _grid[i] as Tile3D
+		if tile != null and not tile.is_obstacle and tile.tile_value > 0:
+			var tv: int = tile.tile_value
+			var tr: int = (tv - 1) / grid_size
+			var tc: int = (tv - 1) % grid_size
+			var r: int = i / grid_size
+			var c: int = i % grid_size
+			md += absi(tr - r) + absi(tc - c)
+	return md
+
+
+func grant_extra_moves(amount: int) -> void:
+	if amount <= 0 or move_limit <= 0:
+		return
+	move_limit += amount
+	input_enabled = true
+	AudioManager.play_sfx("star", 1.12, -3.0)
+	var remaining := maxi(0, move_limit - moves_count)
+	move_made.emit(moves_count, remaining)
+	status_toast.emit("+%d lượt đi! Tiếp tục chinh phục nào!" % amount)
+
+
 func _is_metal_unlock_satisfied(locked_tile: Tile3D, board_vals: PackedInt32Array = PackedInt32Array()) -> bool:
 	var vals := board_vals if not board_vals.is_empty() else _to_board_values()
 	return LockRules.is_unlock_satisfied(vals, grid_size, locked_tile.tile_value)

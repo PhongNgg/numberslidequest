@@ -1,0 +1,125 @@
+extends SceneTree
+
+## Unit tests for Playliner difficulty rewards, star rating, attempt history, and LevelTelemetry.
+## Run: godot4 --headless --path . -s res://tests/test_difficulty_system.gd
+
+const GameStateScript := preload("res://scripts/autoload/game_state.gd")
+const TelemetryScript := preload("res://scripts/debug/level_telemetry.gd")
+
+const TEST_SAVE := "user://test_difficulty_unit_save.json"
+const TEST_LOG := "user://test_difficulty_unit_telemetry.jsonl"
+
+var _passed: int = 0
+var _failed: int = 0
+
+
+func _assert_eq(actual, expected, name: String) -> void:
+	if actual == expected:
+		_passed += 1
+	else:
+		_failed += 1
+		printerr("[FAIL] %s: expected %s, got %s" % [name, str(expected), str(actual)])
+
+
+func _assert_true(cond: bool, name: String) -> void:
+	if cond:
+		_passed += 1
+	else:
+		_failed += 1
+		printerr("[FAIL] %s: condition was false" % name)
+
+
+func _cleanup_file(user_path: String) -> void:
+	if FileAccess.file_exists(user_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(user_path))
+
+
+func _init() -> void:
+	_cleanup_file(TEST_SAVE)
+	_cleanup_file(TEST_LOG)
+
+	# 1) Star rating calculation
+	_assert_eq(GameStateScript.compute_star_rating(20, 20), 3, "exact par is 3 stars")
+	_assert_eq(GameStateScript.compute_star_rating(23, 20), 3, "within 1.15x par is 3 stars")
+	_assert_eq(GameStateScript.compute_star_rating(24, 20), 2, "above 1.15x par is 2 stars")
+	_assert_eq(GameStateScript.compute_star_rating(32, 20), 2, "within 1.60x par is 2 stars")
+	_assert_eq(GameStateScript.compute_star_rating(33, 20), 1, "above 1.60x par is 1 star")
+
+	# 2) Tier reward scaling (Challenge > Normal on spike tiers)
+	var norm_n: Dictionary = GameStateScript.get_tier_reward("normal", "easy")
+	var hard_e: Dictionary = GameStateScript.get_tier_reward("hard", "easy")
+	var hard_h: Dictionary = GameStateScript.get_tier_reward("hard", "hard")
+	var sh_e: Dictionary = GameStateScript.get_tier_reward("super_hard", "easy")
+	var sh_h: Dictionary = GameStateScript.get_tier_reward("super_hard", "hard")
+	var uh_e: Dictionary = GameStateScript.get_tier_reward("ultra_hard", "easy")
+	var uh_h: Dictionary = GameStateScript.get_tier_reward("ultra_hard", "hard")
+	_assert_eq(int(norm_n["hints"]), 0, "normal tier gives 0 bonus hints")
+	_assert_true(int(hard_h["hints"]) > int(hard_e["hints"]), "challenge hard hints > normal hard hints")
+	_assert_true(int(sh_h["surges"]) > int(sh_e["surges"]), "challenge super_hard surges > normal super_hard surges")
+	_assert_true(int(uh_h["hints"]) > int(uh_e["hints"]), "challenge ultra_hard hints > normal ultra_hard hints")
+
+	# 3) GameState attempt history + first-clear-only rewards + Challenge 2x key reward
+	var gs = GameStateScript.new()
+	gs.set_save_path(TEST_SAVE)
+	gs._init_default_progress()
+	gs.set_difficulty("hard")
+
+	# Ch.1 Kim Lv 30 in Challenge is Boss + super_hard
+	var lvl30: Dictionary = gs.get_level_data("kim", 30)
+	_assert_eq(str(lvl30.get("tier", "")), "super_hard", "Challenge Kim Lv30 tier is super_hard")
+
+	var a1: int = gs.record_level_attempt("kim", 30, false)
+	var a2: int = gs.record_level_attempt("kim", 30, false)
+	_assert_eq(a1, 1, "first attempt count is 1")
+	_assert_eq(a2, 2, "second attempt count is 2")
+
+	var hints_before: int = gs.get_hints_remaining()
+	var surges_before: int = gs.get_surge_charges()
+	var res1: Dictionary = gs.complete_level("kim", 30, 22)
+	_assert_true(bool(res1["first_clear"]), "first clear flag true")
+	_assert_true(bool(res1["awarded_key"]), "boss awards chapter key")
+	# Challenge super_hard (3 hints, 2 surges) + Challenge chapter key (4 hints, 4 surges)
+	_assert_eq(int(res1["reward_hints"]), 7, "Challenge Kim Lv30 awards 3+4=7 hints")
+	_assert_eq(int(res1["reward_surges"]), 6, "Challenge Kim Lv30 awards 2+4=6 surges")
+	_assert_eq(gs.get_hints_remaining(), hints_before + 7, "hints balance updated")
+	_assert_eq(gs.get_surge_charges(), surges_before + 6, "surges balance updated")
+	_assert_eq(int(res1["best_moves"]), 22, "best_moves recorded")
+	_assert_eq(int(res1["attempts"]), 2, "attempts preserved in completion result")
+
+	# Replaying the same level must NOT re-grant rewards, but should update best_moves
+	var res2: Dictionary = gs.complete_level("kim", 30, 18)
+	_assert_true(not bool(res2["first_clear"]), "replay first_clear is false")
+	_assert_eq(int(res2["reward_hints"]), 0, "replay grants 0 hints")
+	_assert_eq(int(res2["reward_surges"]), 0, "replay grants 0 surges")
+	_assert_eq(int(res2["best_moves"]), 18, "replay improves best_moves")
+	var st30: Dictionary = gs.get_level_stats("kim", 30)
+	_assert_eq(int(st30["clears"]), 2, "clears count incremented to 2")
+	gs.free()
+
+	# 4) LevelTelemetry logging & blocker detection
+	for _i in range(12):
+		TelemetryScript.log_event("level_start", "hard", "hoa", 20, "super_hard", {}, TEST_LOG)
+	for _i in range(9):
+		TelemetryScript.log_event("level_fail_limit", "hard", "hoa", 20, "super_hard", {"remaining_md": 4}, TEST_LOG)
+	TelemetryScript.log_event("ad_revive_used", "hard", "hoa", 20, "super_hard", {"extra_moves": 8}, TEST_LOG)
+	TelemetryScript.log_event("level_complete", "hard", "hoa", 20, "super_hard", {"attempts": 12, "moves": 45}, TEST_LOG)
+
+	TelemetryScript.log_event("level_start", "easy", "kim", 1, "normal", {}, TEST_LOG)
+	TelemetryScript.log_event("level_complete", "easy", "kim", 1, "normal", {"attempts": 1, "moves": 2}, TEST_LOG)
+
+	var report: Dictionary = TelemetryScript.compute_blocker_report(TEST_LOG, 10.0)
+	var blockers: Array = report["blockers"]
+	_assert_eq(blockers.size(), 1, "exactly 1 blocker level detected")
+	if blockers.size() == 1:
+		var blk: Dictionary = blockers[0]
+		_assert_eq(str(blk["planet"]), "hoa", "blocker planet is hoa")
+		_assert_eq(int(blk["level"]), 20, "blocker level is 20")
+		_assert_eq(float(blk["avg_attempts"]), 12.0, "blocker avg_attempts is 12.0")
+		_assert_eq(float(blk["avg_fail_md"]), 4.0, "blocker avg_fail_md is 4.0")
+		_assert_eq(int(blk["revives"]), 1, "blocker revives count is 1")
+
+	_cleanup_file(TEST_SAVE)
+	_cleanup_file(TEST_LOG)
+
+	print("DifficultySystem unit tests: %d passed, %d failed" % [_passed, _failed])
+	quit(0 if _failed == 0 else 1)

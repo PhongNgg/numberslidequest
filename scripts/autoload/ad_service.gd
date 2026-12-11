@@ -1,23 +1,40 @@
 extends Node
 
 signal rewarded_ad_completed(reward_hints: int)
+signal rewarded_revive_completed(extra_moves: int)
 signal rewarded_ad_failed(reason: String)
 signal rewarded_ad_dismissed()
+
+enum AdRewardKind {
+	HINTS,
+	REVIVE_MOVES,
+}
 
 # Placeholder hook for future AdMob / Google Play Ads integration.
 # Connect real SDK callbacks to on_sdk_reward_earned / on_sdk_ad_failed / on_sdk_ad_dismissed.
 const REWARD_HINTS_PER_AD: int = 3
+const REWARD_REVIVE_MOVES_PER_AD: int = 8
 const DEV_SIM_AD_DELAY_SEC: float = 0.35
 const AD_TIMEOUT_SEC: float = 45.0
 
 var _ad_in_progress: bool = false
 var _ad_gen: int = 0
+var _active_reward_kind: AdRewardKind = AdRewardKind.HINTS
 
 
 func request_rewarded_hints() -> void:
+	_start_rewarded_ad(AdRewardKind.HINTS)
+
+
+func request_rewarded_revive() -> void:
+	_start_rewarded_ad(AdRewardKind.REVIVE_MOVES)
+
+
+func _start_rewarded_ad(kind: AdRewardKind) -> void:
 	if _ad_in_progress:
 		return
 	_ad_in_progress = true
+	_active_reward_kind = kind
 	_ad_gen += 1
 	var my_gen := _ad_gen
 	# Pause game audio while fullscreen ad plays (Android audio focus safety)
@@ -59,8 +76,11 @@ func _finish_ad(granted: bool, fail_reason: String = "") -> void:
 	_ad_in_progress = false
 	AudioManager.set_ad_audio_paused(false)
 	if granted:
-		GameState.add_hints(REWARD_HINTS_PER_AD)
-		rewarded_ad_completed.emit(REWARD_HINTS_PER_AD)
+		if _active_reward_kind == AdRewardKind.REVIVE_MOVES:
+			rewarded_revive_completed.emit(REWARD_REVIVE_MOVES_PER_AD)
+		else:
+			GameState.add_hints(REWARD_HINTS_PER_AD)
+			rewarded_ad_completed.emit(REWARD_HINTS_PER_AD)
 	elif not fail_reason.is_empty():
 		rewarded_ad_failed.emit(fail_reason)
 	else:

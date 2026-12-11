@@ -12,6 +12,28 @@ const LEVELS_PATHS: Dictionary = {
 
 const PLANET_ORDER: Array[String] = ["kim", "moc", "thuy", "hoa", "tho", "trai_dat"]
 
+# Playliner-scaled first-clear rewards by mode & difficulty tier (Challenge yields ~2x Normal)
+const TIER_REWARDS: Dictionary = {
+	"easy": {
+		"hard": {"hints": 1, "surges": 0},
+		"super_hard": {"hints": 2, "surges": 1},
+		"ultra_hard": {"hints": 3, "surges": 2},
+	},
+	"hard": {
+		"hard": {"hints": 2, "surges": 0},
+		"super_hard": {"hints": 3, "surges": 2},
+		"ultra_hard": {"hints": 5, "surges": 3},
+	},
+}
+
+const CHAPTER_KEY_REWARDS: Dictionary = {
+	"easy": {"hints": 2, "surges": 2},
+	"hard": {"hints": 4, "surges": 4},
+}
+
+const STAR_3_PAR_RATIO: float = 1.15
+const STAR_2_PAR_RATIO: float = 1.60
+
 const PLANET_META: Dictionary = {
 	"kim": {
 		"chapter": 1,
@@ -133,10 +155,9 @@ const PLANET_META: Dictionary = {
 		"ribbon_arch_ratio": 0.0,
 		"name": "Hành tinh Hỏa",
 		"subtitle": "Lò luyện dung nham rực cháy",
-		"mechanic_desc": "Bàn cờ 4×4 trên lò dung nham — trượt cả dãy khối thông minh để xếp nhanh",
+		"mechanic_desc": "Lò dung nham giới hạn số lượt đi — tính toán từng bước trượt khéo léo",
 		"guide_title": "HƯỚNG DẪN — HÀNH TINH HỎA",
-		"guide_body": "[color=#FFE699][b]Bàn cờ 4×4:[/b][/color] Xếp các số từ [b]1 đến 15[/b] theo đúng thứ tự — không giới hạn lượt đi!
-[color=#80E8FF][b]Mẹo giải nhanh:[/b][/color] Hãy xếp gọn [b]hàng trên cùng[/b] trước, sau đó xếp [b]cột bên trái[/b], phần còn lại sẽ rất dễ hoàn thành.",
+		"guide_body": "[color=#FFE699][b]Bàn cờ 4×4 (Giới hạn lượt):[/b][/color] Xếp số [b]1 đến 15[/b] trước khi hết lượt dung nham!\n[color=#80E8FF][b]Mẹo giải nhanh:[/b][/color] Xếp gọn [b]hàng trên cùng[/b] trước rồi đến [b]cột bên trái[/b]. Nếu suýt thắng khi hết lượt, bạn có thể dùng [b]Năng lượng[/b] hoặc xem gợi ý để nhận thêm lượt!",
 		"key_name": "Chìa Khóa Hành Tinh Hỏa",
 		"frame_color": Color(0.26, 0.22, 0.24),
 		"tray_color": Color(0.18, 0.06, 0.04),
@@ -248,6 +269,7 @@ static func _make_default_mode_progress() -> Dictionary:
 		"unlocked_planet_index": 0,
 		"keys_collected": [],
 		"completed_levels": {},
+		"level_stats": {},
 		"life_restored": false,
 		"highest_level": {
 			"kim": 1, "moc": 1, "thuy": 1, "hoa": 1, "tho": 1, "trai_dat": 1
@@ -453,6 +475,62 @@ func add_hints(amount: int) -> void:
 	save_game()
 
 
+func add_surge_charges(amount: int) -> void:
+	progress["surge_charges"] = get_surge_charges() + max(0, amount)
+	save_game()
+
+
+static func compute_star_rating(moves: int, par_moves: int) -> int:
+	if moves <= 0 or par_moves <= 0:
+		return 3
+	if moves <= int(ceil(float(par_moves) * STAR_3_PAR_RATIO)):
+		return 3
+	if moves <= int(ceil(float(par_moves) * STAR_2_PAR_RATIO)):
+		return 2
+	return 1
+
+
+static func get_tier_reward(tier: String, mode: String = DIFFICULTY_EASY) -> Dictionary:
+	var bucket: Dictionary = TIER_REWARDS.get(mode, TIER_REWARDS[DIFFICULTY_EASY])
+	var raw: Dictionary = bucket.get(tier, {})
+	return {
+		"hints": int(raw.get("hints", 0)),
+		"surges": int(raw.get("surges", 0)),
+	}
+
+
+func get_level_stats(planet_id: String, level_num: int, mode: String = "") -> Dictionary:
+	var mp := get_mode_progress(mode)
+	var stats_map: Dictionary = mp.get("level_stats", {})
+	var key := "%s_%d" % [planet_id, level_num]
+	var raw: Dictionary = stats_map.get(key, {})
+	return {
+		"attempts": int(raw.get("attempts", 0)),
+		"best_moves": int(raw.get("best_moves", 0)),
+		"stars": int(raw.get("stars", 0)),
+		"clears": int(raw.get("clears", 0)),
+	}
+
+
+func record_level_attempt(planet_id: String, level_num: int, persist: bool = false) -> int:
+	var mp := get_mode_progress()
+	var stats_map: Dictionary = mp.get("level_stats", {})
+	var key := "%s_%d" % [planet_id, level_num]
+	var entry: Dictionary = stats_map.get(key, {
+		"attempts": 0,
+		"best_moves": 0,
+		"stars": 0,
+		"clears": 0,
+	})
+	var next_attempts := int(entry.get("attempts", 0)) + 1
+	entry["attempts"] = next_attempts
+	stats_map[key] = entry
+	mp["level_stats"] = stats_map
+	if persist:
+		save_game()
+	return next_attempts
+
+
 func has_seen_guide(planet_id: String) -> bool:
 	return progress.get("seen_guides", []).has(planet_id)
 
@@ -465,12 +543,43 @@ func mark_guide_seen(planet_id: String) -> void:
 		save_game()
 
 
-func complete_level(planet_id: String, level_num: int) -> Dictionary:
+func complete_level(planet_id: String, level_num: int, moves: int = 0) -> Dictionary:
 	var mp := get_mode_progress()
 	var key := "%s_%d" % [planet_id, level_num]
 	var comp_dict: Dictionary = mp.get("completed_levels", {})
+	var first_clear := not bool(comp_dict.get(key, false))
 	comp_dict[key] = true
 	mp["completed_levels"] = comp_dict
+
+	var lvl_data := get_level_data(planet_id, level_num)
+	var tier := str(lvl_data.get("tier", "normal"))
+	var par_moves := int(lvl_data.get("par_moves", 20))
+	var stars := compute_star_rating(moves, par_moves)
+
+	var stats_map: Dictionary = mp.get("level_stats", {})
+	var entry: Dictionary = stats_map.get(key, {
+		"attempts": 1,
+		"best_moves": 0,
+		"stars": 0,
+		"clears": 0,
+	})
+	var prev_best := int(entry.get("best_moves", 0))
+	var best_moves := prev_best
+	if moves > 0 and (prev_best <= 0 or moves < prev_best):
+		best_moves = moves
+	entry["attempts"] = maxi(1, int(entry.get("attempts", 1)))
+	entry["best_moves"] = best_moves
+	entry["stars"] = maxi(int(entry.get("stars", 0)), stars)
+	entry["clears"] = int(entry.get("clears", 0)) + 1
+	stats_map[key] = entry
+	mp["level_stats"] = stats_map
+
+	var reward_hints := 0
+	var reward_surges := 0
+	if first_clear:
+		var tier_rew := get_tier_reward(tier, current_difficulty)
+		reward_hints += int(tier_rew["hints"])
+		reward_surges += int(tier_rew["surges"])
 
 	var total := get_total_levels(planet_id)
 	var hl: Dictionary = mp.get("highest_level", {})
@@ -488,8 +597,9 @@ func complete_level(planet_id: String, level_num: int) -> Dictionary:
 			keys.append(planet_id)
 			mp["keys_collected"] = keys
 			awarded_key = true
-			progress["hints_remaining"] = get_hints_remaining() + 2
-			progress["surge_charges"] = get_surge_charges() + 2
+			var key_rew: Dictionary = CHAPTER_KEY_REWARDS.get(current_difficulty, CHAPTER_KEY_REWARDS[DIFFICULTY_EASY])
+			reward_hints += int(key_rew.get("hints", 2))
+			reward_surges += int(key_rew.get("surges", 2))
 
 		var p_idx := PLANET_ORDER.find(planet_id)
 		if p_idx >= 0 and p_idx + 1 < PLANET_ORDER.size():
@@ -498,11 +608,23 @@ func complete_level(planet_id: String, level_num: int) -> Dictionary:
 			mp["life_restored"] = true
 			triggered_ending = true
 
+	if reward_hints > 0:
+		progress["hints_remaining"] = get_hints_remaining() + reward_hints
+	if reward_surges > 0:
+		progress["surge_charges"] = get_surge_charges() + reward_surges
+
 	save_game()
 	return {
 		"awarded_key": awarded_key,
 		"triggered_ending": triggered_ending,
 		"is_planet_finished": (level_num >= total),
+		"first_clear": first_clear,
+		"tier": tier,
+		"stars": stars,
+		"best_moves": best_moves,
+		"attempts": int(entry["attempts"]),
+		"reward_hints": reward_hints,
+		"reward_surges": reward_surges,
 	}
 
 
@@ -521,7 +643,7 @@ const CHALLENGE_CHAPTER_GUIDES: Dictionary = {
 	},
 	"hoa": {
 		"title": "HƯỚNG DẪN — HÀNH TINH HỎA",
-		"body": "[color=#FFE699][b]Bàn cờ 5×5 (Thử Thách):[/b][/color] Không giới hạn lượt — kết hợp [b]Ô gỗ cố định[/b] và [b]Khối bị khóa[/b]!\n[color=#80E8FF][b]Cách chơi:[/b][/color] Trượt vòng qua ô gỗ; đặt số đứng trước [b]ngay bên trái khối khóa[/b] hoặc về [b]đúng ô[/b] để mở khóa.\n[color=#FFE699][b]Mẹo:[/b][/color] Chạm khối khóa để làm sáng số cần xếp và ô đích!",
+		"body": "[color=#FFE699][b]Bàn cờ 5×5 (Thử Thách — Giới hạn lượt):[/b][/color] Kết hợp [b]Ô gỗ cố định[/b], [b]Khối bị khóa[/b] và [b]giới hạn lượt dung nham[/b]!\n[color=#80E8FF][b]Cách chơi:[/b][/color] Trượt vòng qua ô gỗ; đặt số đứng trước [b]ngay bên trái khối khóa[/b] hoặc về [b]đúng ô[/b] để mở khóa trước khi hết lượt.\n[color=#FFE699][b]Mẹo:[/b][/color] Vượt màn Khó / Siêu Khó / Cực Khó nhận thưởng [b]gấp đôi[/b] Gợi ý & Năng lượng!",
 	},
 	"tho": {
 		"title": "HƯỚNG DẪN — HÀNH TINH THỔ",

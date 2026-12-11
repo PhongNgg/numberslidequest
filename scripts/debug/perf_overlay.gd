@@ -1,21 +1,24 @@
 extends CanvasLayer
 
-## Live Debug Performance HUD (auto-disabled in Release builds).
+## Live Debug Performance HUD (auto-freed in Release builds).
 ## Hotkeys: F9 = toggle overlay visibility, F10 = print_orphan_nodes() to Output.
+## Mobile touch: simultaneous 3-finger tap toggles overlay visibility.
 
 const POLL_INTERVAL: float = 0.25
+const TOGGLE_TOUCH_FINGERS: int = 3
 
 var _panel: PanelContainer
 var _label: Label
 var _elapsed: float = 0.0
 var _hud_visible: bool = true
+var _active_touches: Dictionary = {}
+var _three_finger_latched: bool = false
 
 
 func _ready() -> void:
 	layer = 120
 	if not OS.is_debug_build():
-		set_process(false)
-		set_process_unhandled_key_input(false)
+		queue_free()
 		return
 
 	_panel = PanelContainer.new()
@@ -55,15 +58,35 @@ func _ready() -> void:
 	_update_metrics()
 
 
+func _toggle_overlay() -> void:
+	_hud_visible = not _hud_visible
+	if _panel != null:
+		_panel.visible = _hud_visible
+
+
+func _input(event: InputEvent) -> void:
+	if not OS.is_debug_build():
+		return
+	if event is InputEventScreenTouch:
+		var tev := event as InputEventScreenTouch
+		if tev.pressed:
+			_active_touches[tev.index] = true
+			if _active_touches.size() >= TOGGLE_TOUCH_FINGERS and not _three_finger_latched:
+				_three_finger_latched = true
+				_toggle_overlay()
+		else:
+			_active_touches.erase(tev.index)
+			if _active_touches.is_empty():
+				_three_finger_latched = false
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not OS.is_debug_build():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kev := event as InputEventKey
 		if kev.keycode == KEY_F9:
-			_hud_visible = not _hud_visible
-			if _panel != null:
-				_panel.visible = _hud_visible
+			_toggle_overlay()
 		elif kev.keycode == KEY_F10:
 			print("[PerfOverlay] Active Orphan Nodes: %d" % int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
 			print_orphan_nodes()

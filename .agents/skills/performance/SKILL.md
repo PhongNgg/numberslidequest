@@ -1,5 +1,5 @@
 ---
-name: perfomance
+name: performance
 description: >-
   Thiết lập HUD đo hiệu năng trực tiếp (PerfOverlay) và bộ Auto-Test kiểm tra Memory Leak, Orphan Nodes,
   FPS và Draw Calls cho dự án Godot 4. Sử dụng khi cần đo hiệu năng, săn rò rỉ bộ nhớ hoặc kiểm tra FPS/Draw Calls tự động.
@@ -9,7 +9,7 @@ description: >-
 
 Quy trình chuẩn hóa đo hiệu năng trực tiếp trong lúc chơi thử (Debug HUD) và chạy kiểm tra tự động rò rỉ bộ nhớ, Orphan Nodes, FPS và Draw Calls trên Godot 4.
 
-## Bước 1: Làm HUD đo hiệu năng trực tiếp (`scripts/debug/PerfOverlay.gd`)
+## Bước 1: Làm HUD đo hiệu năng trực tiếp (`scripts/debug/perf_overlay.gd`)
 
 - Tạo script kế thừa `CanvasLayer` (`layer = 120`), đầu `_ready()` kiểm tra `if not OS.is_debug_build(): return` để tự tắt khi xuất bản Release.
 - Mỗi `0.25s`, đọc các chỉ số qua `Performance.get_monitor(...)`:
@@ -26,7 +26,7 @@ Quy trình chuẩn hóa đo hiệu năng trực tiếp trong lúc chơi thử (D
 - Thêm phím tắt `F9` (ẩn/hiện HUD) và `F10` (in `print_orphan_nodes()` ra Output).
 - Đăng ký `PerfOverlay` vào `[autoload]` trong `project.godot`.
 
-## Bước 2: Dựng khung Auto-Test (`tests/PerfMemoryAutoTest.tscn` + `.gd`)
+## Bước 2: Dựng khung Auto-Test (`tests/perf_memory_auto_test.tscn` + `.gd`)
 
 - Tạo scene gốc chỉ gồm 1 node `SceneHost` (để nạp và giải phóng lần lượt các scene cần test bằng `instantiate()` / `free()`) và 1 khung `Label` trên `CanvasLayer` để in trực tiếp kết quả `[PASS]` / `[FAIL]` ngay trên cửa sổ chạy thử.
 
@@ -53,5 +53,5 @@ Quy trình chuẩn hóa đo hiệu năng trực tiếp trong lúc chơi thử (D
 
 ## Bước 5: Chạy kiểm tra ngay trên Godot
 
-- Mở `tests/PerfMemoryAutoTest.tscn` trong Godot Editor và nhấn `F6` (hoặc chạy `godot4 --path . tests/PerfMemoryAutoTest.tscn -- --auto-quit` từ PowerShell) để tự động chạy hết các bài test (Leak/Orphans, FPS/Draw Calls, VRAM Compression) và xem báo cáo `PASSED` / `FAILED`.
+- Mở `tests/perf_memory_auto_test.tscn` trong Godot Editor và nhấn `F6` (hoặc chạy `godot4 --path . tests/perf_memory_auto_test.tscn -- --auto-quit --test-save` từ PowerShell) để tự động chạy hết các bài test (Leak/Orphans, FPS/Draw Calls, VRAM Compression) và xem báo cáo `PASSED` / `FAILED`.
 - Khi chơi thử bình thường (`F5`), để sẵn `PerfOverlay` ở góc màn hình để soi tức thì FPS, Draw Calls, VRAM và Orphan Nodes ở mọi thao tác.

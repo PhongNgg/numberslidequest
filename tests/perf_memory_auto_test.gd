@@ -2,7 +2,7 @@ extends Node
 
 ## Automated Performance, Memory Leak, Orphan Nodes, FPS, Draw Calls & VRAM Compression Audit.
 ## Run in Godot Editor (F6) or CLI:
-##   godot4 --path . tests/PerfMemoryAutoTest.tscn -- --auto-quit
+##   godot4 --path . tests/perf_memory_auto_test.tscn -- --auto-quit --test-save
 
 const STORY_SCENE := "res://scenes/story/story_intro.tscn"
 const MAP_SCENE := "res://scenes/map/planet_map_3d.tscn"
@@ -21,9 +21,6 @@ const MAX_DRAW_CALLS: int = 200
 var _lines: Array[String] = []
 var _all_passed: bool = true
 var _auto_quit: bool = false
-var _saved_progress: Dictionary = {}
-var _had_save_file: bool = false
-var _saved_file_text: String = ""
 
 
 func _ready() -> void:
@@ -31,11 +28,8 @@ func _ready() -> void:
 		if arg == "--auto-quit":
 			_auto_quit = true
 
-	# Snapshot save state so automated tests never pollute player progress
-	_saved_progress = GameState.progress.duplicate(true)
-	if FileAccess.file_exists(GameState.SAVE_PATH):
-		_had_save_file = true
-		_saved_file_text = FileAccess.get_file_as_string(GameState.SAVE_PATH)
+	# Isolate automated tests to a dedicated test save file so player progress is never touched
+	GameState.set_save_path(GameState.TEST_SAVE_PATH)
 
 	_log("=== KORO PERF & MEMORY AUTO-TEST ===")
 	call_deferred("_run_all_tests")
@@ -133,47 +127,51 @@ func _run_all_tests() -> void:
 
 	# 2) Test 2 — Planet Map Stress (90 frames, alternating modes)
 	_log("\n--- Test 2: Planet Map Stress (%d frames) ---" % STRESS_FRAMES)
-	var map_node := _load_into_host(MAP_SCENE)
-	await _wait_frames(6)
-	var map_stats := await _measure_frames(STRESS_FRAMES, func(frame_i: int):
-		if map_node != null and frame_i % 30 == 15:
-			var next_mode := GameState.DIFFICULTY_HARD if GameState.get_difficulty() == GameState.DIFFICULTY_EASY else GameState.DIFFICULTY_EASY
-			if map_node.has_method("_switch_difficulty"):
-				map_node.call("_switch_difficulty", next_mode)
-	)
-	await _clear_host()
-	var map_draws: int = int(map_stats["max_draws"])
-	var map_fps: float = float(map_stats["avg_fps"])
-	var test2_ok: bool = (map_draws <= MAX_DRAW_CALLS) and (is_headless or map_fps >= MIN_AVG_FPS)
-	if not test2_ok:
-		_all_passed = false
-	_log("[%s] Test 2 (Map): avg_fps=%.1f (min %.0f%s) | max_draws=%d (limit <= %d) | VRAM=%.1f MB" % [
-		"PASS" if test2_ok else "FAIL",
-		map_stats["avg_fps"], MIN_AVG_FPS,
-		", headless-skip" if is_headless else "",
-		map_stats["max_draws"], MAX_DRAW_CALLS,
-		map_stats["vram_mb"]
-	])
+	if is_headless:
+		_log("[SKIP] Test 2 (Map): headless mode has no GPU rendering/draw calls")
+	else:
+		var map_node := _load_into_host(MAP_SCENE)
+		await _wait_frames(6)
+		var map_stats := await _measure_frames(STRESS_FRAMES, func(frame_i: int):
+			if map_node != null and frame_i % 30 == 15:
+				var next_mode := GameState.DIFFICULTY_HARD if GameState.get_difficulty() == GameState.DIFFICULTY_EASY else GameState.DIFFICULTY_EASY
+				if map_node.has_method("_switch_difficulty"):
+					map_node.call("_switch_difficulty", next_mode)
+		)
+		await _clear_host()
+		var map_draws: int = int(map_stats["max_draws"])
+		var map_fps: float = float(map_stats["avg_fps"])
+		var test2_ok: bool = (map_draws <= MAX_DRAW_CALLS) and (map_fps >= MIN_AVG_FPS)
+		if not test2_ok:
+			_all_passed = false
+		_log("[%s] Test 2 (Map): avg_fps=%.1f (min %.0f) | max_draws=%d (limit <= %d) | VRAM=%.1f MB" % [
+			"PASS" if test2_ok else "FAIL",
+			map_stats["avg_fps"], MIN_AVG_FPS,
+			map_stats["max_draws"], MAX_DRAW_CALLS,
+			map_stats["vram_mb"]
+		])
 
 	# 3) Test 3 — Gameplay 5x5 Stress (90 frames)
 	_log("\n--- Test 3: Gameplay 5x5 Stress (%d frames) ---" % STRESS_FRAMES)
-	_prepare_scene_state(GAMEPLAY_SCENE)
-	var gp_node := _load_into_host(GAMEPLAY_SCENE)
-	await _wait_frames(8)
-	var gp_stats := await _measure_frames(STRESS_FRAMES, Callable())
-	await _clear_host()
-	var gp_draws: int = int(gp_stats["max_draws"])
-	var gp_fps: float = float(gp_stats["avg_fps"])
-	var test3_ok: bool = (gp_draws <= MAX_DRAW_CALLS) and (is_headless or gp_fps >= MIN_AVG_FPS)
-	if not test3_ok:
-		_all_passed = false
-	_log("[%s] Test 3 (Gameplay 5x5): avg_fps=%.1f (min %.0f%s) | max_draws=%d (limit <= %d) | VRAM=%.1f MB" % [
-		"PASS" if test3_ok else "FAIL",
-		gp_stats["avg_fps"], MIN_AVG_FPS,
-		", headless-skip" if is_headless else "",
-		gp_stats["max_draws"], MAX_DRAW_CALLS,
-		gp_stats["vram_mb"]
-	])
+	if is_headless:
+		_log("[SKIP] Test 3 (Gameplay 5x5): headless mode has no GPU rendering/draw calls")
+	else:
+		_prepare_scene_state(GAMEPLAY_SCENE)
+		var _gp_node := _load_into_host(GAMEPLAY_SCENE)
+		await _wait_frames(8)
+		var gp_stats := await _measure_frames(STRESS_FRAMES, Callable())
+		await _clear_host()
+		var gp_draws: int = int(gp_stats["max_draws"])
+		var gp_fps: float = float(gp_stats["avg_fps"])
+		var test3_ok: bool = (gp_draws <= MAX_DRAW_CALLS) and (gp_fps >= MIN_AVG_FPS)
+		if not test3_ok:
+			_all_passed = false
+		_log("[%s] Test 3 (Gameplay 5x5): avg_fps=%.1f (min %.0f) | max_draws=%d (limit <= %d) | VRAM=%.1f MB" % [
+			"PASS" if test3_ok else "FAIL",
+			gp_stats["avg_fps"], MIN_AVG_FPS,
+			gp_stats["max_draws"], MAX_DRAW_CALLS,
+			gp_stats["vram_mb"]
+		])
 
 	# 4) Test 4 — VRAM Compression & 3D Mipmaps Check
 	_log("\n--- Test 4: Mobile VRAM ETC2/ASTC & 3D Mipmaps ---")
@@ -190,15 +188,9 @@ func _run_all_tests() -> void:
 	for detail in vram_res["issues"]:
 		_log("  - " + str(detail))
 
-	# Restore player progress cleanly
-	GameState.progress = _saved_progress
-	if _had_save_file:
-		var f := FileAccess.open(GameState.SAVE_PATH, FileAccess.WRITE)
-		if f:
-			f.store_string(_saved_file_text)
-			f.close()
-	elif FileAccess.file_exists(GameState.SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.SAVE_PATH))
+	# Clean up temporary test save file (real player save was never touched)
+	if FileAccess.file_exists(GameState.TEST_SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.TEST_SAVE_PATH))
 
 	_log("\n========================================")
 	_log("OVERALL RESULT: %s" % ("PASSED" if _all_passed else "FAILED"))
@@ -214,7 +206,6 @@ func _measure_frames(frame_count: int, step_cb: Callable) -> Dictionary:
 	var overlay := $Overlay as CanvasLayer
 	if overlay != null:
 		overlay.visible = false
-	var fps_sum := 0.0
 	var max_draws := 0
 	var max_vram := 0.0
 	var t0 := Time.get_ticks_usec()
@@ -222,16 +213,14 @@ func _measure_frames(frame_count: int, step_cb: Callable) -> Dictionary:
 		if step_cb.is_valid():
 			step_cb.call(i)
 		await get_tree().process_frame
-		fps_sum += Performance.get_monitor(Performance.TIME_FPS)
 		max_draws = maxi(max_draws, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 		max_vram = maxf(max_vram, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / (1024.0 * 1024.0))
 	if overlay != null:
 		overlay.visible = true
 	var elapsed_sec := maxf(0.001, float(Time.get_ticks_usec() - t0) / 1000000.0)
 	var measured_fps := float(frame_count) / elapsed_sec
-	var monitor_fps := fps_sum / float(maxi(1, frame_count))
 	return {
-		"avg_fps": maxf(measured_fps, monitor_fps),
+		"avg_fps": measured_fps,
 		"max_draws": max_draws,
 		"vram_mb": max_vram,
 	}

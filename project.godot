@@ -25,7 +25,7 @@ AudioManager="*res://scripts/autoload/audio_manager.gd"
 SceneTransition="*res://scripts/autoload/scene_transition.gd"
 ResponsiveUI="*res://scripts/autoload/responsive_ui.gd"
 AdService="*res://scripts/autoload/ad_service.gd"
-PerfOverlay="*res://scripts/debug/PerfOverlay.gd"
+PerfOverlay="*res://scripts/debug/perf_overlay.gd"
 
 [display]
 
@@ -39,8 +39,8 @@ window/handheld/orientation=1
 
 [gui]
 
-theme/custom="res://assets/themes/koro_alien_theme.tres"
 theme/default_font_multichannel_signed_distance_field=true
+theme/custom="res://assets/themes/koro_alien_theme.tres"
 
 [input_devices]
 

@@ -1,6 +1,8 @@
 extends Node
 
 const SAVE_PATH := "user://koro_save.json"
+const TEST_SAVE_PATH := "user://test_save.json"
+var save_path: String = SAVE_PATH
 const DIFFICULTY_EASY := "easy"
 const DIFFICULTY_HARD := "hard"
 const LEVELS_PATHS: Dictionary = {
@@ -266,6 +268,9 @@ func _init_default_progress() -> void:
 
 
 func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--test-save":
+			save_path = TEST_SAVE_PATH
 	_init_default_progress()
 	load_save()
 	current_difficulty = str(progress.get("difficulty", DIFFICULTY_EASY))
@@ -320,10 +325,16 @@ func get_mode_progress(mode: String = "") -> Dictionary:
 	return progress[key]
 
 
-func load_save() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+func set_save_path(path: String) -> void:
+	if path.is_empty():
 		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	save_path = path
+
+
+func load_save() -> void:
+	if not FileAccess.file_exists(save_path):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 
@@ -359,7 +370,7 @@ func load_save() -> void:
 
 
 func save_game() -> void:
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(progress, "\t"))
 		f.close()

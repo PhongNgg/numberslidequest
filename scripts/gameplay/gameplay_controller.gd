@@ -45,7 +45,10 @@ const KORO_METRICS_PATH: String = "res://data/koro_sprite_metrics.tres"
 const KORO_FOOT_PLANT_PX: float = 3.0         # Gentle positive Y sink so soles sit firmly on the rim face
 const KORO_BOUNCE_PX: float = 10.0            # Upward-only idle bounce amplitude
 const KORO_TOP_CLEARANCE_PX: float = 20.0     # Minimum gap between Koro's antler tips and KeyEnergyRow
-const BOARD_5X5_BOTTOM_GAP_PX: float = 30.0   # 24-36px clearance above BottomDock for enlarged 5x5 board
+const BOARD_5X5_BOTTOM_GAP_PX: float = 18.0   # Compact clearance above BottomDock so 5x5 blocks stay large
+const BOARD_5X5_TILE_EDGE_MIN_PAD_PX: float = 10.0  # Safety margin so bottom-row 5x5 tiles never clip offscreen
+const BOARD_5X5_TABLET_MAX_W: float = 1120.0  # Full 1080px phone width; caps width gently on wide tablets
+const BOARD_5X5_MIN_CAM_DIST: float = 8.5     # Allow camera closer zoom for maximum 5x5 tile readability
 const BOARD_STD_BOTTOM_GAP_PX: float = 34.0   # Clearance above BottomDock for 3x3 & 4x4 boards
 const KORO_LAYOUT_EPSILON_PX: float = 0.5     # Minimum Y/size delta required to restart Koro idle bob tween
 const MAX_HUD_LAYOUT_RETRIES: int = 4         # Max deferred frames to wait for HUD control rects to settle
@@ -633,36 +636,39 @@ func _adjust_camera_for_large_board(hud_bounds: Dictionary = {}) -> void:
 
 	if board.grid_size >= 5:
 		# 5x5 boards (Ch.5 Tho, Ch.6 Trai Dat, Challenge 5x5):
-		# Expand board edge-to-edge (~96-98% width on phones with 6-10px safe margins),
-		# capped cleanly on tablets via ResponsiveUI.MAX_TABLET_CONTENT_WIDTH so it never overflows vertically.
-		var side_margin_px := clampf(vp_size.x * 0.0085, 6.0, 10.0)
-		var tablet_max_w := ResponsiveUI.MAX_TABLET_CONTENT_WIDTH * 1.152  # ~1060px max on wide tablets
-		var target_board_w := minf(vp_size.x - side_margin_px * 2.0, tablet_max_w)
+		# Push the left/right midpoints of the board frame flush against the screen edges to maximize tile size,
+		# while guaranteeing bottom-row playable tiles stay safely inside the viewport and above BottomDock.
+		var target_board_w := minf(vp_size.x, BOARD_5X5_TABLET_MAX_W)
+		var max_play_w := maxf(1.0, target_board_w - BOARD_5X5_TILE_EDGE_MIN_PAD_PX * 2.0)
 		var max_board_bottom_y := bottom_dock_top - BOARD_5X5_BOTTOM_GAP_PX
 		var avail_board_h := maxf(320.0, max_board_bottom_y - min_top_rim_y)
 
 		var metrics := board.get_frame_metrics()
-		var half_w := float(metrics["outer_half_x"])
-		var fill_ratio := clampf(target_board_w / vp_size.x, 0.45, 0.99)
-		var dist := maxf(11.5, (half_w / fill_ratio) / maxf(0.05, tan_half_v * aspect))
+		var inner_half_x := Board3D.BOARD_WORLD_SPAN * 0.5 + 0.07
+		var side_mid_half_w := lerpf(inner_half_x, float(metrics["outer_half_x"]), 0.5)
+		var fill_ratio := clampf(target_board_w / vp_size.x, 0.45, 1.0)
+		var dist := maxf(BOARD_5X5_MIN_CAM_DIST, (side_mid_half_w / fill_ratio) / maxf(0.05, tan_half_v * aspect))
 		var look_z := board.global_position.z - 0.55
 
-		var p_left_w := board.get_frame_widest_left_world_pos()
-		var p_right_w := board.get_frame_widest_right_world_pos()
+		var p_left_w := board.get_frame_side_mid_left_world_pos()
+		var p_right_w := board.get_frame_side_mid_right_world_pos()
+		var p_play_l_w := board.get_playable_bottom_left_world_pos()
+		var p_play_r_w := board.get_playable_bottom_right_world_pos()
 		var p_rim_w := board.get_top_rim_world_pos()
 		var p_bot_w := board.get_bottom_outer_world_pos()
 		var rim_to_bot_z := maxf(1.0, p_bot_w.z - p_rim_w.z)
 
-		for _iter in range(4):
+		for _iter in range(5):
 			_apply_camera_rig(dist, look_z)
 			var cur_w := absf(_project_world_to_hud(p_right_w).x - _project_world_to_hud(p_left_w).x)
+			var play_w := absf(_project_world_to_hud(p_play_r_w).x - _project_world_to_hud(p_play_l_w).x)
 			var cur_rim_y := _project_world_to_hud(p_rim_w).y
 			var cur_bot_y := _project_world_to_hud(p_bot_w).y
 			var cur_h := maxf(1.0, cur_bot_y - cur_rim_y)
 
-			var scale_h := cur_w / maxf(1.0, target_board_w)
+			var scale_h := maxf(cur_w / maxf(1.0, target_board_w), play_w / max_play_w)
 			var scale_v := cur_h / avail_board_h
-			dist = maxf(10.5, dist * maxf(scale_h, scale_v))
+			dist = maxf(BOARD_5X5_MIN_CAM_DIST, dist * maxf(scale_h, scale_v))
 
 			_apply_camera_rig(dist, look_z)
 			cur_rim_y = _project_world_to_hud(p_rim_w).y
@@ -670,9 +676,9 @@ func _adjust_camera_for_large_board(hud_bounds: Dictionary = {}) -> void:
 			cur_h = maxf(1.0, cur_bot_y - cur_rim_y)
 
 			# Vertically balance the (Koro + 5x5 board) composition between KeyEnergyRow and BottomDock
-			# while strictly honoring bottom clearance (>= 30px) and Koro top headroom.
+			# while strictly honoring bottom clearance and Koro top headroom.
 			var extra_v := maxf(0.0, avail_board_h - cur_h)
-			var desired_bot_y := minf(max_board_bottom_y, min_top_rim_y + cur_h + extra_v * 0.58)
+			var desired_bot_y := minf(max_board_bottom_y, min_top_rim_y + cur_h + extra_v * 0.56)
 			var px_per_z := maxf(10.0, cur_h / rim_to_bot_z)
 			look_z -= (desired_bot_y - cur_bot_y) / px_per_z
 

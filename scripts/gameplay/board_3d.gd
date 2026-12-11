@@ -292,6 +292,30 @@ func get_frame_widest_right_world_pos() -> Vector3:
 	return to_global(Vector3(float(m["outer_half_x"]), 0.20, float(m["bottom_outer_z"]) * 0.82))
 
 
+func get_frame_side_mid_left_world_pos() -> Vector3:
+	var m := get_frame_metrics()
+	var inner_half_x := BOARD_WORLD_SPAN * 0.5 + 0.07
+	var side_mid_x := lerpf(inner_half_x, float(m["outer_half_x"]), 0.5)
+	return to_global(Vector3(-side_mid_x, 0.20, 0.0))
+
+
+func get_frame_side_mid_right_world_pos() -> Vector3:
+	var m := get_frame_metrics()
+	var inner_half_x := BOARD_WORLD_SPAN * 0.5 + 0.07
+	var side_mid_x := lerpf(inner_half_x, float(m["outer_half_x"]), 0.5)
+	return to_global(Vector3(side_mid_x, 0.20, 0.0))
+
+
+func get_playable_bottom_left_world_pos() -> Vector3:
+	var half_span := BOARD_WORLD_SPAN * 0.5
+	return to_global(Vector3(-half_span, 0.20, half_span))
+
+
+func get_playable_bottom_right_world_pos() -> Vector3:
+	var half_span := BOARD_WORLD_SPAN * 0.5
+	return to_global(Vector3(half_span, 0.20, half_span))
+
+
 func get_top_rim_world_z() -> float:
 	return get_top_rim_world_pos().z
 

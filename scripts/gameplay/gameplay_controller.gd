@@ -62,6 +62,35 @@ const REWARD_CELEBRATION_WAIT_S: float = 2.15 # Extended hold so flying Koro rew
 const MECHANIC_COLOR_DEFAULT: Color = Color(1.0, 0.96, 0.82, 0.96)
 const MECHANIC_COLOR_WARN: Color = Color(1.0, 0.42, 0.28, 1.0)
 
+const BLUE_PILL_BTN_PATH: String = "res://assets/textures/04_ui_ribbons_buttons/ui_button_blue_pill.webp"
+
+const PLANET_MOVE_LIMIT_TEXT: Dictionary = {
+	"kim": {
+		"countdown": "Còn %d lượt trước khi bộ máy khóa lại!",
+		"fail": "Bộ máy đã khóa cứng — nhận thêm lượt hoặc thử lại nhé!",
+	},
+	"moc": {
+		"countdown": "Còn %d lượt trước khi dây leo bủa vây!",
+		"fail": "Dây leo đã bủa vây — nhận thêm lượt hoặc thử lại nhé!",
+	},
+	"thuy": {
+		"countdown": "Còn %d lượt trước khi mặt băng đóng cứng!",
+		"fail": "Mặt băng đã đóng cứng — nhận thêm lượt hoặc thử lại nhé!",
+	},
+	"hoa": {
+		"countdown": "Còn %d lượt trước khi dung nham tràn!",
+		"fail": "Dung nham quá nhiệt — nhận thêm lượt hoặc thử lại nhé!",
+	},
+	"tho": {
+		"countdown": "Còn %d lượt trước khi bão cát ập đến!",
+		"fail": "Bão cát đã ập đến — nhận thêm lượt hoặc thử lại nhé!",
+	},
+	"trai_dat": {
+		"countdown": "Còn %d lượt trước khi mạch ngũ hành khép lại!",
+		"fail": "Mạch ngũ hành đã khép — nhận thêm lượt hoặc thử lại nhé!",
+	},
+}
+
 const TIER_BADGE_STYLES: Dictionary = {
 	"hard": {
 		"label": "🔥 MÀN KHÓ",
@@ -103,6 +132,7 @@ var _sound_off_tex: Texture2D
 var _reward_hint_tex: Texture2D
 var _reward_key_tex: Texture2D
 var _reward_seed_tex: Texture2D
+var _blue_pill_tex: Texture2D
 var _bg_cache: Dictionary = {}
 var _ribbon_cache: Dictionary = {}
 var _koro_base_y: float = 0.0
@@ -138,6 +168,7 @@ func _ready() -> void:
 	_reward_hint_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_hint_lightbulb.webp")
 	_reward_key_tex = _load_tex_safe("res://assets/textures/02_characters_props/key_elemental.webp")
 	_reward_seed_tex = _load_tex_safe("res://assets/textures/02_characters_props/seed_of_life.webp")
+	_blue_pill_tex = _load_tex_safe(BLUE_PILL_BTN_PATH)
 	_setup_koro_contact_shadow()
 	_setup_tier_badge()
 	_setup_revive_controls()
@@ -243,21 +274,17 @@ func _setup_revive_controls() -> void:
 	_revive_box = VBoxContainer.new()
 	_revive_box.name = "ReviveActionsBox"
 	_revive_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_revive_box.add_theme_constant_override("separation", 18)
+	_revive_box.add_theme_constant_override("separation", 16)
 	_revive_box.visible = false
 
 	_revive_surge_btn = _create_revive_button(
-		"⚡ NĂNG LƯỢNG (+%d LƯỢT)" % REVIVE_SURGE_EXTRA_MOVES,
-		Color(0.18, 0.44, 0.86, 0.96),
-		Color(0.56, 0.88, 1.0, 1.0)
+		"⚡ NĂNG LƯỢNG (+%d LƯỢT)" % REVIVE_SURGE_EXTRA_MOVES
 	)
 	_revive_surge_btn.pressed.connect(_on_revive_surge_pressed)
 	_revive_box.add_child(_revive_surge_btn)
 
 	_revive_ad_btn = _create_revive_button(
-		"🎬 XEM QUẢNG CÁO (+%d LƯỢT)" % AdService.REWARD_REVIVE_MOVES_PER_AD,
-		Color(0.84, 0.42, 0.08, 0.96),
-		Color(1.0, 0.88, 0.42, 1.0)
+		"🎬 XEM QUẢNG CÁO (+%d LƯỢT)" % AdService.REWARD_REVIVE_MOVES_PER_AD
 	)
 	_revive_ad_btn.pressed.connect(_on_revive_ad_pressed)
 	_revive_box.add_child(_revive_ad_btn)
@@ -266,38 +293,44 @@ func _setup_revive_controls() -> void:
 	vbox.move_child(_revive_box, next_btn.get_index())
 
 
-func _create_revive_button(label_text: String, bg_col: Color, border_col: Color) -> Button:
+func _create_revive_button(label_text: String) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
-	btn.custom_minimum_size = Vector2(470, 92)
+	btn.custom_minimum_size = Vector2(470, 108)
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	btn.add_theme_font_size_override("font_size", 28)
 	btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	btn.add_theme_color_override("font_outline_color", Color(0.12, 0.06, 0.02, 0.95))
+	btn.add_theme_color_override("font_outline_color", Color(0.05, 0.14, 0.32, 1.0))
 	btn.add_theme_constant_override("outline_size", 6)
 
-	var normal_sb := StyleBoxFlat.new()
-	normal_sb.bg_color = bg_col
-	normal_sb.border_color = border_col
-	normal_sb.border_width_left = 3
-	normal_sb.border_width_top = 3
-	normal_sb.border_width_right = 3
-	normal_sb.border_width_bottom = 5
-	normal_sb.corner_radius_top_left = 26
-	normal_sb.corner_radius_top_right = 26
-	normal_sb.corner_radius_bottom_right = 26
-	normal_sb.corner_radius_bottom_left = 26
-	normal_sb.content_margin_left = 20.0
-	normal_sb.content_margin_top = 10.0
-	normal_sb.content_margin_right = 20.0
-	normal_sb.content_margin_bottom = 12.0
+	if _blue_pill_tex != null:
+		var normal_sb := StyleBoxTexture.new()
+		normal_sb.texture = _blue_pill_tex
+		normal_sb.content_margin_left = 34.0
+		normal_sb.content_margin_top = 12.0
+		normal_sb.content_margin_right = 34.0
+		normal_sb.content_margin_bottom = 16.0
 
-	var pressed_sb := normal_sb.duplicate() as StyleBoxFlat
-	pressed_sb.bg_color = bg_col.darkened(0.18)
+		var pressed_sb := StyleBoxTexture.new()
+		pressed_sb.texture = _blue_pill_tex
+		pressed_sb.content_margin_left = 34.0
+		pressed_sb.content_margin_top = 14.0
+		pressed_sb.content_margin_right = 34.0
+		pressed_sb.content_margin_bottom = 14.0
+		pressed_sb.modulate_color = Color(0.82, 0.90, 1.0, 1.0)
 
-	btn.add_theme_stylebox_override("normal", normal_sb)
-	btn.add_theme_stylebox_override("hover", normal_sb)
-	btn.add_theme_stylebox_override("pressed", pressed_sb)
+		var disabled_sb := StyleBoxTexture.new()
+		disabled_sb.texture = _blue_pill_tex
+		disabled_sb.content_margin_left = 34.0
+		disabled_sb.content_margin_top = 12.0
+		disabled_sb.content_margin_right = 34.0
+		disabled_sb.content_margin_bottom = 16.0
+		disabled_sb.modulate_color = Color(0.62, 0.68, 0.78, 0.85)
+
+		btn.add_theme_stylebox_override("normal", normal_sb)
+		btn.add_theme_stylebox_override("hover", normal_sb)
+		btn.add_theme_stylebox_override("pressed", pressed_sb)
+		btn.add_theme_stylebox_override("disabled", disabled_sb)
 	return btn
 
 
@@ -828,6 +861,11 @@ func _start_koro_idle_bob() -> void:
 		_koro_tween.parallel().tween_property(koro_shadow, "modulate:a", 1.0, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
+func _get_move_limit_text(key: String, fallback: String) -> String:
+	var cfg: Dictionary = PLANET_MOVE_LIMIT_TEXT.get(GameState.current_planet_id, {})
+	return str(cfg.get(key, fallback))
+
+
 func _on_move_made(_moves: int, remaining_limit: int) -> void:
 	if remaining_limit >= 0 and not is_auto_solving:
 		if remaining_limit <= LOW_MOVES_WARNING_THRESHOLD:
@@ -835,7 +873,7 @@ func _on_move_made(_moves: int, remaining_limit: int) -> void:
 			mechanic_label.text = "⚠ Chỉ còn %d lượt đi!" % remaining_limit
 		else:
 			mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_DEFAULT)
-			mechanic_label.text = "Còn %d lượt trước khi dung nham tràn!" % remaining_limit
+			mechanic_label.text = _get_move_limit_text("countdown", "Còn %d lượt đi!") % remaining_limit
 
 
 func _on_player_slid(tile_pos: Vector2i, chain_len: int) -> void:
@@ -1201,7 +1239,7 @@ func _on_board_failed() -> void:
 	if is_near_miss:
 		victory_stats.text = "Chỉ còn vài bước nữa là về đích! Hồi sinh ngay để hoàn thành màn này?"
 	else:
-		victory_stats.text = "Dung nham quá nhiệt — nhận thêm lượt hoặc thử lại nhé!"
+		victory_stats.text = _get_move_limit_text("fail", "Bạn đã hết lượt đi — nhận thêm lượt hoặc thử lại nhé!")
 	key_reward_box.visible = false
 	if _revive_box != null:
 		var can_revive := _revives_used < MAX_REVIVES_PER_ATTEMPT

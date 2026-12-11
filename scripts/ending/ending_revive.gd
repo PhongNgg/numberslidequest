@@ -12,8 +12,9 @@ extends Node3D
 @onready var banner_panel: PanelContainer = $UI/BannerPanel
 @onready var finish_btn: Button = $UI/BannerPanel/VBox/FinishBtn
 
-const BG_WIPE_DURATION_S: float = 3.6
-const BG_WIPE_END_PROGRESS: float = 1.28
+const BG_WIPE_DURATION_S: float = 3.4
+const BG_WIPE_END_PROGRESS: float = 1.08
+const TING_SECOND_DELAY_S: float = 0.14
 
 var _shader_mat: ShaderMaterial
 var _bg_wipe_mat: ShaderMaterial
@@ -86,8 +87,6 @@ func _process(delta: float) -> void:
 
 
 func _run_revive_sequence() -> void:
-	AudioManager.play_sfx("revive", 1.0, -2.0)
-
 	# Step 1: Start on frozen Ice Planet backdrop; typewriter opens & Seed of Life pulses brightly
 	if bg_frozen != null:
 		bg_frozen.pivot_offset = bg_frozen.size * 0.5
@@ -106,7 +105,7 @@ func _run_revive_sequence() -> void:
 		return
 
 	# Step 2: Radiant emerald-gold Wave of Life sweeps outward from the Seed, transforming Ice backdrop -> Revived Ending backdrop
-	AudioManager.play_sfx("star", 1.12, -2.0)
+	AudioManager.play_sfx("revive", 1.0, -2.0)
 	var flash_tw := create_tween()
 	flash_tw.tween_property(revive_flash, "color:a", 0.42, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	flash_tw.tween_property(revive_flash, "color:a", 0.0, 0.90).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -127,8 +126,16 @@ func _run_revive_sequence() -> void:
 	if not is_inside_tree():
 		return
 
-	# Step 3: Celebration epilogue on fully revived paradise backdrop
-	AudioManager.play_sfx("win", 1.0, -2.0)
+	# Step 3: Crisp "ting ting" chime fires the exact instant the backdrop revival transition completes
+	AudioManager.play_sfx("star", 1.06, -1.0)
+	AudioManager.play_sfx("win", 1.0, -2.5)
+	var chime_tw := create_tween()
+	chime_tw.tween_interval(TING_SECOND_DELAY_S)
+	chime_tw.tween_callback(func():
+		if is_inside_tree():
+			AudioManager.play_sfx("star", 1.32, -1.0)
+	)
+
 	_epilogue_stage = 2
 	epilogue_label.text = tr("UI_ENDING_EPILOGUE_2")
 	epilogue_label.visible_ratio = 0.0

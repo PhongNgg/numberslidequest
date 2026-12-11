@@ -14,11 +14,11 @@ void fragment() {
 	float dist = length(delta);
 	float angle = atan(delta.y, delta.x);
 	float wave = sin(angle * 7.0 + progress * 4.5) * 0.018 + cos(angle * 4.0 - progress * 3.0) * 0.010;
-	float radius = progress * 0.80 + wave;
+	float radius = progress * 0.86 + wave;
 
 	float mask = 1.0 - smoothstep(radius - edge_softness, radius + edge_softness, dist);
 	float ring = smoothstep(radius - glow_width, radius, dist) * (1.0 - smoothstep(radius, radius + glow_width, dist));
-	float active_ring = ring * smoothstep(0.0, 0.08, progress) * (1.0 - smoothstep(1.05, 1.25, progress));
+	float active_ring = ring * smoothstep(0.0, 0.08, progress) * (1.0 - smoothstep(0.92, 1.08, progress));
 
 	vec3 final_rgb = mix(tex.rgb, glow_color.rgb * 1.25, clamp(active_ring * 0.85, 0.0, 0.85));
 	float final_alpha = clamp(mask + active_ring * 0.55, 0.0, 1.0) * tex.a;

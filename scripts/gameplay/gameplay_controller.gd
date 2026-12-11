@@ -916,9 +916,9 @@ func _populate_victory_reward_box(result: Dictionary, is_ending: bool) -> bool:
 	var awarded_key := bool(result.get("awarded_key", false))
 	var rh := int(result.get("reward_hints", 0))
 	var rs := int(result.get("reward_surges", 0))
+	var key_tex := _reward_seed_tex if (is_ending and _reward_seed_tex != null) else _reward_key_tex
 
 	if awarded_key:
-		var key_tex := _reward_seed_tex if (is_ending and _reward_seed_tex != null) else _reward_key_tex
 		_add_reward_chip_texture(key_tex, "+1")
 		count += 1
 	if rh > 0:
@@ -927,7 +927,15 @@ func _populate_victory_reward_box(result: Dictionary, is_ending: bool) -> bool:
 	if rs > 0:
 		_add_reward_chip_energy("+%d" % rs)
 		count += 1
-	return count > 0
+
+	if count == 0:
+		# Chapter finale replay: rewards already claimed, show owned planet key badge instead of hiding the plaque
+		_add_reward_chip_texture(key_tex, "1/1")
+		key_reward_box.modulate = Color(1.0, 0.96, 0.88, 0.88)
+		return true
+
+	key_reward_box.modulate = Color.WHITE
+	return true
 
 
 func _add_reward_chip_texture(tex: Texture2D, amount_text: String) -> void:

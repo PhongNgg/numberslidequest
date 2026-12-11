@@ -58,6 +58,12 @@ func _ready() -> void:
 	_update_metrics()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		_active_touches.clear()
+		_three_finger_latched = false
+
+
 func _toggle_overlay() -> void:
 	_hud_visible = not _hud_visible
 	if _panel != null:

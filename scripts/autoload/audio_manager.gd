@@ -35,7 +35,8 @@ var _current_bgm: String = ""
 var _next_idx: int = 0
 var _last_slide_variant: int = 0
 var audio_muted: bool = false
-var _app_audio_paused: bool = false
+var _paused: bool = false
+var _unfocused: bool = false
 var _ad_audio_paused: bool = false
 var _prewarm_queue: Array[String] = ["slide_1", "slide_2", "slide_3", "snap", "blocked", "hint", "undo"]
 var _prewarm_cooldown: int = 4
@@ -122,18 +123,18 @@ func _get_bgm_stream(track_name: String) -> AudioStream:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED:
-			_app_audio_paused = true
+			_paused = true
 			_apply_pause_state()
 		NOTIFICATION_APPLICATION_RESUMED:
-			_app_audio_paused = false
+			_paused = false
 			_apply_pause_state()
 		NOTIFICATION_APPLICATION_FOCUS_OUT:
 			if OS.has_feature("mobile"):
-				_app_audio_paused = true
+				_unfocused = true
 				_apply_pause_state()
 		NOTIFICATION_APPLICATION_FOCUS_IN:
 			if OS.has_feature("mobile"):
-				_app_audio_paused = false
+				_unfocused = false
 				_apply_pause_state()
 
 
@@ -145,7 +146,7 @@ func set_ad_audio_paused(paused: bool) -> void:
 
 
 func _is_audio_suspended() -> bool:
-	return _app_audio_paused or _ad_audio_paused
+	return _paused or _unfocused or _ad_audio_paused
 
 
 func _apply_pause_state() -> void:

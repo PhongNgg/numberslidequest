@@ -179,10 +179,11 @@ func _run_all_tests() -> void:
 	var test4_ok: bool = bool(vram_res["ok"])
 	if not test4_ok:
 		_all_passed = false
-	_log("[%s] Test 4 (VRAM): etc2_astc=%s | bad_large=%d | bad_3d_mip=%d" % [
+	_log("[%s] Test 4 (VRAM): etc2_astc=%s | bad_large=%d | bad_ui_small=%d | bad_3d_mip=%d" % [
 		"PASS" if test4_ok else "FAIL",
 		str(vram_res["etc2_astc"]),
 		int(vram_res["bad_large"]),
+		int(vram_res["bad_ui_small"]),
 		int(vram_res["bad_3d_mip"])
 	])
 	for detail in vram_res["issues"]:
@@ -230,17 +231,21 @@ func _check_vram_imports() -> Dictionary:
 	var etc2 := bool(ProjectSettings.get_setting("rendering/textures/vram_compression/import_etc2_astc", false))
 	var issues: Array[String] = []
 	var bad_large := 0
+	var bad_ui_small := 0
 	var bad_3d_mip := 0
 	_scan_vram_dir("res://assets/textures", issues)
 	for item in issues:
 		if item.begins_with("LARGE_UNCOMP:"):
 			bad_large += 1
+		elif item.begins_with("UI_SMALL_VRAM:"):
+			bad_ui_small += 1
 		elif item.begins_with("3D_NO_MIP:"):
 			bad_3d_mip += 1
 	return {
-		"ok": etc2 and bad_large == 0 and bad_3d_mip == 0,
+		"ok": etc2 and bad_large == 0 and bad_ui_small == 0 and bad_3d_mip == 0,
 		"etc2_astc": etc2,
 		"bad_large": bad_large,
+		"bad_ui_small": bad_ui_small,
 		"bad_3d_mip": bad_3d_mip,
 		"issues": issues,
 	}
@@ -294,6 +299,6 @@ func _scan_vram_dir(dir_path: String, issues: Array[String]) -> void:
 							elif is_2d_ui and is_large and not high_q:
 								issues.append("LARGE_UNCOMP: %s (%dx%d, UI VRAM missing high_quality)" % [full, int(sz.x), int(sz.y)])
 							elif is_2d_ui and not is_large and mode == 2:
-								issues.append("LARGE_UNCOMP: %s (%dx%d, small 2D UI should not use VRAM ETC2)" % [full, int(sz.x), int(sz.y)])
+								issues.append("UI_SMALL_VRAM: %s (%dx%d, small 2D UI should not use VRAM ETC2)" % [full, int(sz.x), int(sz.y)])
 		fn = da.get_next()
 	da.list_dir_end()

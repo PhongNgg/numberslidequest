@@ -41,16 +41,17 @@ extends Control
 @onready var next_btn: Button = $HUD/VictoryOverlay/Card/VBox/NextBtn
 @onready var celebration_fx: Control = $HUD/VictoryOverlay/CelebrationFX
 
-const KORO_TOP_PAD_RATIO: float = 0.075       # Transparent margin above crystal antlers (58/768)
-const KORO_BOTTOM_PAD_RATIO: float = 0.084    # Transparent margin below solid foot soles (~64/768)
-const KORO_FEET_X_IDLE: float = 0.435         # Horizontal midpoint between Koro's two feet (koro_idle.webp)
-const KORO_FEET_X_CHEER: float = 0.465        # Horizontal midpoint in koro_celebrate.webp
+const KORO_METRICS_PATH: String = "res://data/koro_sprite_metrics.tres"
 const KORO_FOOT_PLANT_PX: float = 3.0         # Gentle positive Y sink so soles sit firmly on the rim face
 const KORO_BOUNCE_PX: float = 10.0            # Upward-only idle bounce amplitude
 const KORO_TOP_CLEARANCE_PX: float = 20.0     # Minimum gap between Koro's antler tips and KeyEnergyRow
 const BOARD_5X5_BOTTOM_GAP_PX: float = 30.0   # 24-36px clearance above BottomDock for enlarged 5x5 board
 const BOARD_STD_BOTTOM_GAP_PX: float = 34.0   # Clearance above BottomDock for 3x3 & 4x4 boards
 const KORO_LAYOUT_EPSILON_PX: float = 0.5     # Minimum Y/size delta required to restart Koro idle bob tween
+const MAX_HUD_LAYOUT_RETRIES: int = 4         # Max deferred frames to wait for HUD control rects to settle
+
+var _koro_metrics: KoroSpriteMetrics = null
+var _hud_layout_retries: int = 0
 
 var _koro_idle_tex: Texture2D
 var _koro_cheer_tex: Texture2D
@@ -80,6 +81,10 @@ func _load_tex_safe(path: String) -> Texture2D:
 
 func _ready() -> void:
 	AudioManager.play_bgm("puzzle")
+	if ResourceLoader.exists(KORO_METRICS_PATH):
+		_koro_metrics = load(KORO_METRICS_PATH) as KoroSpriteMetrics
+	if _koro_metrics == null:
+		_koro_metrics = KoroSpriteMetrics.new()
 	_koro_idle_tex = _load_tex_safe("res://assets/textures/02_characters_props/koro_idle.webp")
 	_koro_cheer_tex = _load_tex_safe("res://assets/textures/02_characters_props/koro_celebrate.webp")
 	_sound_on_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_on.webp")
@@ -171,8 +176,18 @@ func _flush_layout() -> void:
 func _refresh_board_and_koro_layout() -> void:
 	if not is_inside_tree() or camera == null or board == null:
 		return
-	_adjust_camera_for_large_board()
-	_position_koro_on_board_rim()
+	var vp_size := get_viewport().get_visible_rect().size
+	if vp_size.x <= 10.0 or vp_size.y <= 10.0:
+		return
+	var hud_bounds := _get_hud_vertical_bounds(vp_size)
+	if not bool(hud_bounds.get("ready", false)):
+		if _hud_layout_retries < MAX_HUD_LAYOUT_RETRIES:
+			_hud_layout_retries += 1
+			_request_layout()
+			return
+	_hud_layout_retries = 0
+	_adjust_camera_for_large_board(hud_bounds)
+	_position_koro_on_board_rim(hud_bounds)
 
 
 func _resize_bottom_hud_buttons(vp: Viewport) -> void:
@@ -209,26 +224,35 @@ func _sync_subviewport_size(vp_size: Vector2) -> void:
 
 
 func _get_hud_vertical_bounds(vp_size: Vector2) -> Dictionary:
-	var top_pad := float(safe_margin.get_theme_constant("margin_top")) if safe_margin != null else 28.0
-	var bottom_pad := float(safe_margin.get_theme_constant("margin_bottom")) if safe_margin != null else 36.0
-	var banner_h := header_banner.custom_minimum_size.y if header_banner != null else 236.0
-	var key_row_h := key_energy_row.custom_minimum_size.y if key_energy_row != null else 62.0
-	var key_row_bottom := top_pad + banner_h + 4.0 + key_row_h
-	if key_energy_row != null and key_energy_row.size.y > 10.0:
-		var live_end_y := key_energy_row.get_global_rect().end.y
-		if live_end_y > top_pad + 60.0:
-			key_row_bottom = live_end_y
+	var top_pad := float(safe_margin.get_theme_constant("margin_top")) if safe_margin != null else 0.0
+	var bottom_pad := float(safe_margin.get_theme_constant("margin_bottom")) if safe_margin != null else 0.0
 
-	var btn_h := guide_btn.custom_minimum_size.y if guide_btn != null else 184.0
-	var bottom_dock_top := vp_size.y - bottom_pad - (btn_h + 28.0)
-	if bottom_dock != null and bottom_dock.size.y > 40.0:
-		var live_top_y := bottom_dock.get_global_rect().position.y
-		if live_top_y > key_row_bottom + 120.0 and live_top_y < vp_size.y:
-			bottom_dock_top = live_top_y
+	var key_ready := key_energy_row != null and key_energy_row.size.y > 0.0
+	var dock_ready := bottom_dock != null and bottom_dock.size.y > 0.0
+	if key_ready and dock_ready:
+		var live_key_bottom := key_energy_row.get_global_rect().end.y
+		var live_dock_top := bottom_dock.get_global_rect().position.y
+		if live_key_bottom > top_pad and live_dock_top > live_key_bottom and live_dock_top <= vp_size.y:
+			return {
+				"ready": true,
+				"key_row_bottom": live_key_bottom,
+				"bottom_dock_top": live_dock_top,
+			}
 
+	var est_key_bottom := top_pad
+	if header_banner != null:
+		est_key_bottom += maxf(header_banner.size.y, header_banner.custom_minimum_size.y)
+	if key_energy_row != null:
+		est_key_bottom += maxf(key_energy_row.size.y, key_energy_row.custom_minimum_size.y)
+	var est_dock_h := 0.0
+	if bottom_dock != null:
+		est_dock_h = maxf(bottom_dock.size.y, bottom_dock.custom_minimum_size.y)
+	elif guide_btn != null:
+		est_dock_h = maxf(guide_btn.size.y, guide_btn.custom_minimum_size.y)
 	return {
-		"key_row_bottom": key_row_bottom,
-		"bottom_dock_top": bottom_dock_top,
+		"ready": false,
+		"key_row_bottom": est_key_bottom,
+		"bottom_dock_top": maxf(est_key_bottom + 1.0, vp_size.y - bottom_pad - est_dock_h),
 	}
 
 
@@ -242,13 +266,15 @@ func _apply_camera_rig(dist: float, look_z: float) -> void:
 	camera.look_at(Vector3(0.0, 0.0, look_z), Vector3.UP)
 
 
-func _position_koro_on_board_rim() -> void:
+func _position_koro_on_board_rim(hud_bounds: Dictionary = {}) -> void:
 	if koro_anchor == null or koro_sprite == null or camera == null or board == null:
 		return
 	var vp_size := get_viewport().get_visible_rect().size
 	if vp_size.x <= 10.0 or vp_size.y <= 10.0:
 		return
 	_sync_subviewport_size(vp_size)
+	if _koro_metrics == null:
+		_koro_metrics = KoroSpriteMetrics.new()
 
 	# 1. Dynamically project exact board top-rim center & inner edge from 3D world to screen space
 	var rim_screen := _project_world_to_hud(board.get_top_rim_world_pos())
@@ -261,10 +287,10 @@ func _position_koro_on_board_rim() -> void:
 	var is_jumping := _koro_jump_tween != null and _koro_jump_tween.is_running()
 
 	# 2. Verify vertical headroom below KeyEnergyRow so Koro's antlers never overlap the key bar
-	var hud_bounds := _get_hud_vertical_bounds(vp_size)
-	var key_row_bottom := float(hud_bounds["key_row_bottom"])
+	var bounds := hud_bounds if not hud_bounds.is_empty() else _get_hud_vertical_bounds(vp_size)
+	var key_row_bottom := float(bounds["key_row_bottom"])
 	var desired_sz := _get_desired_koro_size(vp_size)
-	var visible_ratio := 1.0 - KORO_BOTTOM_PAD_RATIO - KORO_TOP_PAD_RATIO
+	var visible_ratio := 1.0 - _koro_metrics.bottom_pad_ratio - _koro_metrics.top_pad_ratio
 	var avail_headroom := maxf(120.0, board_top_rim_y - (key_row_bottom + KORO_TOP_CLEARANCE_PX + KORO_BOUNCE_PX))
 	var max_fit_sz := avail_headroom / maxf(0.5, visible_ratio)
 	_koro_size_px = clampf(minf(desired_sz, max_fit_sz), 148.0, desired_sz)
@@ -286,10 +312,10 @@ func _position_koro_on_board_rim() -> void:
 		koro_shadow.position = Vector2(-shadow_w * 0.5, -shadow_h * 0.48 + foot_plant_px)
 
 	# 5. Bottom-center pivot at the midpoint of Koro's two feet
-	var feet_x_ratio := KORO_FEET_X_CHEER if _koro_is_cheering else KORO_FEET_X_IDLE
+	var feet_x_ratio := _koro_metrics.feet_x_cheer if _koro_is_cheering else _koro_metrics.feet_x_idle
 	koro_sprite.size = Vector2(_koro_size_px, _koro_size_px)
-	koro_sprite.pivot_offset = Vector2(_koro_size_px * feet_x_ratio, _koro_size_px * (1.0 - KORO_BOTTOM_PAD_RATIO))
-	_koro_base_y = -_koro_size_px * (1.0 - KORO_BOTTOM_PAD_RATIO) + foot_plant_px
+	koro_sprite.pivot_offset = Vector2(_koro_size_px * feet_x_ratio, _koro_size_px * (1.0 - _koro_metrics.bottom_pad_ratio))
+	_koro_base_y = -_koro_size_px * (1.0 - _koro_metrics.bottom_pad_ratio) + foot_plant_px
 
 	if is_jumping:
 		return
@@ -312,20 +338,22 @@ func _position_koro_on_board_rim() -> void:
 		_start_koro_idle_bob()
 
 
-func _adjust_camera_for_large_board() -> void:
+func _adjust_camera_for_large_board(hud_bounds: Dictionary = {}) -> void:
 	var vp_size := get_viewport().get_visible_rect().size
 	if vp_size.x <= 10.0 or vp_size.y <= 10.0:
 		return
 	_sync_subviewport_size(vp_size)
+	if _koro_metrics == null:
+		_koro_metrics = KoroSpriteMetrics.new()
 
 	var aspect := vp_size.x / maxf(1.0, vp_size.y)
 	var tan_half_v := tan(deg_to_rad(camera.fov * 0.5))
-	var hud_bounds := _get_hud_vertical_bounds(vp_size)
-	var key_row_bottom := float(hud_bounds["key_row_bottom"])
-	var bottom_dock_top := float(hud_bounds["bottom_dock_top"])
+	var bounds := hud_bounds if not hud_bounds.is_empty() else _get_hud_vertical_bounds(vp_size)
+	var key_row_bottom := float(bounds["key_row_bottom"])
+	var bottom_dock_top := float(bounds["bottom_dock_top"])
 
 	var desired_koro_sz := _get_desired_koro_size(vp_size)
-	var visible_koro_h := desired_koro_sz * (1.0 - KORO_BOTTOM_PAD_RATIO - KORO_TOP_PAD_RATIO)
+	var visible_koro_h := desired_koro_sz * (1.0 - _koro_metrics.bottom_pad_ratio - _koro_metrics.top_pad_ratio)
 	var min_top_rim_y := key_row_bottom + KORO_TOP_CLEARANCE_PX + KORO_BOUNCE_PX + visible_koro_h
 
 	if board.grid_size >= 5:

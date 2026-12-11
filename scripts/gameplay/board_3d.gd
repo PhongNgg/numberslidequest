@@ -10,17 +10,6 @@ signal board_layout_changed()
 
 const BOARD_WORLD_SPAN: float = 6.1
 
-# Measured outer/rim bounds (in Board3D local XZ units, on frame_plane at local y = 0.20)
-# derived from each chapter's ornate frame_*.webp texture and frame_inner_ratio.
-const PLANET_FRAME_METRICS: Dictionary = {
-	"kim":      {"outer_half_x": 4.28, "top_outer_z": -4.25, "top_rim_z": -3.66, "top_inner_z": -3.11, "bottom_outer_z": 4.26},
-	"moc":      {"outer_half_x": 4.65, "top_outer_z": -4.60, "top_rim_z": -3.84, "top_inner_z": -3.16, "bottom_outer_z": 4.60},
-	"thuy":     {"outer_half_x": 4.46, "top_outer_z": -4.45, "top_rim_z": -3.74, "top_inner_z": -3.11, "bottom_outer_z": 4.46},
-	"hoa":      {"outer_half_x": 4.72, "top_outer_z": -4.66, "top_rim_z": -3.80, "top_inner_z": -3.06, "bottom_outer_z": 4.74},
-	"tho":      {"outer_half_x": 3.66, "top_outer_z": -3.63, "top_rim_z": -3.38, "top_inner_z": -3.10, "bottom_outer_z": 3.64},
-	"trai_dat": {"outer_half_x": 3.84, "top_outer_z": -3.79, "top_rim_z": -3.48, "top_inner_z": -3.16, "bottom_outer_z": 3.76},
-}
-
 var grid_size: int = 4
 var tile_size: float = 1.5
 var moves_count: int = 0
@@ -245,8 +234,9 @@ func _clear_board() -> void:
 
 
 func get_frame_metrics() -> Dictionary:
-	if PLANET_FRAME_METRICS.has(_current_planet_id):
-		return PLANET_FRAME_METRICS[_current_planet_id]
+	var meta_metrics = _planet_meta.get("frame_metrics", {})
+	if meta_metrics is Dictionary and not meta_metrics.is_empty():
+		return meta_metrics
 	var inner_ratio := clampf(float(_planet_meta.get("frame_inner_ratio", 0.70)), 0.50, 0.92)
 	var plane_span := (BOARD_WORLD_SPAN + 0.14) / inner_ratio
 	var outer_half := plane_span * 0.485

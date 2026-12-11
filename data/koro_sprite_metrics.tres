@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="KoroSpriteMetrics" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/koro_sprite_metrics.gd" id="1_ksm"]
+
+[resource]
+script = ExtResource("1_ksm")
+top_pad_ratio = 0.075
+bottom_pad_ratio = 0.084
+feet_x_idle = 0.435
+feet_x_cheer = 0.465

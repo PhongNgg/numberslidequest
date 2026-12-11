@@ -10,6 +10,7 @@ extends Node3D
 @onready var finish_btn: Button = $UI/BannerPanel/VBox/FinishBtn
 
 var _shader_mat: ShaderMaterial
+var _epilogue_stage: int = 0
 
 
 func _ready() -> void:
@@ -42,12 +43,22 @@ func _ready() -> void:
 
 	bg_revived.modulate.a = 0.0
 	finish_btn.visible = false
-	epilogue_label.text = "[center]Năm luồng năng lượng Ngũ Hành hội tụ cùng Quyền Năng Trái Đất...[/center]"
+	_epilogue_stage = 1
+	epilogue_label.text = tr("UI_ENDING_EPILOGUE_1")
 	epilogue_label.visible_ratio = 0.0
 
 	_apply_safe_area()
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_run_revive_sequence()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		if _epilogue_stage == 1:
+			epilogue_label.text = tr("UI_ENDING_EPILOGUE_1")
+		elif _epilogue_stage == 2:
+			epilogue_label.text = tr("UI_ENDING_EPILOGUE_2")
+		_apply_safe_area()
 
 
 func _process(delta: float) -> void:
@@ -80,7 +91,8 @@ func _run_revive_sequence() -> void:
 	if not is_inside_tree():
 		return
 
-	epilogue_label.text = "[center]Hành tinh Băng đã hồi sinh rực rỡ! Cảm ơn bạn đã đồng hành cùng Koro![/center]"
+	_epilogue_stage = 2
+	epilogue_label.text = tr("UI_ENDING_EPILOGUE_2")
 	epilogue_label.visible_ratio = 0.0
 	var tw3 := create_tween()
 	tw3.tween_property(epilogue_label, "visible_ratio", 1.0, 2.2)

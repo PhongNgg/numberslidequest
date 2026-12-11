@@ -9,11 +9,11 @@ extends Control
 @onready var story_label: RichTextLabel = $DialoguePanel/TextVBox/StoryLabel
 @onready var continue_hint: Label = $DialoguePanel/TextVBox/ContinueHint
 
-const STORY_LINES: Array[String] = [
-	"Hành tinh Băng — quê hương của Koro — đang dần chìm vào giá lạnh vĩnh cửu...",
-	"Trên bầu trời sao, 6 hành tinh Ngũ Hành và Trái Đất tỏa sáng nguồn năng lượng sự sống.",
-	"Koro quyết định lên đường vượt qua Kim, Mộc, Thủy, Hỏa, Thổ để thu thập đủ 5 chiếc Chìa Khóa Nguyên Tố...",
-	"...và tiến tới Trái Đất nhận Quyền Năng Hồi Sinh, mang màu xanh trở lại cho quê hương mình!",
+const STORY_LINE_KEYS: Array[String] = [
+	"STORY_LINE_1",
+	"STORY_LINE_2",
+	"STORY_LINE_3",
+	"STORY_LINE_4",
 ]
 
 var _line_idx: int = 0
@@ -44,9 +44,16 @@ func _ready() -> void:
 	_play_line(0)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		if _line_idx >= 0 and _line_idx < STORY_LINE_KEYS.size():
+			story_label.text = tr(STORY_LINE_KEYS[_line_idx])
+		_apply_safe_area()
+
+
 func _play_line(idx: int) -> void:
 	_line_idx = idx
-	story_label.text = STORY_LINES[idx]
+	story_label.text = tr(STORY_LINE_KEYS[idx])
 	story_label.visible_ratio = 0.0
 	_last_visible_chars = 0
 	_is_typing = true
@@ -89,7 +96,7 @@ func _advance() -> void:
 		continue_hint.visible = true
 		return
 
-	if _line_idx + 1 < STORY_LINES.size():
+	if _line_idx + 1 < STORY_LINE_KEYS.size():
 		_play_line(_line_idx + 1)
 	else:
 		_finish_intro()

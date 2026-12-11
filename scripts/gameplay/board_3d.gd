@@ -533,7 +533,7 @@ func _notify_locked_tile_blocked(locked_tile: Tile3D) -> void:
 		if candidate is Tile3D and candidate.tile_value == prereq_val:
 			candidate.flash_gold_highlight(0.95)
 			break
-	status_toast.emit("Đặt số %d ngay bên trái số %d hoặc đưa số %d về ô sáng vàng để mở khóa!" % [prereq_val, locked_tile.tile_value, prereq_val])
+	status_toast.emit(tr("TOAST_LOCK_HINT") % [prereq_val, locked_tile.tile_value, prereq_val])
 
 
 func _try_slide_from(tile_pos: Vector2i) -> bool:
@@ -548,7 +548,7 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 				return false
 			if clicked_tile.is_obstacle:
 				clicked_tile.play_blocked_shake()
-				status_toast.emit("Ô gỗ cố định — hãy trượt các khối vòng qua!")
+				status_toast.emit(tr("TOAST_WOOD_OBSTACLE"))
 				return false
 	if tile_pos.x != _empty_pos.x and tile_pos.y != _empty_pos.y:
 		return false
@@ -566,18 +566,18 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 			return false
 		if t.is_obstacle:
 			t.play_blocked_shake()
-			status_toast.emit("Gốc cây cổ thụ không thể dịch chuyển!")
+			status_toast.emit(tr("TOAST_STUMP_OBSTACLE"))
 			return false
 		if t.is_locked:
 			_notify_locked_tile_blocked(t)
 			return false
 		if t.heavy_axis == "H" and step.y != 0:
 			t.play_blocked_shake()
-			status_toast.emit("Đá nặng chỉ trượt được theo phương NGANG!")
+			status_toast.emit(tr("TOAST_HEAVY_H"))
 			return false
 		if t.heavy_axis == "V" and step.x != 0:
 			t.play_blocked_shake()
-			status_toast.emit("Đá nặng chỉ trượt được theo phương DỌC!")
+			status_toast.emit(tr("TOAST_HEAVY_V"))
 			return false
 		chain.append(cur)
 		cur += step
@@ -651,7 +651,7 @@ func grant_extra_moves(amount: int) -> void:
 	AudioManager.play_sfx("star", 1.12, -3.0)
 	var remaining := maxi(0, move_limit - moves_count)
 	move_made.emit(moves_count, remaining)
-	status_toast.emit("+%d lượt đi! Tiếp tục chinh phục nào!" % amount)
+	status_toast.emit(tr("TOAST_EXTRA_MOVES") % amount)
 
 
 func _is_metal_unlock_satisfied(locked_tile: Tile3D, board_vals: PackedInt32Array = PackedInt32Array()) -> bool:
@@ -671,7 +671,7 @@ func _check_metal_unlocks() -> void:
 					_tile_base_colors.get(t.tile_value, Color(0.88, 0.72, 0.32)),
 					_tile_base_textures.get(t.tile_value, null)
 				)
-				status_toast.emit("Đã mở khóa khối %d!" % t.tile_value)
+				status_toast.emit(tr("TOAST_TILE_UNLOCKED") % t.tile_value)
 
 
 func _check_solved() -> bool:
@@ -808,7 +808,7 @@ func undo_last_move() -> bool:
 	if not input_enabled or is_auto_solving or _undo_stack.is_empty():
 		return false
 	if undo_charges == 0:
-		status_toast.emit("Đã hết lượt Hoàn tác ở màn giới hạn bước này!")
+		status_toast.emit(tr("TOAST_UNDO_LIMIT"))
 		return false
 	clear_hint_highlight()
 

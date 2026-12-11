@@ -70,9 +70,10 @@ func fit_label_to_width(lbl: Label, max_width: float, max_size: int, min_size: i
 	var lo := min_size
 	var hi := max_size
 	var target_fs := min_size
+	var display_text := lbl.tr(lbl.text)
 	while lo <= hi:
 		var mid := (lo + hi) >> 1
-		var measured := font.get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, mid).x + outline_pad
+		var measured := font.get_string_size(display_text, HORIZONTAL_ALIGNMENT_LEFT, -1, mid).x + outline_pad
 		if measured <= max_width:
 			target_fs = mid
 			lo = mid + 1
@@ -145,9 +146,10 @@ func fit_label_in_ribbon(
 	var lo := min_size
 	var hi := max_size
 	var target_fs := min_size
+	var display_text := lbl.tr(lbl.text)
 	while lo <= hi:
 		var mid := (lo + hi) >> 1
-		var sz := font.get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, mid)
+		var sz := font.get_string_size(display_text, HORIZONTAL_ALIGNMENT_LEFT, -1, mid)
 		if sz.x * 1.08 + outline_pad <= avail_w and sz.y <= avail_h * 1.12:
 			target_fs = mid
 			lo = mid + 1
@@ -345,6 +347,7 @@ func _walk_and_adapt_text(node: Node, fscale: float) -> void:
 		var base_fs: int = int(btn.get_meta("_base_font_size"))
 		var adapted := maxi(20, int(round(float(base_fs) * fscale)))
 		if not btn.text.is_empty():
+			var btn_display_text := btn.tr(btn.text)
 			var avail_w := maxf(btn.size.x, btn.custom_minimum_size.x)
 			if avail_w > 60.0:
 				var sb := btn.get_theme_stylebox("normal")
@@ -353,13 +356,13 @@ func _walk_and_adapt_text(node: Node, fscale: float) -> void:
 					h_pad = maxf(24.0, sb.content_margin_left + sb.content_margin_right + 16.0)
 				var max_text_w := maxf(40.0, avail_w - h_pad)
 				var outline_pad := float(btn.get_theme_constant("outline_size"))
-				if btn_font.get_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, adapted).x + outline_pad > max_text_w:
+				if btn_font.get_string_size(btn_display_text, HORIZONTAL_ALIGNMENT_LEFT, -1, adapted).x + outline_pad > max_text_w:
 					var lo := 20
 					var hi := adapted - 1
 					var best := 20
 					while lo <= hi:
 						var mid := (lo + hi) >> 1
-						if btn_font.get_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, mid).x + outline_pad <= max_text_w:
+						if btn_font.get_string_size(btn_display_text, HORIZONTAL_ALIGNMENT_LEFT, -1, mid).x + outline_pad <= max_text_w:
 							best = mid
 							lo = mid + 1
 						else:

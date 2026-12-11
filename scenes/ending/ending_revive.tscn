@@ -160,7 +160,7 @@ theme_override_constants/shadow_offset_y = 3
 theme_override_constants/outline_size = 8
 theme_override_fonts/font = ExtResource("7_tektur")
 theme_override_font_sizes/font_size = 48
-text = "HÀNH TINH BĂNG HỒI SINH!"
+text = "UI_ENDING_TITLE"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -228,7 +228,7 @@ theme_override_constants/line_separation = 6
 theme_override_fonts/normal_font = ExtResource("8_exo_semi")
 theme_override_font_sizes/normal_font_size = 42
 bbcode_enabled = true
-text = "[center]Hành tinh Băng đã hồi sinh rực rỡ![/center]"
+text = "UI_ENDING_EPILOGUE_2"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -244,6 +244,6 @@ theme_override_font_sizes/font_size = 32
 theme_override_styles/normal = SubResource("StyleBoxFlat_finish")
 theme_override_styles/hover = SubResource("StyleBoxFlat_finish")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_finish_pressed")
-text = "HOÀN THÀNH HÀNH TRÌNH"
+text = "UI_ENDING_FINISH_BTN"
 
 [connection signal="pressed" from="UI/BannerPanel/VBox/FinishBtn" to="." method="_on_finish_btn_pressed"]

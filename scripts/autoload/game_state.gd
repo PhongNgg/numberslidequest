@@ -3,6 +3,8 @@ extends Node
 const SAVE_PATH := "user://koro_save.json"
 const TEST_SAVE_PATH := "user://test_save.json"
 var save_path: String = SAVE_PATH
+const LOCALE_EN := "en"
+const LOCALE_VI := "vi"
 const DIFFICULTY_EASY := "easy"
 const DIFFICULTY_HARD := "hard"
 const LEVELS_PATHS: Dictionary = {
@@ -45,14 +47,12 @@ const PLANET_META: Dictionary = {
 		"ribbon_outline_color": Color(0.369, 0.263, 0.118, 1.0),
 		"ribbon_outline_size": 8,
 		"ribbon_arch_ratio": 0.14,
-		"name": "Hành tinh Kim",
-		"subtitle": "Khởi đầu cơ khí ánh kim",
-		"mechanic_desc": "Khối Khóa Kim tự mở khi khối số liền trước vào đúng vị trí đích",
-		"guide_title": "HƯỚNG DẪN — HÀNH TINH KIM",
-		"guide_body": "[color=#FFE699][b]Mục tiêu:[/b][/color] Xếp các số từ [b]1 đến 8[/b] theo thứ tự (trái sang phải, trên xuống dưới).
-[color=#80E8FF][b]Cách trượt:[/b][/color] Chạm vào khối cùng hàng hoặc cột với ô trống để trượt.
-[color=#FFE699][b]Khối bị khóa:[/b][/color] Mở khi bạn đặt số đứng trước nó (VD: số [b]4[/b] mở số [b]5[/b]) [b]ngay bên trái khối khóa[/b] hoặc về [b]đúng ô của nó[/b]. Chạm khối khóa để xem gợi ý!",
-		"key_name": "Chìa Khóa Hành Tinh Kim",
+		"name": "PLANET_KIM_NAME",
+		"subtitle": "PLANET_KIM_SUBTITLE",
+		"mechanic_desc": "PLANET_KIM_MECHANIC",
+		"guide_title": "GUIDE_KIM_TITLE",
+		"guide_body": "GUIDE_KIM_BODY",
+		"key_name": "PLANET_KIM_KEY",
 		"frame_color": Color(0.78, 0.58, 0.22),
 		"tray_color": Color(0.18, 0.14, 0.09),
 		"frame_texture": "res://assets/textures/01_kim/frame_kim.webp",
@@ -81,14 +81,12 @@ const PLANET_META: Dictionary = {
 		"ribbon_outline_color": Color(0.369, 0.263, 0.118, 1.0),
 		"ribbon_outline_size": 8,
 		"ribbon_arch_ratio": 0.0,
-		"name": "Hành tinh Mộc",
-		"subtitle": "Khu rừng phát sáng cổ thụ",
-		"mechanic_desc": "Ô khung gỗ đan chéo đứng cố định — hãy trượt vòng khéo léo quanh chúng",
-		"guide_title": "HƯỚNG DẪN — HÀNH TINH MỘC",
-		"guide_body": "[color=#FFE699][b]Mục tiêu:[/b][/color] Xếp các khối số theo thứ tự từ trái sang phải, trên xuống dưới.
-[color=#80E8FF][b]Ô gỗ cố định:[/b][/color] Ô có khung gỗ đan chéo đứng yên hoàn toàn, không thể trượt qua.
-[color=#FFE699][b]Mẹo:[/b][/color] Hãy trượt các khối số đi vòng quanh ô gỗ để đưa về đúng vị trí.",
-		"key_name": "Chìa Khóa Hành Tinh Mộc",
+		"name": "PLANET_MOC_NAME",
+		"subtitle": "PLANET_MOC_SUBTITLE",
+		"mechanic_desc": "PLANET_MOC_MECHANIC",
+		"guide_title": "GUIDE_MOC_TITLE",
+		"guide_body": "GUIDE_MOC_BODY",
+		"key_name": "PLANET_MOC_KEY",
 		"frame_color": Color(0.45, 0.29, 0.15),
 		"tray_color": Color(0.16, 0.11, 0.06),
 		"frame_texture": "res://assets/textures/02_moc/frame_moc.webp",
@@ -117,14 +115,12 @@ const PLANET_META: Dictionary = {
 		"ribbon_outline_color": Color(0.24, 0.17, 0.07, 1.0),
 		"ribbon_outline_size": 9,
 		"ribbon_arch_ratio": 0.12,
-		"name": "Hành tinh Thủy",
-		"subtitle": "Quần đảo pha lê lam ngọc",
-		"mechanic_desc": "Mặt băng trơn đẩy trượt cực nhanh cả dãy khối theo dòng nước",
-		"guide_title": "HƯỚNG DẪN — HÀNH TINH THỦY",
-		"guide_body": "[color=#FFE699][b]Bàn cờ 4×4:[/b][/color] Xếp các số từ [b]1 đến 15[/b] theo thứ tự, để trống góc dưới phải.
-[color=#80E8FF][b]Mặt băng trơn:[/b][/color] Chạm vào khối ở xa ô trống sẽ đẩy trượt nhanh cả dãy cùng lúc.
-[color=#FFE699][b]Mẹo:[/b][/color] Xếp xong hàng [b]1–2–3–4[/b] trước rồi mới xếp các hàng dưới.",
-		"key_name": "Chìa Khóa Hành Tinh Thủy",
+		"name": "PLANET_THUY_NAME",
+		"subtitle": "PLANET_THUY_SUBTITLE",
+		"mechanic_desc": "PLANET_THUY_MECHANIC",
+		"guide_title": "GUIDE_THUY_TITLE",
+		"guide_body": "GUIDE_THUY_BODY",
+		"key_name": "PLANET_THUY_KEY",
 		"frame_color": Color(0.22, 0.68, 0.84),
 		"tray_color": Color(0.07, 0.22, 0.34),
 		"frame_texture": "res://assets/textures/03_thuy/frame_thuy.webp",
@@ -153,12 +149,12 @@ const PLANET_META: Dictionary = {
 		"ribbon_outline_color": Color(0.369, 0.263, 0.118, 1.0),
 		"ribbon_outline_size": 8,
 		"ribbon_arch_ratio": 0.0,
-		"name": "Hành tinh Hỏa",
-		"subtitle": "Lò luyện dung nham rực cháy",
-		"mechanic_desc": "Lò dung nham giới hạn số lượt đi — tính toán từng bước trượt khéo léo",
-		"guide_title": "HƯỚNG DẪN — HÀNH TINH HỎA",
-		"guide_body": "[color=#FFE699][b]Bàn cờ 4×4 (Giới hạn lượt):[/b][/color] Xếp số [b]1 đến 15[/b] trước khi hết lượt dung nham!\n[color=#80E8FF][b]Mẹo giải nhanh:[/b][/color] Xếp gọn [b]hàng trên cùng[/b] trước rồi đến [b]cột bên trái[/b]. Nếu suýt thắng khi hết lượt, bạn có thể dùng [b]Năng lượng[/b] hoặc xem gợi ý để nhận thêm lượt!",
-		"key_name": "Chìa Khóa Hành Tinh Hỏa",
+		"name": "PLANET_HOA_NAME",
+		"subtitle": "PLANET_HOA_SUBTITLE",
+		"mechanic_desc": "PLANET_HOA_MECHANIC",
+		"guide_title": "GUIDE_HOA_TITLE",
+		"guide_body": "GUIDE_HOA_BODY",
+		"key_name": "PLANET_HOA_KEY",
 		"frame_color": Color(0.26, 0.22, 0.24),
 		"tray_color": Color(0.18, 0.06, 0.04),
 		"frame_texture": "res://assets/textures/04_hoa/frame_hoa.webp",
@@ -187,15 +183,12 @@ const PLANET_META: Dictionary = {
 		"ribbon_outline_color": Color(0.29, 0.18, 0.06, 1.0),
 		"ribbon_outline_size": 9,
 		"ribbon_arch_ratio": 0.0,
-		"name": "Hành tinh Thổ",
-		"subtitle": "Hẻm núi sa thạch cổ đại",
-		"mechanic_desc": "Đá Nặng mang mũi tên ngang chỉ trượt ngang, mũi tên dọc chỉ trượt dọc",
-		"guide_title": "HƯỚNG DẪN — HÀNH TINH THỔ",
-		"guide_body": "[color=#FFE699][b]Bàn cờ 5×5:[/b][/color] Xếp các số từ [b]1 đến 24[/b] theo đúng thứ tự.
-[color=#80E8FF][b]Đá Nặng 1 chiều:[/b][/color] Xem mũi tên ở góc trên phải của khối đá:
-• Mũi tên [b]NGANG[/b]: chỉ trượt trái / phải.
-• Mũi tên [b]DỌC[/b]: chỉ trượt lên / xuống.",
-		"key_name": "Chìa Khóa Hành Tinh Thổ",
+		"name": "PLANET_THO_NAME",
+		"subtitle": "PLANET_THO_SUBTITLE",
+		"mechanic_desc": "PLANET_THO_MECHANIC",
+		"guide_title": "GUIDE_THO_TITLE",
+		"guide_body": "GUIDE_THO_BODY",
+		"key_name": "PLANET_THO_KEY",
 		"frame_color": Color(0.68, 0.50, 0.28),
 		"tray_color": Color(0.22, 0.15, 0.09),
 		"frame_texture": "res://assets/textures/05_tho/frame_tho.webp",
@@ -224,14 +217,12 @@ const PLANET_META: Dictionary = {
 		"ribbon_outline_color": Color(0.369, 0.263, 0.118, 1.0),
 		"ribbon_outline_size": 8,
 		"ribbon_arch_ratio": 0.0,
-		"name": "Trái Đất",
-		"subtitle": "Nơi Ngũ Hành hội tụ sự sống",
-		"mechanic_desc": "Hội tụ các cơ chế Ngũ Hành — mở khóa Quyền Năng Hồi Sinh",
-		"guide_title": "HƯỚNG DẪN — TRÁI ĐẤT",
-		"guide_body": "[color=#FFE699][b]Chặng cuối 5×5:[/b][/color] Kết hợp các khối đặc biệt đã gặp ở 5 hành tinh trước:
-• [color=#FFE699][b]Khối khóa:[/b][/color] Đặt số đứng trước nó ngay bên trái hoặc về đúng ô để mở.
-• [color=#80E8FF][b]Ô gỗ:[/b][/color] Đứng yên cố định.   • [color=#FFE699][b]Đá mũi tên:[/b][/color] Chỉ trượt 1 chiều.",
-		"key_name": "Quyền Năng Hồi Sinh Sự Sống",
+		"name": "PLANET_TRAI_DAT_NAME",
+		"subtitle": "PLANET_TRAI_DAT_SUBTITLE",
+		"mechanic_desc": "PLANET_TRAI_DAT_MECHANIC",
+		"guide_title": "GUIDE_TRAI_DAT_TITLE",
+		"guide_body": "GUIDE_TRAI_DAT_BODY",
+		"key_name": "PLANET_TRAI_DAT_KEY",
 		"frame_color": Color(0.90, 0.88, 0.84),
 		"tray_color": Color(0.24, 0.26, 0.30),
 		"frame_texture": "res://assets/textures/06_trai_dat/frame_trai_dat.webp",
@@ -290,6 +281,7 @@ func _init_default_progress() -> void:
 
 
 func _ready() -> void:
+	apply_system_locale()
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--test-save":
 			save_path = TEST_SAVE_PATH
@@ -299,6 +291,33 @@ func _ready() -> void:
 	if current_difficulty != DIFFICULTY_EASY and current_difficulty != DIFFICULTY_HARD:
 		current_difficulty = DIFFICULTY_EASY
 	# Defer JSON level parsing until first requested (avoids cold-start stall before first frame)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		apply_system_locale()
+
+
+static func resolve_device_locale(raw_locale: String = "") -> String:
+	var source := raw_locale
+	if source.is_empty():
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--locale="):
+				source = arg.substr("--locale=".length())
+				break
+	if source.is_empty():
+		source = OS.get_locale()
+	var normalized := source.strip_edges().to_lower()
+	if normalized == LOCALE_VI or normalized.begins_with("vi_") or normalized.begins_with("vi-"):
+		return LOCALE_VI
+	return LOCALE_EN
+
+
+func apply_system_locale() -> String:
+	var target_locale := resolve_device_locale()
+	if TranslationServer.get_locale() != target_locale:
+		TranslationServer.set_locale(target_locale)
+	return target_locale
 
 
 func _ensure_levels_loaded() -> void:
@@ -416,7 +435,12 @@ func save_game() -> void:
 
 
 func get_planet_meta(planet_id: String) -> Dictionary:
-	return PLANET_META.get(planet_id, PLANET_META["kim"])
+	var base: Dictionary = PLANET_META.get(planet_id, PLANET_META["kim"])
+	var localized: Dictionary = base.duplicate()
+	for field in ["name", "subtitle", "mechanic_desc", "guide_title", "guide_body", "key_name"]:
+		if localized.has(field):
+			localized[field] = tr(str(localized[field]))
+	return localized
 
 
 func get_planet_levels(planet_id: String) -> Array:
@@ -647,40 +671,26 @@ func complete_level(planet_id: String, level_num: int, moves: int = 0) -> Dictio
 
 
 const CHALLENGE_CHAPTER_GUIDES: Dictionary = {
-	"kim": {
-		"title": "HƯỚNG DẪN — HÀNH TINH KIM",
-		"body": "[color=#FFE699][b]Bàn cờ 3×3 (Thử Thách):[/b][/color] Xếp số [b]1 đến 8[/b] theo thứ tự. Khối bị khóa xuất hiện ngay từ màn đầu!\n[color=#80E8FF][b]Cách mở khóa:[/b][/color] Đặt số đứng trước nó (VD: số [b]7[/b] mở số [b]8[/b]) [b]ngay bên trái khối khóa[/b] hoặc đưa về [b]đúng ô của nó[/b].\n[color=#FFE699][b]Mẹo:[/b][/color] Chạm khối khóa để làm sáng số cần xếp và ô đích!",
-	},
-	"moc": {
-		"title": "HƯỚNG DẪN — HÀNH TINH MỘC",
-		"body": "[color=#FFE699][b]Bàn cờ 4×4 (Thử Thách):[/b][/color] Xếp các khối số theo thứ tự từ trái sang phải, trên xuống dưới.\n[color=#80E8FF][b]Ô gỗ cố định:[/b][/color] Khung gỗ đan chéo đứng yên cố định, không thể trượt qua.\n[color=#FFE699][b]Mẹo:[/b][/color] Luồn các khối số vòng quanh ô gỗ để xếp gọn từng hàng và cột.",
-	},
-	"thuy": {
-		"title": "HƯỚNG DẪN — HÀNH TINH THỦY",
-		"body": "[color=#FFE699][b]Bàn cờ 4×4 (Thử Thách):[/b][/color] Mặt băng trượt nhanh cả dãy, kèm thêm [b]Khối bị khóa[/b] ở các màn cao.\n[color=#80E8FF][b]Cách mở khóa:[/b][/color] Đặt số đứng trước khối khóa [b]ngay bên trái nó[/b] hoặc về [b]đúng ô đích[/b] (chạm khối khóa để xem gợi ý).\n[color=#FFE699][b]Mẹo:[/b][/color] Xếp hàng trên cùng trước để mở rộng khoảng trống.",
-	},
-	"hoa": {
-		"title": "HƯỚNG DẪN — HÀNH TINH HỎA",
-		"body": "[color=#FFE699][b]Bàn cờ 5×5 (Thử Thách — Giới hạn lượt):[/b][/color] Kết hợp [b]Ô gỗ cố định[/b], [b]Khối bị khóa[/b] và [b]giới hạn lượt dung nham[/b]!\n[color=#80E8FF][b]Cách chơi:[/b][/color] Trượt vòng qua ô gỗ; đặt số đứng trước [b]ngay bên trái khối khóa[/b] hoặc về [b]đúng ô[/b] để mở khóa trước khi hết lượt.\n[color=#FFE699][b]Mẹo:[/b][/color] Vượt màn Khó / Siêu Khó / Cực Khó nhận thưởng [b]gấp đôi[/b] Gợi ý & Năng lượng!",
-	},
-	"tho": {
-		"title": "HƯỚNG DẪN — HÀNH TINH THỔ",
-		"body": "[color=#FFE699][b]Bàn cờ 5×5 (Thử Thách):[/b][/color] Có tới [b]2 Đá Nặng 1 chiều[/b] ngay từ màn đầu tiên!\n[color=#80E8FF][b]Luật Đá Nặng:[/b][/color] Xem mũi tên ở góc trên phải của khối đá:\n• Mũi tên [b]NGANG[/b]: chỉ trượt trái / phải.\n• Mũi tên [b]DỌC[/b]: chỉ trượt lên / xuống.",
-	},
-	"trai_dat": {
-		"title": "HƯỚNG DẪN — TRÁI ĐẤT",
-		"body": "[color=#FFE699][b]Chặng cuối 5×5 (Thử Thách):[/b][/color] Hội tụ cả 3 thử thách khó nhất trên cùng bàn cờ:\n• [color=#FFE699][b]Khối khóa:[/b][/color] Đặt số đứng trước nó ngay bên trái hoặc về đúng ô để mở.\n• [color=#80E8FF][b]Ô gỗ:[/b][/color] Đứng yên cố định.   • [color=#FFE699][b]2 Đá mũi tên:[/b][/color] Chỉ trượt 1 chiều.",
-	},
+	"kim": {"title": "GUIDE_HARD_KIM_TITLE", "body": "GUIDE_HARD_KIM_BODY"},
+	"moc": {"title": "GUIDE_HARD_MOC_TITLE", "body": "GUIDE_HARD_MOC_BODY"},
+	"thuy": {"title": "GUIDE_HARD_THUY_TITLE", "body": "GUIDE_HARD_THUY_BODY"},
+	"hoa": {"title": "GUIDE_HARD_HOA_TITLE", "body": "GUIDE_HARD_HOA_BODY"},
+	"tho": {"title": "GUIDE_HARD_THO_TITLE", "body": "GUIDE_HARD_THO_BODY"},
+	"trai_dat": {"title": "GUIDE_HARD_TRAI_DAT_TITLE", "body": "GUIDE_HARD_TRAI_DAT_BODY"},
 }
 
 
 func get_chapter_guide(planet_id: String, difficulty: String = "") -> Dictionary:
 	var mode := current_difficulty if difficulty.is_empty() else difficulty
 	if mode == DIFFICULTY_HARD and CHALLENGE_CHAPTER_GUIDES.has(planet_id):
-		return CHALLENGE_CHAPTER_GUIDES[planet_id]
+		var hard_cfg: Dictionary = CHALLENGE_CHAPTER_GUIDES[planet_id]
+		return {
+			"title": tr(str(hard_cfg.get("title", "GUIDE_DEFAULT_TITLE"))),
+			"body": tr(str(hard_cfg.get("body", ""))),
+		}
 	var meta := get_planet_meta(planet_id)
 	return {
-		"title": str(meta.get("guide_title", "HƯỚNG DẪN")),
+		"title": str(meta.get("guide_title", tr("GUIDE_DEFAULT_TITLE"))),
 		"body": str(meta.get("guide_body", "")),
 	}
 

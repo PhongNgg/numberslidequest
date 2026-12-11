@@ -108,7 +108,7 @@ theme_override_constants/shadow_offset_y = 3
 theme_override_constants/outline_size = 8
 theme_override_fonts/font = ExtResource("9_tektur")
 theme_override_font_sizes/font_size = 50
-text = "HÀNH TRÌNH CỦA KORO"
+text = "UI_STORY_TITLE"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -132,7 +132,7 @@ theme_override_font_sizes/font_size = 32
 theme_override_styles/normal = SubResource("StyleBoxTexture_skip")
 theme_override_styles/hover = SubResource("StyleBoxTexture_skip")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_skip_pressed")
-text = "Bỏ qua"
+text = "UI_SKIP"
 
 [node name="DialoguePanel" type="TextureRect" parent="."]
 layout_mode = 1
@@ -236,7 +236,7 @@ theme_override_constants/shadow_offset_y = 1
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource("12_exo_bold")
 theme_override_font_sizes/font_size = 32
-text = "Chạm để tiếp tục"
+text = "UI_TAP_TO_CONTINUE"
 horizontal_alignment = 1
 vertical_alignment = 1
 

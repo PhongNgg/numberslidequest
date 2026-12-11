@@ -161,7 +161,7 @@ theme_override_colors/font_outline_color = Color(0.05, 0.10, 0.22, 1)
 theme_override_constants/outline_size = 7
 theme_override_font_sizes/font_size = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill")
-text = "Hành tinh Băng"
+text = "UI_ICE_PLANET_DEFAULT"
 horizontal_alignment = 1
 
 [node name="ActiveAura" type="ColorRect" parent="MapCanvas"]
@@ -234,7 +234,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("10_curved")
-text = "BẢN ĐỒ HÀNH TRÌNH"
+text = "UI_MAP_TITLE"
 max_font_size = 50
 min_font_size = 24
 font_color = Color(0.847, 0.961, 1, 1)
@@ -389,7 +389,7 @@ theme_override_constants/shadow_offset_y = 2
 theme_override_constants/outline_size = 7
 theme_override_fonts/font = ExtResource("17_chakra")
 theme_override_font_sizes/font_size = 24
-text = "THƯỜNG"
+text = "UI_MODE_NORMAL"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -437,7 +437,7 @@ theme_override_constants/shadow_offset_y = 2
 theme_override_constants/outline_size = 7
 theme_override_fonts/font = ExtResource("17_chakra")
 theme_override_font_sizes/font_size = 22
-text = "THỬ THÁCH"
+text = "UI_MODE_CHALLENGE"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -469,7 +469,7 @@ theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_blue")
 theme_override_styles/hover = SubResource("StyleBoxTexture_blue")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_blue_pressed")
-text = "Hồi Sinh Hành Tinh Băng"
+text = "UI_REVIVE_ICE_PLANET"
 
 [node name="ContinueBtn" type="Button" parent="SafeMargin/VBox/BottomBar"]
 custom_minimum_size = Vector2(540, 128)
@@ -482,7 +482,7 @@ theme_override_font_sizes/font_size = 34
 theme_override_styles/normal = SubResource("StyleBoxTexture_green")
 theme_override_styles/hover = SubResource("StyleBoxTexture_green")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pressed")
-text = "TIẾP TỤC HÀNH TRÌNH ▶"
+text = "UI_CONTINUE_JOURNEY"
 
 [connection signal="pressed" from="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/EasyBtn" to="." method="_on_easy_btn_pressed"]
 [connection signal="pressed" from="SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn" to="." method="_on_hard_btn_pressed"]

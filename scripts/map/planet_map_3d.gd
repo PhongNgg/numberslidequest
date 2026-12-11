@@ -372,16 +372,22 @@ func _on_revive_btn_pressed() -> void:
 	SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_update_ice_planet_thaw(GameState.get_keys_collected().size())
+		_layout_planets()
+
+
 func _update_ice_planet_thaw(keys_count: int) -> void:
 	var stages := [
-		["Hành tinh Băng (Đóng băng)", Color(0.75, 0.88, 1.0, 1.0)],
-		["Hành tinh Băng (Cực quang Kim)", Color(0.88, 0.94, 0.86, 1.0)],
-		["Hành tinh Băng (Nảy mầm xanh)", Color(0.84, 1.0, 0.86, 1.0)],
-		["Hành tinh Băng (Suối băng tan)", Color(0.78, 1.0, 0.96, 1.0)],
-		["Hành tinh Băng (Ánh nắng ấm)", Color(1.0, 0.96, 0.82, 1.0)],
-		["Hành tinh Băng (Sắp hồi sinh!)", Color(0.95, 1.0, 0.78, 1.0)],
-		["Hành tinh Băng (Đã hồi sinh!)", Color(0.85, 1.0, 0.72, 1.0)],
+		["UI_ICE_STAGE_0", Color(0.75, 0.88, 1.0, 1.0)],
+		["UI_ICE_STAGE_1", Color(0.88, 0.94, 0.86, 1.0)],
+		["UI_ICE_STAGE_2", Color(0.84, 1.0, 0.86, 1.0)],
+		["UI_ICE_STAGE_3", Color(0.78, 1.0, 0.96, 1.0)],
+		["UI_ICE_STAGE_4", Color(1.0, 0.96, 0.82, 1.0)],
+		["UI_ICE_STAGE_5", Color(0.95, 1.0, 0.78, 1.0)],
+		["UI_ICE_STAGE_6", Color(0.85, 1.0, 0.72, 1.0)],
 	]
 	var idx := clampi(keys_count, 0, stages.size() - 1)
-	ice_label.text = str(stages[idx][0])
+	ice_label.text = tr(str(stages[idx][0]))
 	ice_planet_rect.modulate = stages[idx][1]

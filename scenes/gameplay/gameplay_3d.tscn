@@ -372,7 +372,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("14_curved")
-text = "HÀNH TINH KIM"
+text = "PLANET_KIM_NAME"
 max_font_size = 56
 min_font_size = 26
 font_color = Color(0.847, 0.961, 1, 1)
@@ -615,7 +615,7 @@ theme_override_constants/shadow_offset_y = 3
 theme_override_constants/outline_size = 7
 theme_override_fonts/font = ExtResource("25_chakra")
 theme_override_font_sizes/font_size = 40
-text = "HƯỚNG DẪN"
+text = "GUIDE_DEFAULT_TITLE"
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -646,7 +646,7 @@ theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxTexture_green_pill")
 theme_override_styles/hover = SubResource("StyleBoxTexture_green_pill")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pill_pressed")
-text = "ĐÃ HIỂU, BẮT ĐẦU!"
+text = "UI_GUIDE_START_BTN"
 
 [node name="CloseXBtn" type="Button" parent="HUD/GuideOverlay/Card"]
 layout_mode = 1
@@ -711,7 +711,7 @@ theme_override_constants/shadow_offset_y = 3
 theme_override_constants/outline_size = 7
 theme_override_fonts/font = ExtResource("25_chakra")
 theme_override_font_sizes/font_size = 40
-text = "HẾT LƯỢT GỢI Ý"
+text = "UI_AD_HINT_TITLE"
 horizontal_alignment = 1
 
 [node name="Desc" type="Label" parent="HUD/AdHintOverlay/Card/VBox"]
@@ -723,7 +723,7 @@ theme_override_constants/shadow_offset_y = 2
 theme_override_constants/line_spacing = 4
 theme_override_fonts/font = ExtResource("26_exo")
 theme_override_font_sizes/font_size = 29
-text = "Nhận ngay +3 lượt Gợi ý thông minh để Koro đồng hành cùng bạn vượt qua màn chơi khó!"
+text = "UI_AD_HINT_DESC"
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -738,7 +738,7 @@ theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxTexture_green_pill")
 theme_override_styles/hover = SubResource("StyleBoxTexture_green_pill")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pill_pressed")
-text = "NHẬN +3 LƯỢT GỢI Ý"
+text = "UI_AD_HINT_BTN"
 
 [node name="CloseXBtn" type="Button" parent="HUD/AdHintOverlay/Card"]
 layout_mode = 1
@@ -812,7 +812,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("14_curved")
-text = "HOÀN THÀNH!"
+text = "UI_VICTORY_COMPLETE"
 max_font_size = 56
 min_font_size = 26
 font_color = Color(1, 0.902, 0.6, 1)
@@ -856,7 +856,7 @@ theme_override_font_sizes/font_size = 34
 theme_override_styles/normal = SubResource("StyleBoxTexture_green_pill")
 theme_override_styles/hover = SubResource("StyleBoxTexture_green_pill")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pill_pressed")
-text = "TIẾP TỤC ▶"
+text = "UI_NEXT_CONTINUE"
 
 [node name="CelebrationFX" type="Control" parent="HUD/VictoryOverlay"]
 visible = false

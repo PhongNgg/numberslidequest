@@ -1,0 +1,207 @@
+keys,en,vi
+UI_STORY_TITLE,"KORO'S JOURNEY","HÀNH TRÌNH CỦA KORO"
+UI_SKIP,"Skip","Bỏ qua"
+UI_TAP_TO_CONTINUE,"Tap to continue","Chạm để tiếp tục"
+STORY_LINE_1,"The Ice Planet — Koro's homeland — is slowly freezing into eternal winter...","Hành tinh Băng — quê hương của Koro — đang dần chìm vào giá lạnh vĩnh cửu..."
+STORY_LINE_2,"Across the starry sky, the Five Elemental Planets and Earth shine with the power of life.","Trên bầu trời sao, 6 hành tinh Ngũ Hành và Trái Đất tỏa sáng nguồn năng lượng sự sống."
+STORY_LINE_3,"Koro sets out across Metal, Wood, Water, Fire, and Stone to gather all 5 Elemental Keys...","Koro quyết định lên đường vượt qua Kim, Mộc, Thủy, Hỏa, Thổ để thu thập đủ 5 chiếc Chìa Khóa Nguyên Tố..."
+STORY_LINE_4,"...and reach Planet Earth to claim the Power of Revival, bringing green life back home!","...và tiến tới Trái Đất nhận Quyền Năng Hồi Sinh, mang màu xanh trở lại cho quê hương mình!"
+UI_MAP_TITLE,"JOURNEY MAP","BẢN ĐỒ HÀNH TRÌNH"
+UI_MODE_NORMAL,"NORMAL","THƯỜNG"
+UI_MODE_CHALLENGE,"CHALLENGE","THỬ THÁCH"
+UI_REVIVE_ICE_PLANET,"Revive the Ice Planet","Hồi Sinh Hành Tinh Băng"
+UI_CONTINUE_JOURNEY,"CONTINUE JOURNEY ▶","TIẾP TỤC HÀNH TRÌNH ▶"
+UI_ICE_PLANET_DEFAULT,"Ice Planet","Hành tinh Băng"
+UI_ICE_STAGE_0,"Ice Planet (Frozen)","Hành tinh Băng (Đóng băng)"
+UI_ICE_STAGE_1,"Ice Planet (Metal Aurora)","Hành tinh Băng (Cực quang Kim)"
+UI_ICE_STAGE_2,"Ice Planet (First Sprouts)","Hành tinh Băng (Nảy mầm xanh)"
+UI_ICE_STAGE_3,"Ice Planet (Thawing Streams)","Hành tinh Băng (Suối băng tan)"
+UI_ICE_STAGE_4,"Ice Planet (Warm Sunlight)","Hành tinh Băng (Ánh nắng ấm)"
+UI_ICE_STAGE_5,"Ice Planet (Almost Revived!)","Hành tinh Băng (Sắp hồi sinh!)"
+UI_ICE_STAGE_6,"Ice Planet (Revived!)","Hành tinh Băng (Đã hồi sinh!)"
+UI_ENDING_TITLE,"ICE PLANET REVIVED!","HÀNH TINH BĂNG HỒI SINH!"
+UI_ENDING_EPILOGUE_1,"[center]The five elemental energies converge with the Power of Earth...[/center]","[center]Năm luồng năng lượng Ngũ Hành hội tụ cùng Quyền Năng Trái Đất...[/center]"
+UI_ENDING_EPILOGUE_2,"[center]The Ice Planet shines with life again! Thank you for joining Koro's journey![/center]","[center]Hành tinh Băng đã hồi sinh rực rỡ! Cảm ơn bạn đã đồng hành cùng Koro![/center]"
+UI_ENDING_FINISH_BTN,"COMPLETE JOURNEY","HOÀN THÀNH HÀNH TRÌNH"
+PLANET_KIM_NAME,"Metal Planet","Hành tinh Kim"
+PLANET_KIM_SUBTITLE,"Gleaming clockwork dawn","Khởi đầu cơ khí ánh kim"
+PLANET_KIM_MECHANIC,"Metal Locked tiles unlock when the previous number reaches its goal slot","Khối Khóa Kim tự mở khi khối số liền trước vào đúng vị trí đích"
+PLANET_KIM_KEY,"Metal Planet Key","Chìa Khóa Hành Tinh Kim"
+PLANET_MOC_NAME,"Wood Planet","Hành tinh Mộc"
+PLANET_MOC_SUBTITLE,"Ancient glowing forest","Khu rừng phát sáng cổ thụ"
+PLANET_MOC_MECHANIC,"Wooden obstacle tiles stay fixed in place — slide smoothly around them","Ô khung gỗ đan chéo đứng cố định — hãy trượt vòng khéo léo quanh chúng"
+PLANET_MOC_KEY,"Wood Planet Key","Chìa Khóa Hành Tinh Mộc"
+PLANET_THUY_NAME,"Water Planet","Hành tinh Thủy"
+PLANET_THUY_SUBTITLE,"Azure crystal archipelago","Quần đảo pha lê lam ngọc"
+PLANET_THUY_MECHANIC,"Slippery ice lets you slide whole rows or columns in one tap","Mặt băng trơn đẩy trượt cực nhanh cả dãy khối theo dòng nước"
+PLANET_THUY_KEY,"Water Planet Key","Chìa Khóa Hành Tinh Thủy"
+PLANET_HOA_NAME,"Fire Planet","Hành tinh Hỏa"
+PLANET_HOA_SUBTITLE,"Blazing magma forge","Lò luyện dung nham rực cháy"
+PLANET_HOA_MECHANIC,"The magma forge limits your moves — plan every slide carefully","Lò dung nham giới hạn số lượt đi — tính toán từng bước trượt khéo léo"
+PLANET_HOA_KEY,"Fire Planet Key","Chìa Khóa Hành Tinh Hỏa"
+PLANET_THO_NAME,"Stone Planet","Hành tinh Thổ"
+PLANET_THO_SUBTITLE,"Ancient sandstone canyons","Hẻm núi sa thạch cổ đại"
+PLANET_THO_MECHANIC,"Heavy Stone tiles with horizontal arrows slide sideways only; vertical arrows slide up/down only","Đá Nặng mang mũi tên ngang chỉ trượt ngang, mũi tên dọc chỉ trượt dọc"
+PLANET_THO_KEY,"Stone Planet Key","Chìa Khóa Hành Tinh Thổ"
+PLANET_TRAI_DAT_NAME,"Planet Earth","Trái Đất"
+PLANET_TRAI_DAT_SUBTITLE,"Where the Five Elements unite in life","Nơi Ngũ Hành hội tụ sự sống"
+PLANET_TRAI_DAT_MECHANIC,"All Five Element mechanics unite — unlock the Power of Revival","Hội tụ các cơ chế Ngũ Hành — mở khóa Quyền Năng Hồi Sinh"
+PLANET_TRAI_DAT_KEY,"Power of Life Revival","Quyền Năng Hồi Sinh Sự Sống"
+GUIDE_DEFAULT_TITLE,"HOW TO PLAY","HƯỚNG DẪN"
+GUIDE_KIM_TITLE,"HOW TO PLAY — METAL PLANET","HƯỚNG DẪN — HÀNH TINH KIM"
+GUIDE_KIM_BODY,"[color=#FFE699][b]Goal:[/b][/color] Arrange numbers [b]1 to 8[/b] in order (left to right, top to bottom).
+[color=#80E8FF][b]How to slide:[/b][/color] Tap any tile in the same row or column as the empty space.
+[color=#FFE699][b]Locked tiles:[/b][/color] Unlock by placing the previous number (e.g., [b]4[/b] unlocks [b]5[/b]) [b]directly to its left[/b] or into its [b]goal slot[/b]. Tap a locked tile for a hint!","[color=#FFE699][b]Mục tiêu:[/b][/color] Xếp các số từ [b]1 đến 8[/b] theo thứ tự (trái sang phải, trên xuống dưới).
+[color=#80E8FF][b]Cách trượt:[/b][/color] Chạm vào khối cùng hàng hoặc cột với ô trống để trượt.
+[color=#FFE699][b]Khối bị khóa:[/b][/color] Mở khi bạn đặt số đứng trước nó (VD: số [b]4[/b] mở số [b]5[/b]) [b]ngay bên trái khối khóa[/b] hoặc về [b]đúng ô của nó[/b]. Chạm khối khóa để xem gợi ý!"
+GUIDE_MOC_TITLE,"HOW TO PLAY — WOOD PLANET","HƯỚNG DẪN — HÀNH TINH MỘC"
+GUIDE_MOC_BODY,"[color=#FFE699][b]Goal:[/b][/color] Arrange the numbered tiles in order from left to right, top to bottom.
+[color=#80E8FF][b]Fixed obstacles:[/b][/color] Wooden obstacle tiles stay locked in place and cannot be moved through.
+[color=#FFE699][b]Tip:[/b][/color] Route numbered tiles around the obstacles to guide them into place.","[color=#FFE699][b]Mục tiêu:[/b][/color] Xếp các khối số theo thứ tự từ trái sang phải, trên xuống dưới.
+[color=#80E8FF][b]Ô gỗ cố định:[/b][/color] Ô có khung gỗ đan chéo đứng yên hoàn toàn, không thể trượt qua.
+[color=#FFE699][b]Mẹo:[/b][/color] Hãy trượt các khối số đi vòng quanh ô gỗ để đưa về đúng vị trí."
+GUIDE_THUY_TITLE,"HOW TO PLAY — WATER PLANET","HƯỚNG DẪN — HÀNH TINH THỦY"
+GUIDE_THUY_BODY,"[color=#FFE699][b]4×4 Board:[/b][/color] Arrange numbers [b]1 to 15[/b] in order, leaving the bottom-right corner empty.
+[color=#80E8FF][b]Slippery ice:[/b][/color] Tapping a tile further from the empty slot slides the whole line at once.
+[color=#FFE699][b]Tip:[/b][/color] Finish the top row [b]1–2–3–4[/b] first before solving the lower rows.","[color=#FFE699][b]Bàn cờ 4×4:[/b][/color] Xếp các số từ [b]1 đến 15[/b] theo thứ tự, để trống góc dưới phải.
+[color=#80E8FF][b]Mặt băng trơn:[/b][/color] Chạm vào khối ở xa ô trống sẽ đẩy trượt nhanh cả dãy cùng lúc.
+[color=#FFE699][b]Mẹo:[/b][/color] Xếp xong hàng [b]1–2–3–4[/b] trước rồi mới xếp các hàng dưới."
+GUIDE_HOA_TITLE,"HOW TO PLAY — FIRE PLANET","HƯỚNG DẪN — HÀNH TINH HỎA"
+GUIDE_HOA_BODY,"[color=#FFE699][b]4×4 Board (Move Limit):[/b][/color] Arrange [b]1 to 15[/b] before the lava runs out of moves!
+[color=#80E8FF][b]Quick tip:[/b][/color] Complete the [b]top row[/b] first, then the [b]left column[/b]. If you almost win when moves run out, use [b]Energy[/b] or get extra moves!","[color=#FFE699][b]Bàn cờ 4×4 (Giới hạn lượt):[/b][/color] Xếp số [b]1 đến 15[/b] trước khi hết lượt dung nham!
+[color=#80E8FF][b]Mẹo giải nhanh:[/b][/color] Xếp gọn [b]hàng trên cùng[/b] trước rồi đến [b]cột bên trái[/b]. Nếu suýt thắng khi hết lượt, bạn có thể dùng [b]Năng lượng[/b] hoặc xem gợi ý để nhận thêm lượt!"
+GUIDE_THO_TITLE,"HOW TO PLAY — STONE PLANET","HƯỚNG DẪN — HÀNH TINH THỔ"
+GUIDE_THO_BODY,"[color=#FFE699][b]5×5 Board:[/b][/color] Arrange numbers [b]1 to 24[/b] in order.
+[color=#80E8FF][b]One-Way Heavy Stones:[/b][/color] Check the arrow badge on the stone tile:
+• [b]HORIZONTAL[/b] arrow: slides left / right only.
+• [b]VERTICAL[/b] arrow: slides up / down only.","[color=#FFE699][b]Bàn cờ 5×5:[/b][/color] Xếp các số từ [b]1 đến 24[/b] theo đúng thứ tự.
+[color=#80E8FF][b]Đá Nặng 1 chiều:[/b][/color] Xem mũi tên ở góc trên phải của khối đá:
+• Mũi tên [b]NGANG[/b]: chỉ trượt trái / phải.
+• Mũi tên [b]DỌC[/b]: chỉ trượt lên / xuống."
+GUIDE_TRAI_DAT_TITLE,"HOW TO PLAY — PLANET EARTH","HƯỚNG DẪN — TRÁI ĐẤT"
+GUIDE_TRAI_DAT_BODY,"[color=#FFE699][b]5×5 Finale:[/b][/color] Combines special tiles from all 5 previous planets:
+• [color=#FFE699][b]Locked tiles:[/b][/color] Place the previous number directly left of it or in its goal slot.
+• [color=#80E8FF][b]Obstacles:[/b][/color] Fixed in place.   • [color=#FFE699][b]Arrow stones:[/b][/color] Slide one axis only.","[color=#FFE699][b]Chặng cuối 5×5:[/b][/color] Kết hợp các khối đặc biệt đã gặp ở 5 hành tinh trước:
+• [color=#FFE699][b]Khối khóa:[/b][/color] Đặt số đứng trước nó ngay bên trái hoặc về đúng ô để mở.
+• [color=#80E8FF][b]Ô gỗ:[/b][/color] Đứng yên cố định.   • [color=#FFE699][b]Đá mũi tên:[/b][/color] Chỉ trượt 1 chiều."
+GUIDE_HARD_KIM_TITLE,"HOW TO PLAY — METAL PLANET","HƯỚNG DẪN — HÀNH TINH KIM"
+GUIDE_HARD_KIM_BODY,"[color=#FFE699][b]3×3 Board (Challenge):[/b][/color] Arrange [b]1 to 8[/b] in order. Locked tiles appear from the very first level!
+[color=#80E8FF][b]How to unlock:[/b][/color] Place the previous number (e.g., [b]7[/b] unlocks [b]8[/b]) [b]directly to its left[/b] or into its [b]goal slot[/b].
+[color=#FFE699][b]Tip:[/b][/color] Tap a locked tile to highlight the required number and its target slot!","[color=#FFE699][b]Bàn cờ 3×3 (Thử Thách):[/b][/color] Xếp số [b]1 đến 8[/b] theo thứ tự. Khối bị khóa xuất hiện ngay từ màn đầu!
+[color=#80E8FF][b]Cách mở khóa:[/b][/color] Đặt số đứng trước nó (VD: số [b]7[/b] mở số [b]8[/b]) [b]ngay bên trái khối khóa[/b] hoặc đưa về [b]đúng ô của nó[/b].
+[color=#FFE699][b]Mẹo:[/b][/color] Chạm khối khóa để làm sáng số cần xếp và ô đích!"
+GUIDE_HARD_MOC_TITLE,"HOW TO PLAY — WOOD PLANET","HƯỚNG DẪN — HÀNH TINH MỘC"
+GUIDE_HARD_MOC_BODY,"[color=#FFE699][b]4×4 Board (Challenge):[/b][/color] Arrange numbered tiles from left to right, top to bottom.
+[color=#80E8FF][b]Fixed obstacles:[/b][/color] Cross-framed wood tiles stay fixed and cannot be slid across.
+[color=#FFE699][b]Tip:[/b][/color] Weave tiles around the obstacles to complete rows and columns cleanly.","[color=#FFE699][b]Bàn cờ 4×4 (Thử Thách):[/b][/color] Xếp các khối số theo thứ tự từ trái sang phải, trên xuống dưới.
+[color=#80E8FF][b]Ô gỗ cố định:[/b][/color] Khung gỗ đan chéo đứng yên cố định, không thể trượt qua.
+[color=#FFE699][b]Mẹo:[/b][/color] Luồn các khối số vòng quanh ô gỗ để xếp gọn từng hàng và cột."
+GUIDE_HARD_THUY_TITLE,"HOW TO PLAY — WATER PLANET","HƯỚNG DẪN — HÀNH TINH THỦY"
+GUIDE_HARD_THUY_BODY,"[color=#FFE699][b]4×4 Board (Challenge):[/b][/color] Fast multi-tile ice slides combined with [b]Locked tiles[/b] on higher stages.
+[color=#80E8FF][b]How to unlock:[/b][/color] Place the previous number [b]directly to its left[/b] or in its [b]goal slot[/b] (tap a locked tile for a hint).
+[color=#FFE699][b]Tip:[/b][/color] Solve the top row first to open up maneuvering space.","[color=#FFE699][b]Bàn cờ 4×4 (Thử Thách):[/b][/color] Mặt băng trượt nhanh cả dãy, kèm thêm [b]Khối bị khóa[/b] ở các màn cao.
+[color=#80E8FF][b]Cách mở khóa:[/b][/color] Đặt số đứng trước khối khóa [b]ngay bên trái nó[/b] hoặc về [b]đúng ô đích[/b] (chạm khối khóa để xem gợi ý).
+[color=#FFE699][b]Mẹo:[/b][/color] Xếp hàng trên cùng trước để mở rộng khoảng trống."
+GUIDE_HARD_HOA_TITLE,"HOW TO PLAY — FIRE PLANET","HƯỚNG DẪN — HÀNH TINH HỎA"
+GUIDE_HARD_HOA_BODY,"[color=#FFE699][b]5×5 Board (Challenge — Move Limit):[/b][/color] Combines [b]Fixed obstacles[/b], [b]Locked tiles[/b], and a [b]lava move limit[/b]!
+[color=#80E8FF][b]Strategy:[/b][/color] Slide around obstacles and unlock metal tiles early before moves run out.
+[color=#FFE699][b]Bonus:[/b][/color] Clearing Hard / Super Hard / Ultra Hard stages grants [b]double[/b] Hints & Energy!","[color=#FFE699][b]Bàn cờ 5×5 (Thử Thách — Giới hạn lượt):[/b][/color] Kết hợp [b]Ô gỗ cố định[/b], [b]Khối bị khóa[/b] và [b]giới hạn lượt dung nham[/b]!
+[color=#80E8FF][b]Cách chơi:[/b][/color] Trượt vòng qua ô gỗ; đặt số đứng trước [b]ngay bên trái khối khóa[/b] hoặc về [b]đúng ô[/b] để mở khóa trước khi hết lượt.
+[color=#FFE699][b]Mẹo:[/b][/color] Vượt màn Khó / Siêu Khó / Cực Khó nhận thưởng [b]gấp đôi[/b] Gợi ý & Năng lượng!"
+GUIDE_HARD_THO_TITLE,"HOW TO PLAY — STONE PLANET","HƯỚNG DẪN — HÀNH TINH THỔ"
+GUIDE_HARD_THO_BODY,"[color=#FFE699][b]5×5 Board (Challenge):[/b][/color] Features [b]2 One-Way Heavy Stones[/b] right from the very first level!
+[color=#80E8FF][b]Heavy Stone rule:[/b][/color] Check the arrow badge on the stone tile:
+• [b]HORIZONTAL[/b] arrow: slides left / right only.
+• [b]VERTICAL[/b] arrow: slides up / down only.","[color=#FFE699][b]Bàn cờ 5×5 (Thử Thách):[/b][/color] Có tới [b]2 Đá Nặng 1 chiều[/b] ngay từ màn đầu tiên!
+[color=#80E8FF][b]Luật Đá Nặng:[/b][/color] Xem mũi tên ở góc trên phải của khối đá:
+• Mũi tên [b]NGANG[/b]: chỉ trượt trái / phải.
+• Mũi tên [b]DỌC[/b]: chỉ trượt lên / xuống."
+GUIDE_HARD_TRAI_DAT_TITLE,"HOW TO PLAY — PLANET EARTH","HƯỚNG DẪN — TRÁI ĐẤT"
+GUIDE_HARD_TRAI_DAT_BODY,"[color=#FFE699][b]5×5 Finale (Challenge):[/b][/color] Combines all 3 toughest mechanics on one board:
+• [color=#FFE699][b]Locked tiles:[/b][/color] Place the previous number directly left of it or in its goal slot.
+• [color=#80E8FF][b]Obstacles:[/b][/color] Fixed in place.   • [color=#FFE699][b]2 Arrow stones:[/b][/color] Slide one axis only.","[color=#FFE699][b]Chặng cuối 5×5 (Thử Thách):[/b][/color] Hội tụ cả 3 thử thách khó nhất trên cùng bàn cờ:
+• [color=#FFE699][b]Khối khóa:[/b][/color] Đặt số đứng trước nó ngay bên trái hoặc về đúng ô để mở.
+• [color=#80E8FF][b]Ô gỗ:[/b][/color] Đứng yên cố định.   • [color=#FFE699][b]2 Đá mũi tên:[/b][/color] Chỉ trượt 1 chiều."
+HUD_GUIDE_HINT_TITLE,"HINT BUTTON","NÚT GỢI Ý"
+HUD_GUIDE_HINT_BODY,"[color=#FFE699][b]Next-move hint:[/b][/color]
+Highlights the best tile to slide next toward solving the board.
+
+[color=#80E8FF]Tap again to use right away![/color]","[color=#FFE699][b]Gợi ý bước tiếp theo:[/b][/color]
+Làm sáng khối số nên trượt tiếp theo để đưa bàn cờ về đích.
+
+[color=#80E8FF]Nhấn thêm 1 lần nữa để dùng ngay![/color]"
+HUD_GUIDE_AUTO_SOLVE_TITLE,"AUTO-SOLVE BUTTON","NÚT TỰ GIẢI"
+HUD_GUIDE_AUTO_SOLVE_BODY,"[color=#FFE699][b]Automatic solve:[/b][/color]
+Koro slides the tiles step by step until the puzzle is solved.
+
+[color=#80E8FF]Tap again to start![/color]","[color=#FFE699][b]Tự động giải màn:[/b][/color]
+Koro sẽ tự trượt từng khối một cho đến khi hoàn thành bàn cờ.
+
+[color=#80E8FF]Nhấn thêm 1 lần nữa để bắt đầu![/color]"
+HUD_GUIDE_UNDO_TITLE,"UNDO BUTTON","NÚT HOÀN TÁC"
+HUD_GUIDE_UNDO_BODY,"[color=#FFE699][b]Step back 1 move:[/b][/color]
+Returns the tile to its previous position if you slid by mistake.
+
+[color=#80E8FF]Tap again to undo![/color]","[color=#FFE699][b]Lùi lại 1 bước:[/b][/color]
+Đưa khối số quay về vị trí ngay trước đó nếu bạn trượt nhầm.
+
+[color=#80E8FF]Nhấn thêm 1 lần nữa để hoàn tác![/color]"
+HUD_GUIDE_RESET_TITLE,"RESTART BUTTON","NÚT LÀM LẠI"
+HUD_GUIDE_RESET_BODY,"[color=#FFE699][b]Start fresh:[/b][/color]
+Resets the board back to the starting layout of the current level.
+
+[color=#80E8FF]Tap again to restart![/color]","[color=#FFE699][b]Chơi lại từ đầu:[/b][/color]
+Sắp xếp lại bàn cờ về trạng thái ban đầu của màn hiện tại.
+
+[color=#80E8FF]Nhấn thêm 1 lần nữa để làm lại![/color]"
+UI_GUIDE_START_BTN,"GOT IT, LET'S PLAY!","ĐÃ HIỂU, BẮT ĐẦU!"
+UI_GUIDE_OK_BTN,"GOT IT!","ĐÃ HIỂU!"
+UI_AD_HINT_TITLE,"OUT OF HINTS","HẾT LƯỢT GỢI Ý"
+UI_AD_HINT_DESC,"Get +3 smart Hints so Koro can help you through tough levels!","Nhận ngay +3 lượt Gợi ý thông minh để Koro đồng hành cùng bạn vượt qua màn chơi khó!"
+UI_AD_HINT_BTN,"GET +3 HINTS","NHẬN +3 LƯỢT GỢI Ý"
+UI_TIER_HARD,"🔥 HARD","🔥 MÀN KHÓ"
+UI_TIER_SUPER_HARD,"⚡ SUPER HARD","⚡ SIÊU KHÓ"
+UI_TIER_ULTRA_HARD,"👑 ULTRA HARD","👑 CỰC KHÓ"
+MOVE_LIMIT_KIM_COUNTDOWN,"%d moves left before the gears lock!","Còn %d lượt trước khi bộ máy khóa lại!"
+MOVE_LIMIT_KIM_FAIL,"The gears have jammed — get extra moves or try again!","Bộ máy đã khóa cứng — nhận thêm lượt hoặc thử lại nhé!"
+MOVE_LIMIT_MOC_COUNTDOWN,"%d moves left before the vines close in!","Còn %d lượt trước khi dây leo bủa vây!"
+MOVE_LIMIT_MOC_FAIL,"The vines have closed in — get extra moves or try again!","Dây leo đã bủa vây — nhận thêm lượt hoặc thử lại nhé!"
+MOVE_LIMIT_THUY_COUNTDOWN,"%d moves left before the ice freezes solid!","Còn %d lượt trước khi mặt băng đóng cứng!"
+MOVE_LIMIT_THUY_FAIL,"The ice froze solid — get extra moves or try again!","Mặt băng đã đóng cứng — nhận thêm lượt hoặc thử lại nhé!"
+MOVE_LIMIT_HOA_COUNTDOWN,"%d moves left before the lava rises!","Còn %d lượt trước khi dung nham tràn!"
+MOVE_LIMIT_HOA_FAIL,"The lava overheated — get extra moves or try again!","Dung nham quá nhiệt — nhận thêm lượt hoặc thử lại nhé!"
+MOVE_LIMIT_THO_COUNTDOWN,"%d moves left before the sandstorm hits!","Còn %d lượt trước khi bão cát ập đến!"
+MOVE_LIMIT_THO_FAIL,"The sandstorm has arrived — get extra moves or try again!","Bão cát đã ập đến — nhận thêm lượt hoặc thử lại nhé!"
+MOVE_LIMIT_TRAI_DAT_COUNTDOWN,"%d moves left before the elemental seal closes!","Còn %d lượt trước khi mạch ngũ hành khép lại!"
+MOVE_LIMIT_TRAI_DAT_FAIL,"The elemental seal closed — get extra moves or try again!","Mạch ngũ hành đã khép — nhận thêm lượt hoặc thử lại nhé!"
+MOVE_LIMIT_DEFAULT_COUNTDOWN,"%d moves left!","Còn %d lượt đi!"
+MOVE_LIMIT_DEFAULT_FAIL,"Out of moves — get extra moves or try again!","Bạn đã hết lượt đi — nhận thêm lượt hoặc thử lại nhé!"
+UI_REVIVE_SURGE_MOVES,"•  +%d MOVES","•  +%d LƯỢT"
+UI_REVIVE_WATCH_AD,"WATCH AD (+%d MOVES)","XEM QUẢNG CÁO (+%d LƯỢT)"
+UI_VICTORY_COMPLETE,"COMPLETE!","HOÀN THÀNH!"
+UI_VICTORY_WIN,"VICTORY!","CHIẾN THẮNG!"
+UI_VICTORY_REVIVED,"REVIVED!","HỒI SINH!"
+UI_VICTORY_STATS,"%d moves (Best: %d)  •  Try #%d","%d lượt (Kỷ lục: %d)  •  Lần thử #%d"
+UI_REWARD_HINTS,"+%d Hints","+%d Gợi ý"
+UI_REWARD_ENERGY,"+%d Energy","+%d Năng lượng"
+UI_REWARD_BANNER,"Reward: %s  •  Try #%d","Thưởng: %s  •  Lần thử #%d"
+UI_NEXT_CONTINUE,"CONTINUE ▶","TIẾP TỤC ▶"
+UI_NEXT_PLANET,"NEXT PLANET ▶","ĐI TỚI HÀNH TINH KẾ TIẾP ▶"
+UI_NEXT_REVIVE_ICE,"REVIVE ICE PLANET ▶","HỒI SINH HÀNH TINH BĂNG ▶"
+UI_FAIL_NEAR_MISS_TITLE,"SO CLOSE!","SUÝT THẮNG!"
+UI_FAIL_OUT_OF_MOVES_TITLE,"OUT OF MOVES!","HẾT LƯỢT ĐI!"
+UI_FAIL_NEAR_MISS_DESC,"Just a few moves from winning! Revive now to finish this level?","Chỉ còn vài bước nữa là về đích! Hồi sinh ngay để hoàn thành màn này?"
+UI_TRY_AGAIN,"TRY AGAIN","CHƠI LẠI"
+UI_AD_HINTS_GRANTED,"Received +%d Hints!","Đã nhận thêm +%d lượt Gợi ý!"
+UI_AD_TIMEOUT,"Ad timed out, please try again!","Quảng cáo phản hồi quá lâu, vui lòng thử lại!"
+UI_AD_LOAD_FAILED,"Couldn't load ad, please try again later!","Không tải được quảng cáo, vui lòng thử lại sau!"
+UI_AD_DISMISSED_REVIVE,"Watch the full ad to get extra moves.","Bạn cần xem hết quảng cáo để nhận thêm lượt đi."
+UI_AD_DISMISSED_HINTS,"Watch the full ad to get extra Hints.","Bạn cần xem hết quảng cáo để nhận lượt Gợi ý."
+TOAST_LOCK_HINT,"Place %d right beside %d on the left, or move %d to the glowing gold slot to unlock!","Đặt số %d ngay bên trái số %d hoặc đưa số %d về ô sáng vàng để mở khóa!"
+TOAST_WOOD_OBSTACLE,"Fixed obstacle — slide tiles around it!","Ô gỗ cố định — hãy trượt các khối vòng qua!"
+TOAST_STUMP_OBSTACLE,"Ancient tree stump cannot be moved!","Gốc cây cổ thụ không thể dịch chuyển!"
+TOAST_HEAVY_H,"Heavy stone only slides HORIZONTALLY!","Đá nặng chỉ trượt được theo phương NGANG!"
+TOAST_HEAVY_V,"Heavy stone only slides VERTICALLY!","Đá nặng chỉ trượt được theo phương DỌC!"
+TOAST_EXTRA_MOVES,"+%d moves! Keep going!","+%d lượt đi! Tiếp tục chinh phục nào!"
+TOAST_TILE_UNLOCKED,"Unlocked tile %d!","Đã mở khóa khối %d!"
+TOAST_UNDO_LIMIT,"No Undos left on this move-limited level!","Đã hết lượt Hoàn tác ở màn giới hạn bước này!"

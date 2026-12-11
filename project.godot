@@ -46,6 +46,11 @@ theme/custom="res://assets/themes/koro_alien_theme.tres"
 
 pointing/emulate_touch_from_mouse=true
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://assets/locales/translations.en.translation", "res://assets/locales/translations.vi.translation")
+locale/fallback="en"
+
 [rendering]
 
 renderer/rendering_method="mobile"

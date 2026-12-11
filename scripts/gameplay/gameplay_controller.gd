@@ -72,46 +72,46 @@ const BLUE_PILL_BTN_PATH: String = "res://assets/textures/04_ui_ribbons_buttons/
 
 const PLANET_MOVE_LIMIT_TEXT: Dictionary = {
 	"kim": {
-		"countdown": "Còn %d lượt trước khi bộ máy khóa lại!",
-		"fail": "Bộ máy đã khóa cứng — nhận thêm lượt hoặc thử lại nhé!",
+		"countdown": "MOVE_LIMIT_KIM_COUNTDOWN",
+		"fail": "MOVE_LIMIT_KIM_FAIL",
 	},
 	"moc": {
-		"countdown": "Còn %d lượt trước khi dây leo bủa vây!",
-		"fail": "Dây leo đã bủa vây — nhận thêm lượt hoặc thử lại nhé!",
+		"countdown": "MOVE_LIMIT_MOC_COUNTDOWN",
+		"fail": "MOVE_LIMIT_MOC_FAIL",
 	},
 	"thuy": {
-		"countdown": "Còn %d lượt trước khi mặt băng đóng cứng!",
-		"fail": "Mặt băng đã đóng cứng — nhận thêm lượt hoặc thử lại nhé!",
+		"countdown": "MOVE_LIMIT_THUY_COUNTDOWN",
+		"fail": "MOVE_LIMIT_THUY_FAIL",
 	},
 	"hoa": {
-		"countdown": "Còn %d lượt trước khi dung nham tràn!",
-		"fail": "Dung nham quá nhiệt — nhận thêm lượt hoặc thử lại nhé!",
+		"countdown": "MOVE_LIMIT_HOA_COUNTDOWN",
+		"fail": "MOVE_LIMIT_HOA_FAIL",
 	},
 	"tho": {
-		"countdown": "Còn %d lượt trước khi bão cát ập đến!",
-		"fail": "Bão cát đã ập đến — nhận thêm lượt hoặc thử lại nhé!",
+		"countdown": "MOVE_LIMIT_THO_COUNTDOWN",
+		"fail": "MOVE_LIMIT_THO_FAIL",
 	},
 	"trai_dat": {
-		"countdown": "Còn %d lượt trước khi mạch ngũ hành khép lại!",
-		"fail": "Mạch ngũ hành đã khép — nhận thêm lượt hoặc thử lại nhé!",
+		"countdown": "MOVE_LIMIT_TRAI_DAT_COUNTDOWN",
+		"fail": "MOVE_LIMIT_TRAI_DAT_FAIL",
 	},
 }
 
 const TIER_BADGE_STYLES: Dictionary = {
 	"hard": {
-		"label": "🔥 MÀN KHÓ",
+		"label": "UI_TIER_HARD",
 		"bg": Color(0.76, 0.34, 0.08, 0.94),
 		"border": Color(1.0, 0.82, 0.32, 1.0),
 		"text": Color(1.0, 0.96, 0.84, 1.0),
 	},
 	"super_hard": {
-		"label": "⚡ SIÊU KHÓ",
+		"label": "UI_TIER_SUPER_HARD",
 		"bg": Color(0.76, 0.14, 0.18, 0.95),
 		"border": Color(1.0, 0.72, 0.24, 1.0),
 		"text": Color(1.0, 0.96, 0.88, 1.0),
 	},
 	"ultra_hard": {
-		"label": "👑 CỰC KHÓ",
+		"label": "UI_TIER_ULTRA_HARD",
 		"bg": Color(0.36, 0.10, 0.54, 0.96),
 		"border": Color(1.0, 0.84, 0.30, 1.0),
 		"text": Color(1.0, 0.95, 0.78, 1.0),
@@ -125,6 +125,7 @@ var _tier_badge_label: Label = null
 var _revive_box: VBoxContainer = null
 var _revive_ad_btn: Button = null
 var _revive_surge_btn: Button = null
+var _revive_surge_moves_label: Label = null
 var _revives_used: int = 0
 var _is_fail_modal: bool = false
 var _current_tier: String = "normal"
@@ -207,6 +208,18 @@ func _ready() -> void:
 	_request_layout()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		var meta := GameState.get_planet_meta(GameState.current_planet_id)
+		chapter_label.set("text", str(meta["name"]).to_upper())
+		_update_tier_badge(_current_tier)
+		if _revive_ad_btn != null:
+			_revive_ad_btn.text = tr("UI_REVIVE_WATCH_AD") % AdService.REWARD_REVIVE_MOVES_PER_AD
+		if _revive_surge_moves_label != null:
+			_revive_surge_moves_label.text = tr("UI_REVIVE_SURGE_MOVES") % REVIVE_SURGE_EXTRA_MOVES
+		_on_viewport_resized()
+
+
 func _exit_tree() -> void:
 	_set_mechanic_warn_blink(false)
 	if AdService != null:
@@ -270,7 +283,7 @@ func _update_tier_badge(tier: String) -> void:
 	sb.shadow_color = Color(0, 0, 0, 0.35)
 	sb.shadow_size = 6
 	_tier_badge.add_theme_stylebox_override("panel", sb)
-	_tier_badge_label.text = str(cfg["label"])
+	_tier_badge_label.text = tr(str(cfg["label"]))
 	_tier_badge_label.add_theme_color_override("font_color", cfg["text"])
 	_tier_badge.visible = true
 
@@ -293,7 +306,7 @@ func _setup_revive_controls() -> void:
 	_revive_box.add_child(_revive_surge_btn)
 
 	_revive_ad_btn = _create_revive_button(
-		"XEM QUẢNG CÁO (+%d LƯỢT)" % AdService.REWARD_REVIVE_MOVES_PER_AD
+		tr("UI_REVIVE_WATCH_AD") % AdService.REWARD_REVIVE_MOVES_PER_AD
 	)
 	_revive_ad_btn.pressed.connect(_on_revive_ad_pressed)
 	_revive_box.add_child(_revive_ad_btn)
@@ -381,7 +394,8 @@ func _populate_revive_surge_button_content(btn: Button) -> void:
 
 	var moves_lbl := Label.new()
 	moves_lbl.name = "LabelMoves"
-	moves_lbl.text = "•  +%d LƯỢT" % REVIVE_SURGE_EXTRA_MOVES
+	moves_lbl.text = tr("UI_REVIVE_SURGE_MOVES") % REVIVE_SURGE_EXTRA_MOVES
+	_revive_surge_moves_label = moves_lbl
 	moves_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	moves_lbl.add_theme_font_size_override("font_size", 30)
 	moves_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
@@ -853,20 +867,20 @@ func _refresh_hint_button() -> void:
 
 const HUD_BUTTON_GUIDES: Dictionary = {
 	"hud_hint": {
-		"title": "NÚT GỢI Ý",
-		"body": "[color=#FFE699][b]Gợi ý bước tiếp theo:[/b][/color]\nLàm sáng khối số nên trượt tiếp theo để đưa bàn cờ về đích.\n\n[color=#80E8FF]Nhấn thêm 1 lần nữa để dùng ngay![/color]",
+		"title": "HUD_GUIDE_HINT_TITLE",
+		"body": "HUD_GUIDE_HINT_BODY",
 	},
 	"hud_auto_solve": {
-		"title": "NÚT TỰ GIẢI",
-		"body": "[color=#FFE699][b]Tự động giải màn:[/b][/color]\nKoro sẽ tự trượt từng khối một cho đến khi hoàn thành bàn cờ.\n\n[color=#80E8FF]Nhấn thêm 1 lần nữa để bắt đầu![/color]",
+		"title": "HUD_GUIDE_AUTO_SOLVE_TITLE",
+		"body": "HUD_GUIDE_AUTO_SOLVE_BODY",
 	},
 	"hud_undo": {
-		"title": "NÚT HOÀN TÁC",
-		"body": "[color=#FFE699][b]Lùi lại 1 bước:[/b][/color]\nĐưa khối số quay về vị trí ngay trước đó nếu bạn trượt nhầm.\n\n[color=#80E8FF]Nhấn thêm 1 lần nữa để hoàn tác![/color]",
+		"title": "HUD_GUIDE_UNDO_TITLE",
+		"body": "HUD_GUIDE_UNDO_BODY",
 	},
 	"hud_reset": {
-		"title": "NÚT LÀM LẠI",
-		"body": "[color=#FFE699][b]Chơi lại từ đầu:[/b][/color]\nSắp xếp lại bàn cờ về trạng thái ban đầu của màn hiện tại.\n\n[color=#80E8FF]Nhấn thêm 1 lần nữa để làm lại![/color]",
+		"title": "HUD_GUIDE_RESET_TITLE",
+		"body": "HUD_GUIDE_RESET_BODY",
 	},
 }
 
@@ -877,9 +891,9 @@ func _get_chapter_guide_key(planet_id: String) -> String:
 
 func _open_guide(planet_id: String) -> void:
 	var guide := GameState.get_chapter_guide(planet_id)
-	guide_title.text = str(guide.get("title", "HƯỚNG DẪN"))
+	guide_title.text = str(guide.get("title", tr("GUIDE_DEFAULT_TITLE")))
 	guide_body.text = str(guide.get("body", ""))
-	close_guide_btn.text = "ĐÃ HIỂU, BẮT ĐẦU!"
+	close_guide_btn.text = tr("UI_GUIDE_START_BTN")
 	guide_overlay.visible = true
 	GameState.mark_guide_seen(_get_chapter_guide_key(planet_id))
 
@@ -890,9 +904,9 @@ func _show_hud_guide_if_first_time(guide_key: String) -> bool:
 	var info: Dictionary = HUD_BUTTON_GUIDES.get(guide_key, {})
 	if info.is_empty():
 		return false
-	guide_title.text = str(info["title"])
-	guide_body.text = str(info["body"])
-	close_guide_btn.text = "ĐÃ HIỂU!"
+	guide_title.text = tr(str(info["title"]))
+	guide_body.text = tr(str(info["body"]))
+	close_guide_btn.text = tr("UI_GUIDE_OK_BTN")
 	guide_overlay.visible = true
 	GameState.mark_guide_seen(guide_key)
 	return true
@@ -922,9 +936,9 @@ func _start_koro_idle_bob() -> void:
 		_koro_tween.parallel().tween_property(koro_shadow, "modulate:a", 1.0, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-func _get_move_limit_text(key: String, fallback: String) -> String:
+func _get_move_limit_text(key: String, fallback_key: String) -> String:
 	var cfg: Dictionary = PLANET_MOVE_LIMIT_TEXT.get(GameState.current_planet_id, {})
-	return str(cfg.get(key, fallback))
+	return tr(str(cfg.get(key, fallback_key)))
 
 
 func _set_mechanic_warn_blink(active: bool) -> void:
@@ -949,7 +963,7 @@ func _on_move_made(_moves: int, remaining_limit: int) -> void:
 	if is_auto_solving:
 		return
 	if remaining_limit >= 0:
-		mechanic_label.text = _get_move_limit_text("countdown", "Còn %d lượt đi!") % remaining_limit
+		mechanic_label.text = _get_move_limit_text("countdown", "MOVE_LIMIT_DEFAULT_COUNTDOWN") % remaining_limit
 		_set_mechanic_warn_blink(remaining_limit <= LOW_MOVES_WARNING_THRESHOLD)
 	else:
 		_set_mechanic_warn_blink(false)
@@ -986,9 +1000,9 @@ func _format_reward_summary(result: Dictionary) -> String:
 	var rh := int(result.get("reward_hints", 0))
 	var rs := int(result.get("reward_surges", 0))
 	if rh > 0:
-		parts.append("+%d Gợi ý" % rh)
+		parts.append(tr("UI_REWARD_HINTS") % rh)
 	if rs > 0:
-		parts.append("+%d Năng lượng" % rs)
+		parts.append(tr("UI_REWARD_ENERGY") % rs)
 	return ", ".join(parts)
 
 
@@ -1115,7 +1129,7 @@ func _on_board_solved(moves: int) -> void:
 	if not is_planet_finished and not is_ending:
 		if not rew_txt.is_empty():
 			mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_DEFAULT)
-			mechanic_label.text = "Thưởng: %s  •  Lần thử #%d" % [rew_txt, attempts_n]
+			mechanic_label.text = tr("UI_REWARD_BANNER") % [rew_txt, attempts_n]
 		_play_quick_level_celebration_and_advance(accent, reward_hints, reward_surges)
 		return
 
@@ -1138,24 +1152,24 @@ func _on_board_solved(moves: int) -> void:
 	_koro_jump_tween.finished.connect(_request_layout)
 
 	if is_ending:
-		victory_title.set("text", "HỒI SINH!")
+		victory_title.set("text", tr("UI_VICTORY_REVIVED"))
 	else:
-		victory_title.set("text", "CHIẾN THẮNG!")
+		victory_title.set("text", tr("UI_VICTORY_WIN"))
 	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, VICTORY_RIBBON_FALLBACK_SIZE)
 	var best_m := int(result.get("best_moves", moves))
 	victory_stats.visible = true
 	victory_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	victory_stats.text = "%d lượt (Kỷ lục: %d)  •  Lần thử #%d" % [moves, best_m, attempts_n]
+	victory_stats.text = tr("UI_VICTORY_STATS") % [moves, best_m, attempts_n]
 
 	var has_rewards := _populate_victory_reward_box(result, is_ending)
 	key_reward_box.visible = has_rewards
 	if is_ending:
 		AudioManager.play_sfx("key", 1.0, -1.0)
-		next_btn.text = "HỒI SINH HÀNH TINH BĂNG ▶"
+		next_btn.text = tr("UI_NEXT_REVIVE_ICE")
 		_pending_ending = true
 	else:
 		AudioManager.play_sfx("key", 1.0, -1.0)
-		next_btn.text = "ĐI TỚI HÀNH TINH KẾ TIẾP ▶"
+		next_btn.text = tr("UI_NEXT_PLANET")
 		_pending_planet_map = true
 
 	victory_panel.color = Color(0.02, 0.04, 0.09, 0.76)
@@ -1316,14 +1330,14 @@ func _on_board_failed() -> void:
 		"near_miss": is_near_miss,
 		"attempt": _current_attempts,
 	})
-	victory_title.set("text", "SUÝT THẮNG!" if is_near_miss else "HẾT LƯỢT ĐI!")
+	victory_title.set("text", tr("UI_FAIL_NEAR_MISS_TITLE") if is_near_miss else tr("UI_FAIL_OUT_OF_MOVES_TITLE"))
 	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, VICTORY_RIBBON_FALLBACK_SIZE)
 	victory_stats.visible = true
 	victory_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if is_near_miss:
-		victory_stats.text = "Chỉ còn vài bước nữa là về đích! Hồi sinh ngay để hoàn thành màn này?"
+		victory_stats.text = tr("UI_FAIL_NEAR_MISS_DESC")
 	else:
-		victory_stats.text = _get_move_limit_text("fail", "Bạn đã hết lượt đi — nhận thêm lượt hoặc thử lại nhé!")
+		victory_stats.text = _get_move_limit_text("fail", "MOVE_LIMIT_DEFAULT_FAIL")
 	key_reward_box.visible = false
 	if _revive_box != null:
 		var can_revive := _revives_used < MAX_REVIVES_PER_ATTEMPT
@@ -1336,7 +1350,7 @@ func _on_board_failed() -> void:
 			if _revive_ad_btn != null:
 				_revive_ad_btn.visible = true
 				_revive_ad_btn.disabled = false
-	next_btn.text = "CHƠI LẠI"
+	next_btn.text = tr("UI_TRY_AGAIN")
 	victory_panel.visible = true
 	call_deferred("_fit_victory_title")
 
@@ -1446,14 +1460,14 @@ func _on_watch_ad_btn_pressed() -> void:
 func _on_ad_reward_received(reward_hints: int) -> void:
 	ad_hint_overlay.visible = false
 	_refresh_hint_button()
-	mechanic_label.text = "Đã nhận thêm +%d lượt Gợi ý!" % reward_hints
+	mechanic_label.text = tr("UI_AD_HINTS_GRANTED") % reward_hints
 
 
 func _on_ad_failed(reason: String) -> void:
 	ad_hint_overlay.visible = false
 	if _revive_ad_btn != null:
 		_revive_ad_btn.disabled = false
-	var msg := "Quảng cáo phản hồi quá lâu, vui lòng thử lại!" if reason == "timeout" else "Không tải được quảng cáo, vui lòng thử lại sau!"
+	var msg := tr("UI_AD_TIMEOUT") if reason == "timeout" else tr("UI_AD_LOAD_FAILED")
 	if _is_fail_modal and victory_panel.visible:
 		victory_stats.text = msg
 	else:
@@ -1465,9 +1479,9 @@ func _on_ad_dismissed() -> void:
 	if _revive_ad_btn != null:
 		_revive_ad_btn.disabled = false
 	if _is_fail_modal and victory_panel.visible:
-		victory_stats.text = "Bạn cần xem hết quảng cáo để nhận thêm lượt đi."
+		victory_stats.text = tr("UI_AD_DISMISSED_REVIVE")
 	else:
-		mechanic_label.text = "Bạn cần xem hết quảng cáo để nhận lượt Gợi ý."
+		mechanic_label.text = tr("UI_AD_DISMISSED_HINTS")
 
 
 func _on_close_ad_modal_pressed() -> void:

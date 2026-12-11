@@ -66,12 +66,21 @@ func _ready() -> void:
 	queue_redraw()
 
 
-func _compute_char_widths(font: Font, fs: int) -> PackedFloat32Array:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		queue_redraw()
+
+
+func _get_display_text() -> String:
+	return "" if text.is_empty() else tr(text)
+
+
+func _compute_char_widths(font: Font, fs: int, display_text: String) -> PackedFloat32Array:
 	var widths := PackedFloat32Array()
-	var n := text.length()
+	var n := display_text.length()
 	widths.resize(n)
 	for i in range(n):
-		var ch := text.substr(i, 1)
+		var ch := display_text.substr(i, 1)
 		var raw_w := font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		if ch == " ":
 			widths[i] = maxf(raw_w * 0.85, float(fs) * 0.26)
@@ -92,7 +101,7 @@ func _total_width(widths: PackedFloat32Array) -> float:
 	return total
 
 
-func _pick_font_size(font: Font) -> int:
+func _pick_font_size(font: Font, display_text: String) -> int:
 	var avail_w := maxf(40.0, size.x - 12.0)
 	var avail_h := maxf(24.0, size.y - 6.0)
 	var fs := max_font_size
@@ -100,9 +109,9 @@ func _pick_font_size(font: Font) -> int:
 	while fs > min_font_size:
 		var tw := 0.0
 		if is_straight:
-			tw = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(outline_size)
+			tw = font.get_string_size(display_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(outline_size)
 		else:
-			var widths := _compute_char_widths(font, fs)
+			var widths := _compute_char_widths(font, fs, display_text)
 			tw = _total_width(widths) + float(outline_size)
 		var lh := font.get_height(fs)
 		if tw <= avail_w and lh <= avail_h * 0.96:
@@ -112,17 +121,18 @@ func _pick_font_size(font: Font) -> int:
 
 
 func _draw() -> void:
-	if text.is_empty() or size.x < 10.0 or size.y < 10.0:
+	var display_text := _get_display_text()
+	if display_text.is_empty() or size.x < 10.0 or size.y < 10.0:
 		return
 
 	var font: Font = custom_font if custom_font != null else ResponsiveUI.get_ribbon_font()
-	var fs := _pick_font_size(font)
+	var fs := _pick_font_size(font, display_text)
 	var ascent := font.get_ascent(fs)
 	var descent := font.get_descent(fs)
 
 	# Straight ribbon mode (arch_ratio == 0.0): render whole string centered horizontally & vertically
 	if absf(arch_ratio) < 0.001:
-		var str_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var str_w := font.get_string_size(display_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var draw_x := (size.x - str_w) * 0.5
 		var draw_y := size.y * 0.5 + (ascent - descent) * 0.5
 		var base_pos := Vector2(draw_x, draw_y)
@@ -130,7 +140,7 @@ func _draw() -> void:
 			font.draw_string_outline(
 				get_canvas_item(),
 				base_pos + shadow_offset,
-				text,
+				display_text,
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
 				fs,
@@ -141,7 +151,7 @@ func _draw() -> void:
 			font.draw_string_outline(
 				get_canvas_item(),
 				base_pos,
-				text,
+				display_text,
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
 				fs,
@@ -151,7 +161,7 @@ func _draw() -> void:
 		font.draw_string(
 			get_canvas_item(),
 			base_pos,
-			text,
+			display_text,
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
 			fs,
@@ -159,7 +169,7 @@ func _draw() -> void:
 		)
 		return
 
-	var widths := _compute_char_widths(font, fs)
+	var widths := _compute_char_widths(font, fs, display_text)
 	var total_w := _total_width(widths)
 	if total_w <= 1.0:
 		return
@@ -171,9 +181,9 @@ func _draw() -> void:
 	var baseline_center_y := size.y * 0.5 + (ascent - descent) * 0.5 + arch_px * 0.5
 
 	var cursor_x := -half_w
-	var n := text.length()
+	var n := display_text.length()
 	for i in range(n):
-		var ch := text.substr(i, 1)
+		var ch := display_text.substr(i, 1)
 		var cw := widths[i]
 		var char_mid_x := cursor_x + cw * 0.5
 		cursor_x += cw + letter_spacing

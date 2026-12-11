@@ -32,6 +32,7 @@ const HEADER_RIBBON_FALLBACK_ASPECT: float = 1280.0 / 603.0
 const HEADER_RIBBON_VISUAL_CENTER_Y_RATIO: float = 0.54
 const ENERGY_BADGE_EDGE_PAD_PX: float = 12.0
 const ENERGY_BADGE_RIBBON_GAP_PX: float = 8.0
+const ENERGY_BADGE_FIXED_SIZE: Vector2 = Vector2(216.0, 78.0)
 
 # Normalized positions: x in usable corridor [0..1], y in safe vertical band [0..1]
 # (0.0 = top just below DifficultyToggle, 1.0 = bottom just above IceHomePlanet)
@@ -152,10 +153,17 @@ func _refresh_difficulty_buttons(animate: bool = false) -> void:
 func _refresh_energy_badge(animate: bool = false) -> void:
 	if energy_badge == null or energy_count_label == null:
 		return
-	energy_count_label.text = str(GameState.get_surge_charges())
+	var txt := str(GameState.get_surge_charges())
+	energy_count_label.text = txt
+	var fsize := 34
+	if txt.length() >= 5:
+		fsize = 24
+	elif txt.length() == 4:
+		fsize = 28
+	energy_count_label.add_theme_font_size_override("font_size", fsize)
 	call_deferred("_position_energy_badge")
 	if animate:
-		energy_badge.pivot_offset = energy_badge.size * 0.5
+		energy_badge.pivot_offset = ENERGY_BADGE_FIXED_SIZE * 0.5
 		energy_badge.scale = Vector2(0.86, 0.86)
 		var tw := create_tween()
 		tw.tween_property(energy_badge, "scale", Vector2.ONE, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -311,8 +319,8 @@ func _position_energy_badge() -> void:
 	var drawn_w := minf(banner_rect.size.x, banner_rect.size.y * tex_aspect)
 	var ribbon_right_x := banner_rect.position.x + banner_rect.size.x * 0.5 + drawn_w * 0.5
 
-	var badge_sz := energy_badge.get_combined_minimum_size()
-	badge_sz = Vector2(maxf(badge_sz.x, energy_badge.custom_minimum_size.x), maxf(badge_sz.y, energy_badge.custom_minimum_size.y))
+	var badge_sz := ENERGY_BADGE_FIXED_SIZE
+	energy_badge.custom_minimum_size = badge_sz
 	energy_badge.size = badge_sz
 	energy_badge.pivot_offset = badge_sz * 0.5
 

@@ -7,6 +7,7 @@ class_name VictoryCelebrationFX
 ##   - Planet Victory ("planet" / "ending"): Planet + Elemental Key + Koro + sunburst rays + multi-wave fireworks
 
 const KORO_CHEER_PATH := "res://assets/textures/02_characters_props/koro_celebrate.webp"
+const KORO_CHEER_VISUAL_CENTER := Vector2(0.445, 0.500)  # Visual body centroid inside 768x768 koro_celebrate.webp
 const KORO_RECEIVE_KEY_PATH := "res://assets/textures/koro_receive_key.webp"
 const KORO_SEED_OF_LIFE_PATH := "res://assets/textures/02_characters_props/koro_seed_of_life.webp"
 const KEY_ICON_PATH := "res://assets/textures/02_characters_props/key_elemental.webp"
@@ -172,20 +173,20 @@ func play_level_clear_jump(start_screen_pos: Vector2, start_scale: float, accent
 	var vp_w := maxf(get_viewport_rect().size.x, 720.0)
 	var koro_sz := minf(680.0, vp_w * 0.66)
 	_koro_rect.size = Vector2(koro_sz, koro_sz)
-	_koro_rect.pivot_offset = _koro_rect.size * 0.5
+	var koro_pivot := _get_koro_visual_pivot()
+	_koro_rect.pivot_offset = koro_pivot
 
 	_update_anchor_geometry()
 	_layout_hero_sprites()
 
 	var end_center := _hero_center
-	var half_sz := _koro_rect.size * 0.5
 	var p0 := start_screen_pos
 	var p2 := end_center
 	# High graceful parabolic leap off the top of the 3D board toward screen center
 	var p1 := Vector2(lerpf(p0.x, p2.x, 0.5), minf(p0.y, p2.y) - maxf(140.0, vp_w * 0.16))
 
 	var s0 := clampf(start_scale, 0.18, 0.50)
-	_koro_rect.position = p0 - half_sz
+	_koro_rect.position = p0 - koro_pivot
 	_koro_rect.scale = Vector2(s0, s0)
 	_koro_rect.rotation_degrees = -6.0
 	_koro_rect.modulate.a = 1.0
@@ -199,7 +200,7 @@ func play_level_clear_jump(start_screen_pos: Vector2, start_scale: float, accent
 	jump_tw.tween_method(func(t: float):
 		var u := 1.0 - t
 		var pt := (u * u) * p0 + (2.0 * u * t) * p1 + (t * t) * p2
-		_koro_rect.position = pt - half_sz,
+		_koro_rect.position = pt - koro_pivot,
 		0.0, 1.0, jump_dur
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	# Grow smoothly to full hero size by the apex and HOLD that exact size (no shrink-back!)
@@ -222,7 +223,7 @@ func play_level_clear_jump(start_screen_pos: Vector2, start_scale: float, accent
 		if not reward_items.is_empty():
 			spawn_koro_reward_burst(reward_items, _hero_center, on_reward_arrived)
 
-		var final_pos := _hero_center - half_sz
+		var final_pos := _hero_center - koro_pivot
 		var bob := create_tween().set_loops()
 		bob.tween_property(_koro_rect, "position:y", final_pos.y - 16.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		bob.parallel().tween_property(_koro_rect, "rotation_degrees", 4.5, 0.42).set_trans(Tween.TRANS_SINE)
@@ -243,7 +244,7 @@ func play_level_clear(card_node: Control, accent: Color) -> void:
 	var vp_w := maxf(get_viewport_rect().size.x, 720.0)
 	var koro_sz := minf(432.0, vp_w * 0.44)
 	_koro_rect.size = Vector2(koro_sz, koro_sz)
-	_koro_rect.pivot_offset = _koro_rect.size * 0.5
+	_koro_rect.pivot_offset = _get_koro_visual_pivot()
 
 	_update_anchor_geometry()
 	_layout_hero_sprites()
@@ -855,11 +856,17 @@ func _update_anchor_geometry() -> void:
 		var hero_y := clampf(_card_rect_cached.position.y - 68.0, min_hero_y, maxf(min_hero_y, vp.y * 0.36))
 		_hero_center = Vector2(_card_rect_cached.position.x + _card_rect_cached.size.x * 0.5, hero_y)
 	else:
-		# Standalone Koro celebration (no popup card): center Koro hero right over the board
+		# Standalone Koro celebration (no popup card): center Koro hero right over screen center
 		var cw := minf(840.0, vp.x * 0.84)
 		var ch := minf(840.0, vp.y * 0.50)
 		_card_rect_cached = Rect2((vp.x - cw) * 0.5, (vp.y - ch) * 0.5, cw, ch)
-		_hero_center = Vector2(vp.x * 0.5, vp.y * 0.48)
+		_hero_center = Vector2(vp.x * 0.5, vp.y * 0.5)
+
+
+func _get_koro_visual_pivot() -> Vector2:
+	if _koro_rect != null and _koro_rect.texture == _koro_tex:
+		return Vector2(_koro_rect.size.x * KORO_CHEER_VISUAL_CENTER.x, _koro_rect.size.y * KORO_CHEER_VISUAL_CENTER.y)
+	return (_koro_rect.size * 0.5) if _koro_rect != null else Vector2.ZERO
 
 
 func _layout_hero_sprites() -> void:
@@ -872,7 +879,9 @@ func _layout_hero_sprites() -> void:
 			_koro_rect.position = _hero_center + Vector2(-214.0, 10.0) - _koro_rect.size * 0.5
 			_key_rect.position = _hero_center + Vector2(188.0, 8.0) - _key_rect.size * 0.5
 	else:
-		_koro_rect.position = _hero_center - _koro_rect.size * 0.5
+		var pivot := _get_koro_visual_pivot()
+		_koro_rect.pivot_offset = pivot
+		_koro_rect.position = _hero_center - pivot
 
 
 func _spawn_ring(origin: Vector2, r_start: float, r_end: float, col: Color, dur: float, width: float) -> void:

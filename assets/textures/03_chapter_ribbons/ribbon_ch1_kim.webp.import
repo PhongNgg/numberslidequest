@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bt8fh2h7p5qbc"
-path.s3tc="res://.godot/imported/ribbon_ch1_kim.webp-9734e47965e66b98b03c568b1ddf6691.s3tc.ctex"
-path.etc2="res://.godot/imported/ribbon_ch1_kim.webp-9734e47965e66b98b03c568b1ddf6691.etc2.ctex"
+path.bptc="res://.godot/imported/ribbon_ch1_kim.webp-9734e47965e66b98b03c568b1ddf6691.bptc.ctex"
+path.astc="res://.godot/imported/ribbon_ch1_kim.webp-9734e47965e66b98b03c568b1ddf6691.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/03_chapter_ribbons/ribbon_ch1_kim.webp"
-dest_files=["res://.godot/imported/ribbon_ch1_kim.webp-9734e47965e66b98b03c568b1ddf6691.s3tc.ctex", "res://.godot/imported/ribbon_ch1_kim.webp-9734e47965e66b98b03c568b1ddf6691.etc2.ctex"]
+dest_files=["res://.godot/imported/ribbon_ch1_kim.webp-9734e47965e66b98b03c568b1ddf6691.bptc.ctex", "res://.godot/imported/ribbon_ch1_kim.webp-9734e47965e66b98b03c568b1ddf6691.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

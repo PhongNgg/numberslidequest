@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://uqk3f20vpur"
-path.s3tc="res://.godot/imported/ribbon_map_winged.webp-aaa137e605e6b9360988fd59322b280a.s3tc.ctex"
-path.etc2="res://.godot/imported/ribbon_map_winged.webp-aaa137e605e6b9360988fd59322b280a.etc2.ctex"
+path.bptc="res://.godot/imported/ribbon_map_winged.webp-aaa137e605e6b9360988fd59322b280a.bptc.ctex"
+path.astc="res://.godot/imported/ribbon_map_winged.webp-aaa137e605e6b9360988fd59322b280a.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/04_story_map_victory_ribbons/ribbon_map_winged.webp"
-dest_files=["res://.godot/imported/ribbon_map_winged.webp-aaa137e605e6b9360988fd59322b280a.s3tc.ctex", "res://.godot/imported/ribbon_map_winged.webp-aaa137e605e6b9360988fd59322b280a.etc2.ctex"]
+dest_files=["res://.godot/imported/ribbon_map_winged.webp-aaa137e605e6b9360988fd59322b280a.bptc.ctex", "res://.godot/imported/ribbon_map_winged.webp-aaa137e605e6b9360988fd59322b280a.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -121,12 +121,20 @@ func _get_bgm_stream(track_name: String) -> AudioStream:
 
 func _notification(what: int) -> void:
 	match what:
-		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+		NOTIFICATION_APPLICATION_PAUSED:
 			_app_audio_paused = true
 			_apply_pause_state()
-		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+		NOTIFICATION_APPLICATION_RESUMED:
 			_app_audio_paused = false
 			_apply_pause_state()
+		NOTIFICATION_APPLICATION_FOCUS_OUT:
+			if OS.has_feature("mobile"):
+				_app_audio_paused = true
+				_apply_pause_state()
+		NOTIFICATION_APPLICATION_FOCUS_IN:
+			if OS.has_feature("mobile"):
+				_app_audio_paused = false
+				_apply_pause_state()
 
 
 func set_ad_audio_paused(paused: bool) -> void:

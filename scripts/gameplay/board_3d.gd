@@ -93,6 +93,10 @@ func _setup_particles() -> void:
 	add_child(_particles)
 
 
+func _exit_tree() -> void:
+	Tile3D.clear_shared_caches()
+
+
 func _load_tex(path: String) -> Texture2D:
 	if path.is_empty():
 		return null
@@ -115,6 +119,7 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 	if planet_id != _current_planet_id:
 		_current_planet_id = planet_id
 		_tex_cache.clear()
+		Tile3D.clear_material_cache()
 	_planet_meta = GameState.get_planet_meta(planet_id)
 	_tile_base_colors.clear()
 	_tile_base_textures.clear()

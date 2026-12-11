@@ -36,6 +36,10 @@ static var _mod_tex_cache: Dictionary = {}
 static var _shared_mat_cache: Dictionary = {}
 
 
+static func clear_material_cache() -> void:
+	_shared_mat_cache.clear()
+
+
 static func clear_shared_caches() -> void:
 	_shared_mat_cache.clear()
 	_mod_tex_cache.clear()

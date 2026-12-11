@@ -274,23 +274,37 @@ func _scan_vram_dir(dir_path: String, issues: Array[String]) -> void:
 					var txt := FileAccess.get_file_as_string(imp_path)
 					var mode := -1
 					var mip := false
+					var high_q := false
 					for line in txt.split("\n"):
 						if line.begins_with("compress/mode="):
 							mode = int(line.split("=")[1].strip_edges())
 						elif line.begins_with("mipmaps/generate="):
 							mip = (line.split("=")[1].strip_edges() == "true")
+						elif line.begins_with("compress/high_quality="):
+							high_q = (line.split("=")[1].strip_edges() == "true")
 					var is_3d := (
 						full.contains("/01_kim/") or full.contains("/02_moc/") or full.contains("/03_thuy/")
 						or full.contains("/04_hoa/") or full.contains("/05_tho/") or full.contains("/06_trai_dat/")
 						or full.contains("/tile_modifiers/")
 					)
-					if is_3d and (mode != 2 or not mip):
-						issues.append("3D_NO_MIP: %s (mode=%d, mip=%s)" % [full, mode, str(mip)])
+					var is_2d_ui := (
+						full.contains("/01_chat_box/") or full.contains("/03_chapter_ribbons/")
+						or full.contains("/04_story_map_victory_ribbons/") or full.contains("/04_ui_ribbons_buttons/")
+						or fn.begins_with("popup_")
+					)
+					if is_3d:
+						if mode != 2 or not mip:
+							issues.append("3D_NO_MIP: %s (mode=%d, mip=%s)" % [full, mode, str(mip)])
 					else:
 						var tex := load(full) as Texture2D
 						if tex != null:
 							var sz := tex.get_size()
-							if (sz.x >= 1024.0 or sz.y >= 1024.0) and mode != 2:
+							var is_large := (sz.x >= 1024.0 or sz.y >= 1024.0)
+							if is_large and mode != 2:
 								issues.append("LARGE_UNCOMP: %s (%dx%d, mode=%d)" % [full, int(sz.x), int(sz.y), mode])
+							elif is_2d_ui and is_large and not high_q:
+								issues.append("LARGE_UNCOMP: %s (%dx%d, UI VRAM missing high_quality)" % [full, int(sz.x), int(sz.y)])
+							elif is_2d_ui and not is_large and mode == 2:
+								issues.append("LARGE_UNCOMP: %s (%dx%d, small 2D UI should not use VRAM ETC2)" % [full, int(sz.x), int(sz.y)])
 		fn = da.get_next()
 	da.list_dir_end()

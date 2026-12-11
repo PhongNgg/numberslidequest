@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://u31ougfsq72p"
-path.s3tc="res://.godot/imported/ui_button_green_pill.webp-6f5e5160f958e0e81d1312c576b320ee.s3tc.ctex"
-path.etc2="res://.godot/imported/ui_button_green_pill.webp-6f5e5160f958e0e81d1312c576b320ee.etc2.ctex"
+path.bptc="res://.godot/imported/ui_button_green_pill.webp-6f5e5160f958e0e81d1312c576b320ee.bptc.ctex"
+path.astc="res://.godot/imported/ui_button_green_pill.webp-6f5e5160f958e0e81d1312c576b320ee.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/04_ui_ribbons_buttons/ui_button_green_pill.webp"
-dest_files=["res://.godot/imported/ui_button_green_pill.webp-6f5e5160f958e0e81d1312c576b320ee.s3tc.ctex", "res://.godot/imported/ui_button_green_pill.webp-6f5e5160f958e0e81d1312c576b320ee.etc2.ctex"]
+dest_files=["res://.godot/imported/ui_button_green_pill.webp-6f5e5160f958e0e81d1312c576b320ee.bptc.ctex", "res://.godot/imported/ui_button_green_pill.webp-6f5e5160f958e0e81d1312c576b320ee.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,13 +3,20 @@ extends Node3D
 @onready var camera: Camera3D = $Camera3D
 @onready var planet_mesh: MeshInstance3D = $IcePlanet3D
 @onready var orbs_ring: Node3D = $ElementalOrbs
+@onready var bg_frozen: TextureRect = $UI/BgFrozen
 @onready var bg_revived: TextureRect = $UI/BgRevived
+@onready var revive_flash: ColorRect = $UI/ReviveFlash
 @onready var seed_rect: TextureRect = $UI/SeedOrbRect
+@onready var koro_rect: TextureRect = $UI/KoroRect
 @onready var epilogue_label: RichTextLabel = $UI/BannerPanel/VBox/EpilogueLabel
 @onready var banner_panel: PanelContainer = $UI/BannerPanel
 @onready var finish_btn: Button = $UI/BannerPanel/VBox/FinishBtn
 
+const BG_WIPE_DURATION_S: float = 3.6
+const BG_WIPE_END_PROGRESS: float = 1.28
+
 var _shader_mat: ShaderMaterial
+var _bg_wipe_mat: ShaderMaterial
 var _epilogue_stage: int = 0
 
 
@@ -41,7 +48,18 @@ func _ready() -> void:
 			omat.emission_energy_multiplier = 2.2
 			orb.material_override = omat
 
-	bg_revived.modulate.a = 0.0
+	# Hide 3D planet behind the full-screen Ice -> Revived backdrop transformation to avoid redundant mobile GPU draws
+	planet_mesh.visible = false
+	orbs_ring.visible = false
+
+	bg_frozen.visible = true
+	bg_frozen.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	bg_revived.visible = true
+	bg_revived.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	_bg_wipe_mat = bg_revived.material as ShaderMaterial
+	if _bg_wipe_mat != null:
+		_bg_wipe_mat.set_shader_parameter("progress", 0.0)
+	revive_flash.color = Color(0.92, 1.0, 0.84, 0.0)
 	finish_btn.visible = false
 	_epilogue_stage = 1
 	epilogue_label.text = tr("UI_ENDING_EPILOGUE_1")
@@ -70,32 +88,52 @@ func _process(delta: float) -> void:
 func _run_revive_sequence() -> void:
 	AudioManager.play_sfx("revive", 1.0, -2.0)
 
-	# Step 1: Typewriter opening + radial shader wave transforms Ice Planet -> Lush Green Life
-	var tw := create_tween()
-	tw.tween_property(epilogue_label, "visible_ratio", 1.0, 2.0)
-	tw.parallel().tween_method(func(v: float):
-		_shader_mat.set_shader_parameter("life_progress", v),
-		0.0, 1.15, 3.6
-	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_property(seed_rect, "scale", Vector2(1.22, 1.22), 2.5).set_trans(Tween.TRANS_SINE)
+	# Step 1: Start on frozen Ice Planet backdrop; typewriter opens & Seed of Life pulses brightly
+	if bg_frozen != null:
+		bg_frozen.pivot_offset = bg_frozen.size * 0.5
+		bg_frozen.scale = Vector2(1.04, 1.04)
+	if bg_revived != null:
+		bg_revived.pivot_offset = bg_revived.size * 0.5
+		bg_revived.scale = Vector2(1.04, 1.04)
 
-	await tw.finished
+	var intro_tw := create_tween().set_parallel(true)
+	intro_tw.tween_property(epilogue_label, "visible_ratio", 1.0, 1.9)
+	intro_tw.tween_property(seed_rect, "scale", Vector2(1.26, 1.26), 1.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if bg_frozen != null:
+		intro_tw.tween_property(bg_frozen, "scale", Vector2(1.01, 1.01), 1.9).set_trans(Tween.TRANS_SINE)
+	await intro_tw.finished
 	if not is_inside_tree():
 		return
 
-	# Step 2: Cross-fade to radiant golden sunrise revived Ice Planet panorama
+	# Step 2: Radiant emerald-gold Wave of Life sweeps outward from the Seed, transforming Ice backdrop -> Revived Ending backdrop
+	AudioManager.play_sfx("star", 1.12, -2.0)
+	var flash_tw := create_tween()
+	flash_tw.tween_property(revive_flash, "color:a", 0.42, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	flash_tw.tween_property(revive_flash, "color:a", 0.0, 0.90).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+	var wipe_tw := create_tween().set_parallel(true)
+	if _bg_wipe_mat != null:
+		wipe_tw.tween_method(func(v: float):
+			_bg_wipe_mat.set_shader_parameter("progress", v),
+			0.0, BG_WIPE_END_PROGRESS, BG_WIPE_DURATION_S
+		).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	else:
+		bg_revived.modulate.a = 0.0
+		wipe_tw.tween_property(bg_revived, "modulate:a", 1.0, BG_WIPE_DURATION_S).set_trans(Tween.TRANS_SINE)
+	if bg_revived != null:
+		wipe_tw.tween_property(bg_revived, "scale", Vector2.ONE, BG_WIPE_DURATION_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	wipe_tw.tween_property(seed_rect, "scale", Vector2(1.08, 1.08), BG_WIPE_DURATION_S).set_trans(Tween.TRANS_SINE)
+	await wipe_tw.finished
+	if not is_inside_tree():
+		return
+
+	# Step 3: Celebration epilogue on fully revived paradise backdrop
 	AudioManager.play_sfx("win", 1.0, -2.0)
-	var tw2 := create_tween()
-	tw2.tween_property(bg_revived, "modulate:a", 1.0, 1.4).set_trans(Tween.TRANS_SINE)
-	await tw2.finished
-	if not is_inside_tree():
-		return
-
 	_epilogue_stage = 2
 	epilogue_label.text = tr("UI_ENDING_EPILOGUE_2")
 	epilogue_label.visible_ratio = 0.0
 	var tw3 := create_tween()
-	tw3.tween_property(epilogue_label, "visible_ratio", 1.0, 2.2)
+	tw3.tween_property(epilogue_label, "visible_ratio", 1.0, 2.0)
 	await tw3.finished
 	if not is_inside_tree():
 		return
@@ -109,6 +147,14 @@ func _on_finish_btn_pressed() -> void:
 func _apply_safe_area() -> void:
 	var vp_size := get_viewport().get_visible_rect().size
 	var aspect := vp_size.x / maxf(1.0, vp_size.y)
+	if _bg_wipe_mat != null:
+		_bg_wipe_mat.set_shader_parameter("aspect_ratio", aspect)
+		if seed_rect != null and vp_size.x > 10.0 and vp_size.y > 10.0:
+			var seed_center := seed_rect.get_global_rect().get_center()
+			_bg_wipe_mat.set_shader_parameter("origin", Vector2(
+				clampf(seed_center.x / vp_size.x, 0.1, 0.9),
+				clampf(seed_center.y / vp_size.y, 0.1, 0.9)
+			))
 	var tan_half_v := tan(deg_to_rad(camera.fov * 0.5))
 	# Keep reviving 3D planet + orbiting orbs (radius ~2.6) fully inside viewport on all ratios
 	var dist_z := maxf(9.2, (2.65 / 0.86) / maxf(0.05, tan_half_v * aspect))

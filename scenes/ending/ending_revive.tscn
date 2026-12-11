@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/ending/ending_revive.gd" id="1_end"]
 [ext_resource type="Texture2D" path="res://assets/textures/01_backdrops/bg_ending_revived.webp" id="2_bg"]
@@ -9,6 +9,8 @@
 [ext_resource type="FontFile" path="res://assets/fonts/Tektur-ExtraBold.ttf" id="7_tektur"]
 [ext_resource type="FontFile" path="res://assets/fonts/Exo2-SemiBold.ttf" id="8_exo_semi"]
 [ext_resource type="FontFile" path="res://assets/fonts/ChakraPetch-Bold.ttf" id="9_chakra"]
+[ext_resource type="Texture2D" path="res://assets/textures/01_backdrops/bg_story_ice_planet.webp" id="10_bg_ice"]
+[ext_resource type="Shader" path="res://shaders/backdrop_revive_wipe.gdshader" id="11_wipe_shader"]
 
 [sub_resource type="Environment" id="Environment_end"]
 background_mode = 1
@@ -75,6 +77,15 @@ corner_radius_top_right = 44
 corner_radius_bottom_right = 44
 corner_radius_bottom_left = 44
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bg_wipe"]
+shader = ExtResource("11_wipe_shader")
+shader_parameter/progress = 0.0
+shader_parameter/origin = Vector2(0.5, 0.38)
+shader_parameter/edge_softness = 0.14
+shader_parameter/glow_width = 0.11
+shader_parameter/glow_color = Color(0.84, 1, 0.72, 1)
+shader_parameter/aspect_ratio = 0.5625
+
 [node name="EndingRevive" type="Node3D"]
 script = ExtResource("1_end")
 
@@ -118,7 +129,19 @@ mesh = SubResource("SphereMesh_orb")
 
 [node name="UI" type="CanvasLayer" parent="."]
 
+[node name="BgFrozen" type="TextureRect" parent="UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("10_bg_ice")
+expand_mode = 1
+stretch_mode = 6
+
 [node name="BgRevived" type="TextureRect" parent="UI"]
+material = SubResource("ShaderMaterial_bg_wipe")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -128,6 +151,15 @@ mouse_filter = 2
 texture = ExtResource("2_bg")
 expand_mode = 1
 stretch_mode = 6
+
+[node name="ReviveFlash" type="ColorRect" parent="UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.92, 1, 0.84, 0)
 
 [node name="EndingRibbon" type="TextureRect" parent="UI"]
 anchors_preset = 5

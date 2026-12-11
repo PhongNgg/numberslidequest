@@ -1189,7 +1189,7 @@ func _on_board_solved(moves: int) -> void:
 	# Final chapter (Planet Earth finale): epic full-screen Seed of Life reception climax -> auto-revive Ice Planet!
 	if is_ending:
 		var end_planet_path: String = str(meta.get("planet_sprite", ""))
-		_play_ending_seed_cinematic(end_planet_path, accent, reward_hints, reward_surges, reward_auto_solves)
+		_play_ending_seed_cinematic(end_planet_path, accent)
 		return
 
 	_koro_is_cheering = true
@@ -1354,13 +1354,7 @@ func _play_quick_level_celebration_and_advance(accent: Color, reward_hints: int 
 			SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
 
 
-func _play_ending_seed_cinematic(
-	planet_sprite_path: String,
-	accent: Color,
-	reward_hints: int = 0,
-	reward_surges: int = 0,
-	reward_auto_solves: int = 0
-) -> void:
+func _play_ending_seed_cinematic(planet_sprite_path: String, accent: Color) -> void:
 	_advance_gen += 1
 	var my_gen := _advance_gen
 	_pending_ending = true
@@ -1381,16 +1375,12 @@ func _play_ending_seed_cinematic(
 	create_tween().tween_property(victory_panel, "modulate:a", 1.0, 0.32)
 
 	var planet_tex: Texture2D = load(planet_sprite_path) if ResourceLoader.exists(planet_sprite_path) else null
-	var reward_items := _build_koro_reward_burst_items(reward_hints, reward_surges, false, reward_auto_solves)
-	var on_arrived := func(kind: String, amt: int): _on_koro_reward_arrived(kind, amt, false)
-	celebration_fx.play_seed_of_life_climax(start_screen_pos, planet_tex, accent, reward_items, on_arrived)
+	celebration_fx.play_seed_of_life_climax(start_screen_pos, planet_tex, accent)
 
 	await get_tree().create_timer(VictoryCelebrationFX.SEED_CLIMAX_TOTAL_S).timeout
 	if not is_inside_tree() or my_gen != _advance_gen:
 		return
 
-	_refresh_hint_button()
-	_refresh_auto_solve_button()
 	celebration_fx.stop_and_hide()
 	SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
 

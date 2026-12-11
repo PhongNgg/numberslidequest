@@ -122,15 +122,23 @@ func _run_revive_sequence() -> void:
 		wipe_tw.tween_property(bg_revived, "modulate:a", 1.0, BG_WIPE_DURATION_S).set_trans(Tween.TRANS_SINE)
 	if bg_revived != null:
 		wipe_tw.tween_property(bg_revived, "scale", Vector2.ONE, BG_WIPE_DURATION_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	wipe_tw.tween_property(seed_rect, "scale", Vector2(1.08, 1.08), BG_WIPE_DURATION_S).set_trans(Tween.TRANS_SINE)
+	wipe_tw.tween_property(seed_rect, "scale", Vector2(1.08, 1.08), BG_WIPE_DURATION_S - TING_LEAD_BEFORE_END_S).set_trans(Tween.TRANS_SINE)
 
-	# Fire crisp "ting ting" chime 1.0s before the wipe finishes so it lands right as the paradise reveals
+	# Fire crisp "ting ting" chime 1.0s before the wipe finishes and dissolve the Seed into the revived planet
 	var chime_tw := create_tween()
 	chime_tw.tween_interval(maxf(0.0, BG_WIPE_DURATION_S - TING_LEAD_BEFORE_END_S))
 	chime_tw.tween_callback(func():
 		if is_inside_tree():
 			AudioManager.play_sfx("star", 1.06, -1.0)
 			AudioManager.play_sfx("win", 1.0, -2.5)
+			if seed_rect != null:
+				var seed_out := create_tween().set_parallel(true)
+				seed_out.tween_property(seed_rect, "scale", Vector2(1.36, 1.36), 0.72).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				seed_out.tween_property(seed_rect, "modulate:a", 0.0, 0.72).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+				seed_out.chain().tween_callback(func():
+					if is_inside_tree() and seed_rect != null:
+						seed_rect.visible = false
+				)
 	)
 	chime_tw.tween_interval(TING_SECOND_DELAY_S)
 	chime_tw.tween_callback(func():
@@ -141,6 +149,8 @@ func _run_revive_sequence() -> void:
 	await wipe_tw.finished
 	if not is_inside_tree():
 		return
+	if seed_rect != null:
+		seed_rect.visible = false
 
 	_epilogue_stage = 2
 	epilogue_label.text = tr("UI_ENDING_EPILOGUE_2")

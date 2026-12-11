@@ -60,7 +60,9 @@ const QUICK_CELEBRATION_WAIT_S: float = 1.42  # Normal level quick celebration h
 const REWARD_CELEBRATION_WAIT_S: float = 2.15 # Extended hold so flying Koro rewards land & bounce HintBtn before fade
 
 const MECHANIC_COLOR_DEFAULT: Color = Color(1.0, 0.96, 0.82, 0.96)
-const MECHANIC_COLOR_WARN: Color = Color(1.0, 0.42, 0.28, 1.0)
+const MECHANIC_COLOR_WARN: Color = Color(1.0, 0.22, 0.18, 1.0)
+const MECHANIC_WARN_BLINK_MIN_ALPHA: float = 0.28
+const MECHANIC_WARN_BLINK_HALF_PERIOD_S: float = 0.34
 
 const BLUE_PILL_BTN_PATH: String = "res://assets/textures/04_ui_ribbons_buttons/ui_button_blue_pill.webp"
 
@@ -141,6 +143,7 @@ var _koro_is_cheering: bool = false
 var _koro_layout_initialized: bool = false
 var _koro_tween: Tween
 var _koro_jump_tween: Tween
+var _mechanic_warn_tween: Tween
 var _layout_dirty: bool = false
 var _pending_ending: bool = false
 var _pending_planet_map: bool = false
@@ -199,6 +202,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_set_mechanic_warn_blink(false)
 	if AdService != null:
 		if AdService.rewarded_ad_completed.is_connected(_on_ad_reward_received):
 			AdService.rewarded_ad_completed.disconnect(_on_ad_reward_received)
@@ -687,8 +691,8 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 
 	# Planet name ONLY (big curved ribbon title, no chapter/level numbers)
 	chapter_label.set("text", str(meta["name"]).to_upper())
+	_set_mechanic_warn_blink(false)
 	mechanic_label.text = ""
-	mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_DEFAULT)
 	_apply_planet_hud_theme(meta)
 	_update_key_energy_bar(planet_id)
 	_refresh_hint_button()
@@ -866,14 +870,32 @@ func _get_move_limit_text(key: String, fallback: String) -> String:
 	return str(cfg.get(key, fallback))
 
 
+func _set_mechanic_warn_blink(active: bool) -> void:
+	if mechanic_label == null:
+		return
+	if active:
+		mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_WARN)
+		if _mechanic_warn_tween == null or not _mechanic_warn_tween.is_running():
+			mechanic_label.modulate = Color.WHITE
+			_mechanic_warn_tween = create_tween().set_loops()
+			_mechanic_warn_tween.tween_property(mechanic_label, "modulate:a", MECHANIC_WARN_BLINK_MIN_ALPHA, MECHANIC_WARN_BLINK_HALF_PERIOD_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_mechanic_warn_tween.tween_property(mechanic_label, "modulate:a", 1.0, MECHANIC_WARN_BLINK_HALF_PERIOD_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	else:
+		if _mechanic_warn_tween != null and _mechanic_warn_tween.is_running():
+			_mechanic_warn_tween.kill()
+		_mechanic_warn_tween = null
+		mechanic_label.modulate = Color.WHITE
+		mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_DEFAULT)
+
+
 func _on_move_made(_moves: int, remaining_limit: int) -> void:
-	if remaining_limit >= 0 and not is_auto_solving:
-		if remaining_limit <= LOW_MOVES_WARNING_THRESHOLD:
-			mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_WARN)
-			mechanic_label.text = "⚠ Chỉ còn %d lượt đi!" % remaining_limit
-		else:
-			mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_DEFAULT)
-			mechanic_label.text = _get_move_limit_text("countdown", "Còn %d lượt đi!") % remaining_limit
+	if is_auto_solving:
+		return
+	if remaining_limit >= 0:
+		mechanic_label.text = _get_move_limit_text("countdown", "Còn %d lượt đi!") % remaining_limit
+		_set_mechanic_warn_blink(remaining_limit <= LOW_MOVES_WARNING_THRESHOLD)
+	else:
+		_set_mechanic_warn_blink(false)
 
 
 func _on_player_slid(tile_pos: Vector2i, chain_len: int) -> void:
@@ -995,6 +1017,7 @@ func _on_board_solved(moves: int) -> void:
 	is_auto_solving = false
 	board.is_auto_solving = false
 	_is_fail_modal = false
+	_set_mechanic_warn_blink(false)
 	if _revive_box != null:
 		_revive_box.visible = false
 	cached_hint_path.clear()
@@ -1218,6 +1241,7 @@ func _on_board_failed() -> void:
 		return
 	cached_hint_path.clear()
 	celebration_fx.stop_and_hide()
+	_set_mechanic_warn_blink(false)
 	_is_fail_modal = true
 	victory_panel.color = Color(0.02, 0.04, 0.09, 0.76)
 	victory_card.visible = true

@@ -1,0 +1,18 @@
+* text=auto eol=lf
+
+*.webp binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ogg binary
+*.wav binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
+*.apk binary
+*.aab binary
+*.keystore binary
+*.jks binary
+*.glb binary
+*.gltf binary
+*.bin binary

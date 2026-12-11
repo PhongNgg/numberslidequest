@@ -37,6 +37,9 @@ const TEX_BADGE_LOCK_OPEN := "res://assets/textures/tile_modifiers/badge_lock_op
 const TEX_BADGE_HEAVY_H := "res://assets/textures/tile_modifiers/badge_heavy_h.webp"
 const TEX_BADGE_HEAVY_V := "res://assets/textures/tile_modifiers/badge_heavy_v.webp"
 
+const CENTER_LOCK_BADGE_RATIO: float = 0.68   # Centered padlock sized to match tile number height
+const CENTER_HEAVY_BADGE_RATIO: float = 0.74  # Centered axis arrow sized to match text with visible tips
+
 static var _shared_tile_mesh: ArrayMesh = null
 static var _shared_tile_shader: Shader = null
 static var _shared_tile_font: Font = null
@@ -187,10 +190,10 @@ func setup(
 		_label.outline_size = 32
 		_label.modulate = num_col
 		_label.outline_modulate = Color(0.149, 0.094, 0.039, 0.98)
-		_label.pixel_size = tile_size * (0.0036 if locked else 0.0040)
+		_label.pixel_size = tile_size * (0.0038 if locked else 0.0040)
 		_label.rotation_degrees = Vector3(-90, 0, 0)
-		_label.position = Vector3(0, tile_size * 0.165, 0)
-		_label.render_priority = 2
+		_label.position = Vector3(0, tile_size * 0.172, 0)
+		_label.render_priority = 3
 		add_child(_label)
 	elif obstacle_sprite_tex != null:
 		_overlay_sprite = _make_tile_sprite(obstacle_sprite_tex, tile_size * 0.95, Vector3(0, tile_size * 0.168, 0), 2)
@@ -198,23 +201,23 @@ func setup(
 
 	if locked:
 		if lock_frame_tex != null:
-			_overlay_sprite = _make_tile_sprite(lock_frame_tex, tile_size * 0.96, Vector3(0, tile_size * 0.169, 0), 1)
+			_overlay_sprite = _make_tile_sprite(lock_frame_tex, tile_size * 0.96, Vector3(0, tile_size * 0.156, 0), 1)
 			add_child(_overlay_sprite)
 		if lock_closed_tex != null:
 			_badge_sprite = _make_tile_sprite(
 				lock_closed_tex,
-				tile_size * 0.36,
-				Vector3(tile_size * 0.27, tile_size * 0.180, -tile_size * 0.27),
-				3
+				tile_size * CENTER_LOCK_BADGE_RATIO,
+				Vector3(0.0, tile_size * 0.162, 0.0),
+				2
 			)
 			add_child(_badge_sprite)
 	elif heavy_axis != "":
 		if heavy_badge_tex != null:
 			_badge_sprite = _make_tile_sprite(
 				heavy_badge_tex,
-				tile_size * 0.42,
-				Vector3(tile_size * 0.23, tile_size * 0.180, -tile_size * 0.23),
-				3
+				tile_size * CENTER_HEAVY_BADGE_RATIO,
+				Vector3(0.0, tile_size * 0.162, 0.0),
+				2
 			)
 			add_child(_badge_sprite)
 

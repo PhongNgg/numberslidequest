@@ -75,22 +75,11 @@ modulate_color = Color(0.82, 0.90, 1.0, 1)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_toggle_btn"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_energy_pill"]
-bg_color = Color(0.08, 0.17, 0.33, 0.90)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 4
-border_color = Color(0.96, 0.78, 0.34, 0.96)
-corner_radius_top_left = 38
-corner_radius_top_right = 38
-corner_radius_bottom_right = 38
-corner_radius_bottom_left = 38
-shadow_color = Color(0, 0, 0, 0.42)
-shadow_size = 8
-content_margin_left = 18.0
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_energy_track"]
+texture = ExtResource("11_toggle_track")
+content_margin_left = 28.0
 content_margin_top = 8.0
-content_margin_right = 24.0
+content_margin_right = 28.0
 content_margin_bottom = 8.0
 
 [node name="PlanetMap3D" type="Control"]
@@ -210,16 +199,31 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 4
 
-[node name="HeaderBanner" type="TextureRect" parent="SafeMargin/VBox"]
-custom_minimum_size = Vector2(920, 260)
+[node name="HeaderRow" type="Control" parent="SafeMargin/VBox"]
+custom_minimum_size = Vector2(0, 260)
 layout_mode = 2
-size_flags_horizontal = 4
+mouse_filter = 2
+
+[node name="HeaderBanner" type="TextureRect" parent="SafeMargin/VBox/HeaderRow"]
+custom_minimum_size = Vector2(920, 260)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -460.0
+offset_top = -130.0
+offset_right = 460.0
+offset_bottom = 130.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 texture = ExtResource("6_banner")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="TitleLabel" type="Control" parent="SafeMargin/VBox/HeaderBanner"]
+[node name="TitleLabel" type="Control" parent="SafeMargin/VBox/HeaderRow/HeaderBanner"]
 layout_mode = 1
 anchors_preset = 15
 anchor_left = 0.15
@@ -240,10 +244,57 @@ shadow_color = Color(0.035, 0.078, 0.157, 0.8)
 shadow_offset = Vector2(0, 3)
 arch_ratio = 0.0
 
+[node name="EnergyBadge" type="PanelContainer" parent="SafeMargin/VBox/HeaderRow"]
+custom_minimum_size = Vector2(198, 78)
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -198.0
+offset_top = -39.0
+offset_right = 0.0
+offset_bottom = 39.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_energy_track")
+
+[node name="EnergyHBox" type="HBoxContainer" parent="SafeMargin/VBox/HeaderRow/EnergyBadge"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="EnergyIcon" type="TextureRect" parent="SafeMargin/VBox/HeaderRow/EnergyBadge/EnergyHBox"]
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("18_icon_energy")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="EnergyCountLabel" type="Label" parent="SafeMargin/VBox/HeaderRow/EnergyBadge/EnergyHBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
+theme_override_colors/font_shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+theme_override_colors/font_outline_color = Color(0.24, 0.14, 0.04, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 7
+theme_override_fonts/font = ExtResource("17_chakra")
+theme_override_font_sizes/font_size = 34
+text = "0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="TopSubBar" type="HBoxContainer" parent="SafeMargin/VBox"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 10
 
 [node name="MidSpacer" type="Control" parent="SafeMargin/VBox/TopSubBar"]
 layout_mode = 2
@@ -396,43 +447,6 @@ theme_override_constants/outline_size = 7
 theme_override_fonts/font = ExtResource("17_chakra")
 theme_override_font_sizes/font_size = 22
 text = "THỬ THÁCH"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="EnergyBadge" type="PanelContainer" parent="SafeMargin/VBox/TopSubBar"]
-custom_minimum_size = Vector2(152, 76)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_energy_pill")
-
-[node name="EnergyHBox" type="HBoxContainer" parent="SafeMargin/VBox/TopSubBar/EnergyBadge"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="EnergyIcon" type="TextureRect" parent="SafeMargin/VBox/TopSubBar/EnergyBadge/EnergyHBox"]
-custom_minimum_size = Vector2(54, 54)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-texture = ExtResource("18_icon_energy")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="EnergyCountLabel" type="Label" parent="SafeMargin/VBox/TopSubBar/EnergyBadge/EnergyHBox"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
-theme_override_colors/font_shadow_color = Color(0.035, 0.078, 0.157, 0.8)
-theme_override_colors/font_outline_color = Color(0.24, 0.14, 0.04, 1)
-theme_override_constants/shadow_offset_x = 0
-theme_override_constants/shadow_offset_y = 2
-theme_override_constants/outline_size = 7
-theme_override_fonts/font = ExtResource("17_chakra")
-theme_override_font_sizes/font_size = 34
-text = "0"
 horizontal_alignment = 1
 vertical_alignment = 1
 

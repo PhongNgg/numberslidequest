@@ -22,6 +22,20 @@ const REWARD_BURST_HOLD_DUR_S: float = 0.44
 const REWARD_BURST_FLY_DUR_S: float = 0.44
 const REWARD_BURST_FONT_PX: int = 36
 
+const SEED_CLIMAX_CONVERGE_S: float = 0.85
+const SEED_CLIMAX_SEED_HOLD_S: float = 0.85
+const SEED_CLIMAX_EMBRACE_S: float = 0.46
+const SEED_CLIMAX_SHOWCASE_S: float = 2.05
+const SEED_CLIMAX_ASCEND_S: float = 0.72
+const SEED_CLIMAX_TOTAL_S: float = SEED_CLIMAX_CONVERGE_S + SEED_CLIMAX_SEED_HOLD_S + SEED_CLIMAX_EMBRACE_S + SEED_CLIMAX_SHOWCASE_S + SEED_CLIMAX_ASCEND_S
+const ELEMENTAL_ORB_COLORS: Array[Color] = [
+	Color(1.0, 0.86, 0.30, 1.0),  # Kim (Metal)
+	Color(0.32, 0.96, 0.50, 1.0), # Moc (Wood)
+	Color(0.30, 0.88, 1.0, 1.0),  # Thuy (Water)
+	Color(1.0, 0.44, 0.18, 1.0),  # Hoa (Fire)
+	Color(0.96, 0.72, 0.36, 1.0), # Tho (Stone)
+]
+
 var _koro_tex: Texture2D
 var _koro_receive_key_tex: Texture2D
 var _koro_seed_of_life_tex: Texture2D
@@ -33,6 +47,7 @@ var _auto_solve_tex: Texture2D
 
 var _hero_layer: Control
 var _reward_fx_layer: Control
+var _flash_rect: ColorRect
 var _planet_rect: TextureRect
 var _key_rect: TextureRect
 var _koro_rect: TextureRect
@@ -41,12 +56,19 @@ var _target_card: Control
 var _active: bool = false
 var _is_planet_mode: bool = false
 var _is_ending_mode: bool = false
+var _is_seed_climax: bool = false
 var _elapsed: float = 0.0
 var _wave_timer: float = 0.0
 var _accent_color: Color = Color(1.0, 0.86, 0.38, 1.0)
 var _hero_center: Vector2 = Vector2(540.0, 340.0)
 var _card_rect_cached: Rect2 = Rect2(90.0, 380.0, 900.0, 1160.0)
 var _ray_strength: float = 1.0
+var _flash_alpha: float = 0.0
+var _flash_color: Color = Color(0.96, 1.0, 0.90, 1.0)
+var _orb_phase: int = 0  # 0=off, 1=converge, 2=orbit
+var _orb_progress: float = 0.0
+var _orb_orbit_radius: float = 280.0
+var _orb_orbit_alpha: float = 0.0
 
 var _particles: Array[Dictionary] = []
 var _rings: Array[Dictionary] = []
@@ -91,6 +113,14 @@ func _ready() -> void:
 	_key_rect = _make_sprite_rect("KeyHero", Vector2(132.0, 168.0))
 	_key_rect.texture = _key_tex
 	_hero_layer.add_child(_key_rect)
+
+	_flash_rect = ColorRect.new()
+	_flash_rect.name = "FlashBloom"
+	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash_rect.color = Color(0.96, 1.0, 0.90, 0.0)
+	_flash_rect.visible = false
+	add_child(_flash_rect)
 
 
 func _make_sprite_rect(node_name: String, sz: Vector2) -> TextureRect:
@@ -325,13 +355,200 @@ func play_planet_clear(card_node: Control, planet_tex: Texture2D, accent: Color,
 	_spawn_confetti_burst(Vector2(_card_rect_cached.end.x - 64.0, _card_rect_cached.position.y + 80.0), 22, 460.0, 1.0)
 
 
-func spawn_koro_reward_burst(reward_items: Array[Dictionary], origin_pos: Vector2, on_reward_arrived: Callable = Callable()) -> void:
+func play_seed_of_life_climax(
+	start_screen_pos: Vector2,
+	planet_tex: Texture2D,
+	accent: Color,
+	reward_items: Array[Dictionary] = [],
+	on_reward_arrived: Callable = Callable()
+) -> void:
+	_prepare_common(null, accent, true, true)
+	_is_seed_climax = true
+	_ray_strength = 0.0
+	_flash_alpha = 0.0
+	_flash_color = Color(0.96, 1.0, 0.90, 1.0)
+	_orb_phase = 1
+	_orb_progress = 0.0
+	_orb_orbit_alpha = 1.0
+
+	var vp := get_viewport_rect().size
+	var vp_w := maxf(vp.x, 720.0)
+	var vp_h := maxf(vp.y, 1280.0)
+	_hero_center = Vector2(vp_w * 0.5, vp_h * 0.45)
+	_orb_orbit_radius = minf(310.0, vp_w * 0.30)
+
+	# Hide heroes until their choreographed entrances
+	_planet_rect.visible = false
+	_koro_rect.visible = false
+	_key_rect.visible = false
+
+	# Setup Planet Earth floating softly above-left behind Koro
+	_planet_rect.texture = planet_tex
+	var planet_sz := minf(276.0, vp_w * 0.27)
+	_planet_rect.size = Vector2(planet_sz, planet_sz)
+	_planet_rect.pivot_offset = _planet_rect.size * 0.5
+	var planet_target := _hero_center + Vector2(-vp_w * 0.23, -vp_h * 0.14) - _planet_rect.size * 0.5
+
+	# Setup glowing Seed of Life centerpiece for Phase 2
+	_key_rect.texture = _seed_tex if _seed_tex != null else _key_tex
+	var seed_sz := minf(350.0, vp_w * 0.34)
+	_key_rect.size = Vector2(seed_sz, seed_sz)
+	_key_rect.pivot_offset = _key_rect.size * 0.5
+	var seed_center_pos := _hero_center - _key_rect.size * 0.5
+
+	# Setup heroic Koro cradling Seed of Life for Phase 3
+	var hero_tex := _koro_seed_of_life_tex if _koro_seed_of_life_tex != null else _koro_tex
+	var koro_sz := minf(680.0, vp_w * 0.66)
+	_koro_rect.texture = hero_tex
+	_koro_rect.size = Vector2(koro_sz, koro_sz)
+	_koro_rect.pivot_offset = _koro_rect.size * 0.5
+	var koro_center_pos := _hero_center - _koro_rect.size * 0.5
+
+	# Beat 1 (0.0s -> SEED_CLIMAX_CONVERGE_S): 5 Elemental Orbs spiral inward to forge the Seed of Life
+	AudioManager.play_sfx("key", 0.92, -1.0)
+	_spawn_ring(_hero_center, 22.0, 260.0, Color(0.56, 1.0, 0.76, 1.0), 0.68, 6.0)
+	var seq := create_tween()
+	seq.tween_method(func(t: float):
+		_orb_progress = t
+		if _rng.randf() < 0.45:
+			var ang := t * TAU * 1.45 + float(_rng.randi_range(0, 4)) * (TAU / 5.0)
+			var r := lerpf(minf(vp_w, vp_h) * 0.46, 22.0, t)
+			_spawn_confetti_burst(_hero_center + Vector2(cos(ang), sin(ang)) * r, 2, 170.0, 0.72),
+		0.0, 1.0, SEED_CLIMAX_CONVERGE_S
+	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	seq.parallel().tween_method(func(v: float): _ray_strength = v, 0.0, 0.85, SEED_CLIMAX_CONVERGE_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+	# Beat 2 (SEED_CLIMAX_CONVERGE_S -> +SEED_CLIMAX_SEED_HOLD_S): Supernova convergence spawns the Seed of Life
+	seq.tween_callback(func():
+		if not _active or not _is_seed_climax:
+			return
+		AudioManager.play_sfx("star", 1.18, -1.5)
+		_orb_phase = 2
+		_flash_color = Color(0.92, 1.0, 0.88, 1.0)
+		_flash_alpha = 0.78
+		var fl := create_tween()
+		fl.tween_method(func(v: float): _flash_alpha = v, 0.78, 0.0, 0.46).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_hero_tweens.append(fl)
+
+		_spawn_ring(_hero_center, 36.0, 480.0, Color(1.0, 0.96, 0.74, 1.0), 0.78, 12.0)
+		_spawn_ring(_hero_center, 24.0, 390.0, Color(0.46, 1.0, 0.68, 1.0), 0.68, 9.0)
+		_spawn_ring(_hero_center, 18.0, 310.0, Color(0.42, 0.92, 1.0, 1.0), 0.56, 6.5)
+		_spawn_confetti_burst(_hero_center, 68, 700.0, 1.35)
+
+		_key_rect.visible = true
+		_key_rect.position = seed_center_pos
+		_key_rect.scale = Vector2(0.12, 0.12)
+		_key_rect.rotation_degrees = -18.0
+		_key_rect.modulate.a = 1.0
+		var seed_tw := create_tween().set_parallel(true)
+		seed_tw.tween_property(_key_rect, "scale", Vector2(1.14, 1.14), 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		seed_tw.tween_property(_key_rect, "rotation_degrees", 0.0, 0.52).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		seed_tw.chain().tween_property(_key_rect, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_hero_tweens.append(seed_tw)
+	)
+	seq.tween_method(func(v: float): _ray_strength = v, 0.85, 1.25, SEED_CLIMAX_SEED_HOLD_S).set_trans(Tween.TRANS_SINE)
+
+	# Beat 3 (+SEED_CLIMAX_EMBRACE_S): Koro leaps up to embrace the Seed of Life & transforms into Koro + Seed
+	seq.tween_callback(func():
+		if not _active or not _is_seed_climax:
+			return
+		_koro_rect.visible = true
+		_koro_rect.texture = _koro_tex if _koro_tex != null else hero_tex
+		var p0 := start_screen_pos if start_screen_pos.length() > 10.0 else Vector2(_hero_center.x, vp_h * 0.78)
+		var p2 := _hero_center
+		var p1 := Vector2(lerpf(p0.x, p2.x, 0.5), minf(p0.y, p2.y) - 120.0)
+		_koro_rect.position = p0 - _koro_rect.size * 0.5
+		_koro_rect.scale = Vector2(0.32, 0.32)
+		_koro_rect.modulate.a = 1.0
+
+		var leap_tw := create_tween().set_parallel(true)
+		leap_tw.tween_method(func(t: float):
+			var u := 1.0 - t
+			var pt := (u * u) * p0 + (2.0 * u * t) * p1 + (t * t) * p2
+			_koro_rect.position = pt - _koro_rect.size * 0.5,
+			0.0, 1.0, SEED_CLIMAX_EMBRACE_S
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		leap_tw.tween_property(_koro_rect, "scale", Vector2(0.92, 0.92), SEED_CLIMAX_EMBRACE_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		leap_tw.tween_property(_key_rect, "scale", Vector2(0.35, 0.35), SEED_CLIMAX_EMBRACE_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		leap_tw.tween_property(_key_rect, "modulate:a", 0.0, SEED_CLIMAX_EMBRACE_S * 0.85).set_delay(SEED_CLIMAX_EMBRACE_S * 0.15)
+		_hero_tweens.append(leap_tw)
+	)
+	seq.tween_interval(SEED_CLIMAX_EMBRACE_S)
+
+	# Beat 4 (+SEED_CLIMAX_SHOWCASE_S): Prism flash -> Koro cradling Seed of Life + Planet Earth + Fireworks + Rewards
+	seq.tween_callback(func():
+		if not _active or not _is_seed_climax:
+			return
+		AudioManager.play_sfx("win", 1.0, -1.0)
+		_key_rect.visible = false
+		_flash_color = Color(1.0, 0.99, 0.88, 1.0)
+		_flash_alpha = 0.86
+		var fl2 := create_tween()
+		fl2.tween_method(func(v: float): _flash_alpha = v, 0.86, 0.0, 0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_hero_tweens.append(fl2)
+
+		_koro_rect.texture = hero_tex
+		_koro_rect.position = koro_center_pos
+		_koro_rect.scale = Vector2(0.84, 0.84)
+		_koro_rect.rotation_degrees = 0.0
+		var k_pop := create_tween()
+		k_pop.tween_property(_koro_rect, "scale", Vector2(1.05, 1.05), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		k_pop.tween_property(_koro_rect, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_hero_tweens.append(k_pop)
+
+		var k_bob := create_tween().set_loops()
+		k_bob.tween_property(_koro_rect, "position:y", koro_center_pos.y - 18.0, 0.52).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		k_bob.parallel().tween_property(_koro_rect, "rotation_degrees", -3.2, 0.52).set_trans(Tween.TRANS_SINE)
+		k_bob.tween_property(_koro_rect, "position:y", koro_center_pos.y + 6.0, 0.52).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		k_bob.parallel().tween_property(_koro_rect, "rotation_degrees", 3.2, 0.52).set_trans(Tween.TRANS_SINE)
+		_hero_tweens.append(k_bob)
+
+		if planet_tex != null:
+			_planet_rect.visible = true
+			_planet_rect.position = planet_target + Vector2(-40.0, 48.0)
+			_planet_rect.scale = Vector2(0.24, 0.24)
+			_planet_rect.modulate.a = 0.0
+			var p_in := create_tween().set_parallel(true)
+			p_in.tween_property(_planet_rect, "position", planet_target, 0.52).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			p_in.tween_property(_planet_rect, "scale", Vector2.ONE, 0.52).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			p_in.tween_property(_planet_rect, "modulate:a", 1.0, 0.24)
+			_hero_tweens.append(p_in)
+
+		_spawn_ring(_hero_center, 48.0, 520.0, Color(1.0, 0.94, 0.54, 1.0), 0.90, 12.0)
+		_spawn_ring(_hero_center, 32.0, 440.0, Color(0.46, 1.0, 0.68, 1.0), 0.78, 9.0)
+		_spawn_ring(_hero_center, 22.0, 350.0, Color(0.54, 0.94, 1.0, 1.0), 0.64, 6.5)
+		_spawn_confetti_burst(_hero_center, 74, 740.0, 1.40)
+		_spawn_confetti_burst(_hero_center + Vector2(-vp_w * 0.28, -80.0), 28, 520.0, 1.12)
+		_spawn_confetti_burst(_hero_center + Vector2(vp_w * 0.28, -80.0), 28, 520.0, 1.12)
+
+		if not reward_items.is_empty():
+			spawn_koro_reward_burst(reward_items, _hero_center + Vector2(0.0, koro_sz * 0.14), on_reward_arrived, true)
+	)
+	seq.tween_interval(SEED_CLIMAX_SHOWCASE_S)
+
+	# Beat 5 (+SEED_CLIMAX_ASCEND_S): Radiant white-gold light bloom swells seamlessly into Ice Planet revival
+	seq.tween_callback(func():
+		if not _active or not _is_seed_climax:
+			return
+		AudioManager.play_sfx("revive", 1.0, -2.0)
+		_spawn_ring(_hero_center, 40.0, 620.0, Color(1.0, 0.98, 0.84, 1.0), 0.72, 14.0)
+		_flash_color = Color(0.96, 1.0, 0.92, 1.0)
+		var ascend := create_tween().set_parallel(true)
+		ascend.tween_method(func(v: float): _ray_strength = v, 1.25, 2.05, SEED_CLIMAX_ASCEND_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		ascend.tween_method(func(v: float): _flash_alpha = v, 0.0, 0.95, SEED_CLIMAX_ASCEND_S).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		ascend.tween_property(_koro_rect, "scale", Vector2(1.16, 1.16), SEED_CLIMAX_ASCEND_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_hero_tweens.append(ascend)
+	)
+	_hero_tweens.append(seq)
+
+
+func spawn_koro_reward_burst(reward_items: Array[Dictionary], origin_pos: Vector2, on_reward_arrived: Callable = Callable(), fan_below: bool = false) -> void:
 	if not _active or _reward_fx_layer == null or reward_items.is_empty():
 		return
 	var vp := get_viewport_rect().size
 	var item_count := reward_items.size()
-	var spread_x := minf(185.0, vp.x * 0.19)
-	var lift_y := minf(250.0, vp.y * 0.15)
+	var spread_x := minf(240.0, vp.x * 0.24) if fan_below else minf(185.0, vp.x * 0.19)
+	var lift_y := minf(310.0, vp.y * 0.185) if fan_below else minf(250.0, vp.y * 0.15)
 
 	_spawn_ring(origin_pos, 26.0, 210.0, Color(1.0, 0.88, 0.36, 1.0), 0.48, 6.0)
 	_spawn_confetti_burst(origin_pos, 18, 380.0, 0.95)
@@ -343,7 +560,7 @@ func spawn_koro_reward_burst(reward_items: Array[Dictionary], origin_pos: Vector
 		if amount <= 0:
 			continue
 		var target_pos: Vector2 = item.get("target_pos", origin_pos + Vector2(0.0, -lift_y - 120.0))
-		var accent_col := Color(0.36, 0.88, 1.0, 1.0) if kind == "surge" else Color(1.0, 0.86, 0.30, 1.0)
+		var accent_col := Color(0.36, 0.88, 1.0, 1.0) if kind == "surge" else (Color(0.44, 0.96, 0.68, 1.0) if kind == "auto_solve" else Color(1.0, 0.86, 0.30, 1.0))
 
 		var badge := _build_flying_reward_badge(kind, "+%d" % amount)
 		_reward_fx_layer.add_child(badge)
@@ -352,11 +569,15 @@ func spawn_koro_reward_burst(reward_items: Array[Dictionary], origin_pos: Vector
 		badge.pivot_offset = badge_sz * 0.5
 
 		var fan_t := 0.0 if item_count == 1 else (float(i) / float(item_count - 1) * 2.0 - 1.0)
+		var raw_apex_y := (origin_pos.y + lift_y - absf(fan_t) * 18.0) if fan_below else (origin_pos.y - lift_y + absf(fan_t) * 22.0)
 		var apex_pos := Vector2(
 			clampf(origin_pos.x + fan_t * spread_x, badge_sz.x * 0.5 + 24.0, vp.x - badge_sz.x * 0.5 - 24.0),
-			clampf(origin_pos.y - lift_y + absf(fan_t) * 22.0, badge_sz.y * 0.5 + 90.0, vp.y - badge_sz.y * 0.5 - 120.0)
+			clampf(raw_apex_y, badge_sz.y * 0.5 + 90.0, vp.y - badge_sz.y * 0.5 - 240.0)
 		)
-		var pop_ctrl := Vector2(lerpf(origin_pos.x, apex_pos.x, 0.45), minf(origin_pos.y, apex_pos.y) - 96.0)
+		var pop_ctrl := Vector2(
+			lerpf(origin_pos.x, apex_pos.x, 0.55),
+			(lerpf(origin_pos.y, apex_pos.y, 0.35) + 34.0) if fan_below else (minf(origin_pos.y, apex_pos.y) - 96.0)
+		)
 
 		badge.position = origin_pos - badge_sz * 0.5
 		badge.scale = Vector2(0.18, 0.18)
@@ -506,11 +727,17 @@ func _clear_reward_fx() -> void:
 
 func stop_and_hide() -> void:
 	_active = false
+	_is_seed_climax = false
+	_flash_alpha = 0.0
+	_orb_phase = 0
 	visible = false
 	_clear_tweens()
 	_clear_reward_fx()
 	_particles.clear()
 	_rings.clear()
+	if _flash_rect != null:
+		_flash_rect.visible = false
+		_flash_rect.color.a = 0.0
 	_planet_rect.visible = false
 	_key_rect.visible = false
 	_koro_rect.visible = false
@@ -520,7 +747,7 @@ func stop_and_hide() -> void:
 
 func sync_to_card(card_node: Control) -> void:
 	_target_card = card_node
-	if not _active:
+	if not _active or _is_seed_climax:
 		return
 	_update_anchor_geometry()
 	_layout_hero_sprites()
@@ -537,6 +764,12 @@ func _prepare_common(card_node: Control, accent: Color, planet_mode: bool, endin
 	_accent_color = accent
 	_is_planet_mode = planet_mode
 	_is_ending_mode = ending_mode
+	_is_seed_climax = false
+	_flash_alpha = 0.0
+	if _flash_rect != null:
+		_flash_rect.visible = false
+		_flash_rect.color.a = 0.0
+	_orb_phase = 0
 	_elapsed = 0.0
 	_wave_timer = 0.0
 	_active = true
@@ -668,6 +901,15 @@ func _process(delta: float) -> void:
 		p["pos"] = Vector2(p["pos"]) + vel * delta
 		p["rot"] = float(p["rot"]) + float(p["vrot"]) * delta
 
+	# Update overlay flash bloom above hero sprites
+	if _flash_rect != null:
+		if _flash_alpha > 0.005:
+			_flash_rect.visible = true
+			_flash_rect.color = Color(_flash_color.r, _flash_color.g, _flash_color.b, clampf(_flash_alpha, 0.0, 1.0))
+		elif _flash_rect.visible:
+			_flash_rect.visible = false
+			_flash_rect.color.a = 0.0
+
 	queue_redraw()
 
 
@@ -676,11 +918,11 @@ func _draw() -> void:
 		return
 
 	# 1. Rotating cosmic sunburst glow behind the hero showcase (drawn above the popup card)
-	var ray_count := 18 if _is_ending_mode else (14 if _is_planet_mode else 10)
-	var ray_outer := 300.0 if _is_ending_mode else (260.0 if _is_planet_mode else 175.0)
+	var ray_count := 20 if _is_seed_climax else (18 if _is_ending_mode else (14 if _is_planet_mode else 10))
+	var ray_outer := (360.0 + _ray_strength * 110.0) if _is_seed_climax else (300.0 if _is_ending_mode else (260.0 if _is_planet_mode else 175.0))
 	var ray_inner := 28.0
-	var ray_alpha := (0.34 if _is_ending_mode else (0.28 if _is_planet_mode else 0.20)) * (0.85 + 0.15 * sin(_elapsed * 3.2)) * _ray_strength
-	var base_rot := _elapsed * (0.48 if _is_ending_mode else (0.42 if _is_planet_mode else 0.28))
+	var ray_alpha := clampf((0.36 if _is_ending_mode else (0.28 if _is_planet_mode else 0.20)) * (0.85 + 0.15 * sin(_elapsed * 3.2)) * _ray_strength, 0.0, 0.72)
+	var base_rot := _elapsed * (0.56 if _is_seed_climax else (0.48 if _is_ending_mode else (0.42 if _is_planet_mode else 0.28)))
 	var ray_base := Color(0.56, 1.0, 0.72, 1.0).lerp(_accent_color, 0.45) if _is_ending_mode else _accent_color
 	var ray_col := Color(ray_base.r, ray_base.g, ray_base.b, ray_alpha)
 	var ray_tip := Color(ray_base.r, ray_base.g, ray_base.b, 0.0)
@@ -699,8 +941,39 @@ func _draw() -> void:
 			)
 
 		# Soft radiant halo disk
-		draw_circle(_hero_center, 142.0 if _is_ending_mode else (124.0 if _is_planet_mode else 96.0), Color(ray_base.r, ray_base.g, ray_base.b, (0.24 if _is_ending_mode else 0.18) * _ray_strength))
-		draw_circle(_hero_center, 84.0 if _is_ending_mode else (74.0 if _is_planet_mode else 58.0), Color(1.0, 0.99, 0.90, (0.26 if _is_ending_mode else 0.20) * _ray_strength))
+		var halo_r := (190.0 + _ray_strength * 44.0) if _is_seed_climax else (142.0 if _is_ending_mode else (124.0 if _is_planet_mode else 96.0))
+		draw_circle(_hero_center, halo_r, Color(ray_base.r, ray_base.g, ray_base.b, clampf((0.24 if _is_ending_mode else 0.18) * _ray_strength, 0.0, 0.52)))
+		draw_circle(_hero_center, halo_r * 0.56, Color(1.0, 0.99, 0.90, clampf((0.26 if _is_ending_mode else 0.20) * _ray_strength, 0.0, 0.58)))
+
+	# 1b. 5 Elemental Orbs spiraling in / orbiting around Koro during Seed of Life climax
+	if _is_seed_climax and _orb_phase > 0:
+		var vp_sz := get_viewport_rect().size
+		var max_r := minf(vp_sz.x, vp_sz.y) * 0.46
+		for i in range(ELEMENTAL_ORB_COLORS.size()):
+			var col: Color = ELEMENTAL_ORB_COLORS[i]
+			var orb_pos: Vector2
+			var orb_r: float
+			if _orb_phase == 1:
+				var ang := float(i) * (TAU / 5.0) - PI * 0.5 + _orb_progress * TAU * 1.45
+				var rad := lerpf(max_r, 18.0, _orb_progress)
+				orb_pos = _hero_center + Vector2(cos(ang), sin(ang)) * rad
+				orb_r = lerpf(24.0, 32.0, _orb_progress)
+				# Luminous motion trail behind each converging orb
+				for step in range(1, 5):
+					var back_t := maxf(0.0, _orb_progress - float(step) * 0.045)
+					var back_ang := float(i) * (TAU / 5.0) - PI * 0.5 + back_t * TAU * 1.45
+					var back_rad := lerpf(max_r, 18.0, back_t)
+					var tp := _hero_center + Vector2(cos(back_ang), sin(back_ang)) * back_rad
+					draw_circle(tp, orb_r * (1.0 - float(step) * 0.18), Color(col.r, col.g, col.b, 0.34 * (1.0 - float(step) * 0.20)))
+			else:
+				var orbit_ang := float(i) * (TAU / 5.0) + _elapsed * 1.35
+				var rx := _orb_orbit_radius * (1.0 + 0.06 * sin(_elapsed * 2.4 + float(i)))
+				var ry := _orb_orbit_radius * 0.72
+				orb_pos = _hero_center + Vector2(cos(orbit_ang) * rx, sin(orbit_ang) * ry)
+				orb_r = 16.0 + 3.0 * sin(_elapsed * 4.2 + float(i))
+			draw_circle(orb_pos, orb_r * 2.1, Color(col.r, col.g, col.b, 0.22 * _orb_orbit_alpha))
+			draw_circle(orb_pos, orb_r, Color(col.r, col.g, col.b, 0.88 * _orb_orbit_alpha))
+			draw_circle(orb_pos, orb_r * 0.48, Color(1.0, 1.0, 0.96, 0.95 * _orb_orbit_alpha))
 
 	# 2. Expanding shockwave rings
 	for r in _rings:

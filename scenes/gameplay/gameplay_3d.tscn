@@ -604,6 +604,7 @@ text = ""
 
 [node name="GuideOverlay" type="ColorRect" parent="HUD"]
 visible = false
+z_index = 10
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -715,6 +716,7 @@ text = ""
 
 [node name="AdHintOverlay" type="ColorRect" parent="HUD"]
 visible = false
+z_index = 10
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -807,6 +809,7 @@ text = ""
 
 [node name="VictoryOverlay" type="ColorRect" parent="HUD"]
 visible = false
+z_index = 10
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

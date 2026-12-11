@@ -1186,6 +1186,12 @@ func _on_board_solved(moves: int) -> void:
 		_play_quick_level_celebration_and_advance(accent, reward_hints, reward_surges)
 		return
 
+	# Final chapter (Planet Earth finale): epic full-screen Seed of Life reception climax -> auto-revive Ice Planet!
+	if is_ending:
+		var end_planet_path: String = str(meta.get("planet_sprite", ""))
+		_play_ending_seed_cinematic(end_planet_path, accent, reward_hints, reward_surges, reward_auto_solves)
+		return
+
 	_koro_is_cheering = true
 	koro_sprite.texture = _koro_cheer_tex
 	if _koro_tween and _koro_tween.is_running():
@@ -1346,6 +1352,47 @@ func _play_quick_level_celebration_and_advance(accent: Color, reward_hints: int 
 			_start_level(GameState.PLANET_ORDER[cur_idx + 1], 1, true)
 		else:
 			SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
+
+
+func _play_ending_seed_cinematic(
+	planet_sprite_path: String,
+	accent: Color,
+	reward_hints: int = 0,
+	reward_surges: int = 0,
+	reward_auto_solves: int = 0
+) -> void:
+	_advance_gen += 1
+	var my_gen := _advance_gen
+	_pending_ending = true
+	_set_action_buttons_disabled(true)
+
+	if _koro_tween and _koro_tween.is_running():
+		_koro_tween.kill()
+	if _koro_jump_tween and _koro_jump_tween.is_running():
+		_koro_jump_tween.kill()
+
+	var start_screen_pos := koro_sprite.get_global_rect().get_center() if koro_sprite != null else Vector2(get_viewport().get_visible_rect().size.x * 0.5, get_viewport().get_visible_rect().size.y * 0.35)
+	koro_anchor.visible = false
+
+	victory_card.visible = false
+	victory_panel.color = Color(0.02, 0.06, 0.09, 0.84)
+	victory_panel.modulate.a = 0.0
+	victory_panel.visible = true
+	create_tween().tween_property(victory_panel, "modulate:a", 1.0, 0.32)
+
+	var planet_tex: Texture2D = load(planet_sprite_path) if ResourceLoader.exists(planet_sprite_path) else null
+	var reward_items := _build_koro_reward_burst_items(reward_hints, reward_surges, false, reward_auto_solves)
+	var on_arrived := func(kind: String, amt: int): _on_koro_reward_arrived(kind, amt, false)
+	celebration_fx.play_seed_of_life_climax(start_screen_pos, planet_tex, accent, reward_items, on_arrived)
+
+	await get_tree().create_timer(VictoryCelebrationFX.SEED_CLIMAX_TOTAL_S).timeout
+	if not is_inside_tree() or my_gen != _advance_gen:
+		return
+
+	_refresh_hint_button()
+	_refresh_auto_solve_button()
+	celebration_fx.stop_and_hide()
+	SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
 
 
 func _play_victory_celebration_overlay(is_planet_clear: bool, is_ending: bool, planet_sprite_path: String, accent: Color, reward_hints: int = 0, reward_surges: int = 0, reward_auto_solves: int = 0) -> void:

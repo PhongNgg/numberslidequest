@@ -25,6 +25,10 @@ extends Control
 
 const BG_MAP_NORMAL_PATH := "res://assets/textures/01_backdrops_2_modes/bg_planet_map_normal.webp"
 const BG_MAP_CHALLENGE_PATH := "res://assets/textures/01_backdrops_2_modes/bg_planet_map_challenge.webp"
+const HEADER_RIBBON_FALLBACK_ASPECT: float = 1280.0 / 603.0
+const HEADER_RIBBON_VISUAL_CENTER_Y_RATIO: float = 0.54
+const ENERGY_BADGE_EDGE_PAD_PX: float = 12.0
+const ENERGY_BADGE_RIBBON_GAP_PX: float = 8.0
 
 # Normalized positions: x in usable corridor [0..1], y in safe vertical band [0..1]
 # (0.0 = top just below DifficultyToggle, 1.0 = bottom just above IceHomePlanet)
@@ -145,6 +149,7 @@ func _refresh_energy_badge(animate: bool = false) -> void:
 	if energy_badge == null or energy_count_label == null:
 		return
 	energy_count_label.text = str(GameState.get_surge_charges())
+	call_deferred("_position_energy_badge")
 	if animate:
 		energy_badge.pivot_offset = energy_badge.size * 0.5
 		energy_badge.scale = Vector2(0.86, 0.86)
@@ -280,6 +285,45 @@ func _layout_planets() -> void:
 		var center := active_node.position + Vector2(active_node.size.x * 0.5, active_node.size.y * 0.42)
 		aura_glow.position = center - aura_glow.size * 0.5
 		koro_marker.position = center + Vector2(74.0 * _planet_scale, -64.0 * _planet_scale)
+
+	_position_energy_badge()
+	call_deferred("_position_energy_badge")
+
+
+func _position_energy_badge() -> void:
+	if not is_inside_tree() or energy_badge == null or header_banner == null:
+		return
+	var parent_ctrl := energy_badge.get_parent() as Control
+	if parent_ctrl == null:
+		return
+	var vp_w := get_viewport().get_visible_rect().size.x
+	var banner_rect := header_banner.get_global_rect()
+	if banner_rect.size.x <= 1.0 or banner_rect.size.y <= 1.0:
+		return
+
+	var tex_aspect := HEADER_RIBBON_FALLBACK_ASPECT
+	if header_banner.texture != null and header_banner.texture.get_height() > 0:
+		tex_aspect = float(header_banner.texture.get_width()) / float(header_banner.texture.get_height())
+	var drawn_w := minf(banner_rect.size.x, banner_rect.size.y * tex_aspect)
+	var ribbon_right_x := banner_rect.position.x + banner_rect.size.x * 0.5 + drawn_w * 0.5
+
+	var badge_sz := energy_badge.get_combined_minimum_size()
+	badge_sz = Vector2(maxf(badge_sz.x, energy_badge.custom_minimum_size.x), maxf(badge_sz.y, energy_badge.custom_minimum_size.y))
+	energy_badge.size = badge_sz
+	energy_badge.pivot_offset = badge_sz * 0.5
+
+	# Horizontally centered between the visible ribbon's right edge and the right edge of the screen
+	var target_cx := (ribbon_right_x + vp_w) * 0.5
+	var min_cx := ribbon_right_x + badge_sz.x * 0.5 + ENERGY_BADGE_RIBBON_GAP_PX
+	var max_cx := vp_w - badge_sz.x * 0.5 - ENERGY_BADGE_EDGE_PAD_PX
+	if min_cx <= max_cx:
+		target_cx = clampf(target_cx, min_cx, max_cx)
+	else:
+		target_cx = max_cx
+
+	# Vertically aligned straight through the ribbon plaque's visual center
+	var target_cy := banner_rect.position.y + banner_rect.size.y * HEADER_RIBBON_VISUAL_CENTER_Y_RATIO
+	energy_badge.position = Vector2(target_cx, target_cy) - parent_ctrl.global_position - badge_sz * 0.5
 
 
 func _start_active_glow_animation() -> void:

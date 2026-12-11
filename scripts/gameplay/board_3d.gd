@@ -204,7 +204,8 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 				ax,
 				chosen_tex,
 				num_col,
-				num_outline
+				num_outline,
+				planet_id
 			)
 			_tiles_root.add_child(tile)
 			_grid[i] = tile

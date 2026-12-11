@@ -23,6 +23,14 @@ var _metallic: float = 0.2
 var _roughness: float = 0.35
 
 const TEX_WOOD_OBSTACLE := "res://assets/textures/tile_modifiers/tile_wood_obstacle.webp"
+const PLANET_OBSTACLE_TEXTURES: Dictionary = {
+	"hoa": "res://assets/textures/tile_modifiers/tile_obstacle_hoa.webp",
+	"trai_dat": "res://assets/textures/tile_modifiers/tile_obstacle_trai_dat.webp",
+}
+const PLANET_OBSTACLE_BASE_TINTS: Dictionary = {
+	"hoa": Color(0.24, 0.14, 0.12, 1.0),
+	"trai_dat": Color(0.16, 0.24, 0.20, 1.0),
+}
 const TEX_LOCK_FRAME := "res://assets/textures/tile_modifiers/tile_lock_frame.webp"
 const TEX_BADGE_LOCK_CLOSED := "res://assets/textures/tile_modifiers/badge_lock_closed.webp"
 const TEX_BADGE_LOCK_OPEN := "res://assets/textures/tile_modifiers/badge_lock_open.webp"
@@ -69,6 +77,13 @@ static func _get_shared_material(tile_tex: Texture2D, metallic: float, roughness
 	return mat
 
 
+static func get_obstacle_texture_path(planet_id: String) -> String:
+	var candidate := str(PLANET_OBSTACLE_TEXTURES.get(planet_id, TEX_WOOD_OBSTACLE))
+	if not candidate.is_empty() and ResourceLoader.exists(candidate):
+		return candidate
+	return TEX_WOOD_OBSTACLE
+
+
 static func _get_mod_tex(path: String) -> Texture2D:
 	if _mod_tex_cache.has(path):
 		return _mod_tex_cache[path]
@@ -108,7 +123,8 @@ func setup(
 	axis_lock: String = "",
 	tile_tex: Texture2D = null,
 	num_col: Color = Color(1.0, 0.98, 0.90),
-	num_outline: Color = Color(0.14, 0.08, 0.03, 0.98)
+	num_outline: Color = Color(0.14, 0.08, 0.03, 0.98),
+	planet_id: String = ""
 ) -> void:
 	tile_value = value
 	grid_pos = start_pos
@@ -135,7 +151,8 @@ func setup(
 	_mesh_instance.material_override = _get_shared_material(tile_tex, metallic, roughness)
 	if tile_tex != null:
 		if obstacle:
-			_mesh_instance.set_instance_shader_parameter("base_color", Color(0.28, 0.22, 0.16, 1.0))
+			var obs_tint: Color = PLANET_OBSTACLE_BASE_TINTS.get(planet_id, Color(0.28, 0.22, 0.16, 1.0))
+			_mesh_instance.set_instance_shader_parameter("base_color", obs_tint)
 		elif locked:
 			_mesh_instance.set_instance_shader_parameter("base_color", Color(0.76, 0.78, 0.82, 1.0))
 		else:
@@ -148,7 +165,7 @@ func setup(
 	_mesh_instance.set_instance_shader_parameter("pulse_speed", 0.0)
 	add_child(_mesh_instance)
 
-	var wood_obs_tex := _get_mod_tex(TEX_WOOD_OBSTACLE) if obstacle else null
+	var obstacle_sprite_tex := _get_mod_tex(get_obstacle_texture_path(planet_id)) if obstacle else null
 	var lock_frame_tex := _get_mod_tex(TEX_LOCK_FRAME) if locked else null
 	var lock_closed_tex := _get_mod_tex(TEX_BADGE_LOCK_CLOSED) if locked else null
 	var heavy_badge_tex: Texture2D = null
@@ -175,8 +192,8 @@ func setup(
 		_label.position = Vector3(0, tile_size * 0.165, 0)
 		_label.render_priority = 2
 		add_child(_label)
-	elif wood_obs_tex != null:
-		_overlay_sprite = _make_tile_sprite(wood_obs_tex, tile_size * 0.95, Vector3(0, tile_size * 0.168, 0), 2)
+	elif obstacle_sprite_tex != null:
+		_overlay_sprite = _make_tile_sprite(obstacle_sprite_tex, tile_size * 0.95, Vector3(0, tile_size * 0.168, 0), 2)
 		add_child(_overlay_sprite)
 
 	if locked:

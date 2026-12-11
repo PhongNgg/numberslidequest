@@ -8,6 +8,7 @@ class_name VictoryCelebrationFX
 
 const KORO_CHEER_PATH := "res://assets/textures/02_characters_props/koro_celebrate.webp"
 const KORO_RECEIVE_KEY_PATH := "res://assets/textures/koro_receive_key.webp"
+const KORO_SEED_OF_LIFE_PATH := "res://assets/textures/02_characters_props/koro_seed_of_life.webp"
 const KEY_ICON_PATH := "res://assets/textures/02_characters_props/key_elemental.webp"
 const SEED_ICON_PATH := "res://assets/textures/02_characters_props/seed_of_life.webp"
 const HINT_ICON_PATH := "res://assets/textures/02_icon_buttons/btn_hint_lightbulb.webp"
@@ -23,6 +24,7 @@ const REWARD_BURST_FONT_PX: int = 36
 
 var _koro_tex: Texture2D
 var _koro_receive_key_tex: Texture2D
+var _koro_seed_of_life_tex: Texture2D
 var _key_tex: Texture2D
 var _seed_tex: Texture2D
 var _hint_tex: Texture2D
@@ -60,6 +62,7 @@ func _ready() -> void:
 
 	_koro_tex = load(KORO_CHEER_PATH) as Texture2D if ResourceLoader.exists(KORO_CHEER_PATH) else null
 	_koro_receive_key_tex = load(KORO_RECEIVE_KEY_PATH) as Texture2D if ResourceLoader.exists(KORO_RECEIVE_KEY_PATH) else _koro_tex
+	_koro_seed_of_life_tex = load(KORO_SEED_OF_LIFE_PATH) as Texture2D if ResourceLoader.exists(KORO_SEED_OF_LIFE_PATH) else null
 	_key_tex = load(KEY_ICON_PATH) as Texture2D if ResourceLoader.exists(KEY_ICON_PATH) else null
 	_seed_tex = load(SEED_ICON_PATH) as Texture2D if ResourceLoader.exists(SEED_ICON_PATH) else null
 	_hint_tex = load(HINT_ICON_PATH) as Texture2D if ResourceLoader.exists(HINT_ICON_PATH) else null
@@ -222,21 +225,24 @@ func play_planet_clear(card_node: Control, planet_tex: Texture2D, accent: Color,
 	_prepare_common(card_node, accent, true, is_ending)
 	_ray_strength = 1.0
 
-	var use_combined_koro_key := (not is_ending) and _koro_receive_key_tex != null
+	var use_combined_hero := (_koro_seed_of_life_tex != null) if is_ending else (_koro_receive_key_tex != null)
 	var vp_w := maxf(get_viewport_rect().size.x, 720.0)
 
 	_planet_rect.visible = true
 	_planet_rect.texture = planet_tex
-	_planet_rect.size = Vector2(236.0, 236.0) if use_combined_koro_key else Vector2(228.0, 228.0)
+	_planet_rect.size = Vector2(236.0, 236.0) if use_combined_hero else Vector2(228.0, 228.0)
 	_planet_rect.pivot_offset = _planet_rect.size * 0.5
 
 	_koro_rect.visible = true
-	_koro_rect.texture = _koro_receive_key_tex if use_combined_koro_key else _koro_tex
-	var koro_sz := minf(552.0, vp_w * 0.54) if use_combined_koro_key else minf(376.0, vp_w * 0.38)
+	if use_combined_hero:
+		_koro_rect.texture = _koro_seed_of_life_tex if is_ending else _koro_receive_key_tex
+	else:
+		_koro_rect.texture = _koro_tex
+	var koro_sz := minf(552.0, vp_w * 0.54) if use_combined_hero else minf(376.0, vp_w * 0.38)
 	_koro_rect.size = Vector2(koro_sz, koro_sz)
 	_koro_rect.pivot_offset = _koro_rect.size * 0.5
 
-	_key_rect.visible = not use_combined_koro_key
+	_key_rect.visible = not use_combined_hero
 	if _key_rect.visible:
 		_key_rect.texture = _seed_tex if is_ending and _seed_tex != null else _key_tex
 		_key_rect.size = Vector2(162.0, 162.0) if is_ending else Vector2(144.0, 174.0)
@@ -251,7 +257,7 @@ func play_planet_clear(card_node: Control, planet_tex: Texture2D, accent: Color,
 
 	_planet_rect.scale = Vector2(0.18, 0.18)
 	_planet_rect.modulate.a = 0.0
-	_koro_rect.position = k_pos + (Vector2(24.0, 78.0) if use_combined_koro_key else Vector2(-46.0, 74.0))
+	_koro_rect.position = k_pos + (Vector2(24.0, 78.0) if use_combined_hero else Vector2(-46.0, 74.0))
 	_koro_rect.scale = Vector2(0.25, 0.25)
 	_koro_rect.modulate.a = 0.0
 	if _key_rect.visible:
@@ -293,10 +299,12 @@ func play_planet_clear(card_node: Control, planet_tex: Texture2D, accent: Color,
 		_hero_tweens.append(p_idle)
 
 		var k_idle := create_tween().set_loops()
+		var k_tilt_l := -3.5 if (is_ending and use_combined_hero) else (-4.5 if use_combined_hero else -6.0)
+		var k_tilt_r := 3.5 if (is_ending and use_combined_hero) else (4.5 if use_combined_hero else 4.0)
 		k_idle.tween_property(_koro_rect, "position:y", k_pos.y - 16.0, 0.50).set_trans(Tween.TRANS_SINE)
-		k_idle.parallel().tween_property(_koro_rect, "rotation_degrees", -4.5 if use_combined_koro_key else -6.0, 0.50).set_trans(Tween.TRANS_SINE)
+		k_idle.parallel().tween_property(_koro_rect, "rotation_degrees", k_tilt_l, 0.50).set_trans(Tween.TRANS_SINE)
 		k_idle.tween_property(_koro_rect, "position:y", k_pos.y + 4.0, 0.50).set_trans(Tween.TRANS_SINE)
-		k_idle.parallel().tween_property(_koro_rect, "rotation_degrees", 4.5 if use_combined_koro_key else 4.0, 0.50).set_trans(Tween.TRANS_SINE)
+		k_idle.parallel().tween_property(_koro_rect, "rotation_degrees", k_tilt_r, 0.50).set_trans(Tween.TRANS_SINE)
 		_hero_tweens.append(k_idle)
 
 		if _key_rect.visible:
@@ -668,13 +676,14 @@ func _draw() -> void:
 		return
 
 	# 1. Rotating cosmic sunburst glow behind the hero showcase (drawn above the popup card)
-	var ray_count := 14 if _is_planet_mode else 10
-	var ray_outer := 260.0 if _is_planet_mode else 175.0
+	var ray_count := 18 if _is_ending_mode else (14 if _is_planet_mode else 10)
+	var ray_outer := 300.0 if _is_ending_mode else (260.0 if _is_planet_mode else 175.0)
 	var ray_inner := 28.0
-	var ray_alpha := (0.28 if _is_planet_mode else 0.20) * (0.85 + 0.15 * sin(_elapsed * 3.2)) * _ray_strength
-	var base_rot := _elapsed * (0.42 if _is_planet_mode else 0.28)
-	var ray_col := Color(_accent_color.r, _accent_color.g, _accent_color.b, ray_alpha)
-	var ray_tip := Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.0)
+	var ray_alpha := (0.34 if _is_ending_mode else (0.28 if _is_planet_mode else 0.20)) * (0.85 + 0.15 * sin(_elapsed * 3.2)) * _ray_strength
+	var base_rot := _elapsed * (0.48 if _is_ending_mode else (0.42 if _is_planet_mode else 0.28))
+	var ray_base := Color(0.56, 1.0, 0.72, 1.0).lerp(_accent_color, 0.45) if _is_ending_mode else _accent_color
+	var ray_col := Color(ray_base.r, ray_base.g, ray_base.b, ray_alpha)
+	var ray_tip := Color(ray_base.r, ray_base.g, ray_base.b, 0.0)
 	var half_wedge := (TAU / float(ray_count)) * 0.24
 
 	if _ray_strength > 0.01:
@@ -690,8 +699,8 @@ func _draw() -> void:
 			)
 
 		# Soft radiant halo disk
-		draw_circle(_hero_center, 124.0 if _is_planet_mode else 96.0, Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.18 * _ray_strength))
-		draw_circle(_hero_center, 74.0 if _is_planet_mode else 58.0, Color(1.0, 0.98, 0.88, 0.20 * _ray_strength))
+		draw_circle(_hero_center, 142.0 if _is_ending_mode else (124.0 if _is_planet_mode else 96.0), Color(ray_base.r, ray_base.g, ray_base.b, (0.24 if _is_ending_mode else 0.18) * _ray_strength))
+		draw_circle(_hero_center, 84.0 if _is_ending_mode else (74.0 if _is_planet_mode else 58.0), Color(1.0, 0.99, 0.90, (0.26 if _is_ending_mode else 0.20) * _ray_strength))
 
 	# 2. Expanding shockwave rings
 	for r in _rings:

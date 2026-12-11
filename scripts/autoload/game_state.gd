@@ -29,9 +29,11 @@ const TIER_REWARDS: Dictionary = {
 }
 
 const CHAPTER_KEY_REWARDS: Dictionary = {
-	"easy": {"hints": 2, "surges": 2},
-	"hard": {"hints": 4, "surges": 4},
+	"easy": {"hints": 2, "surges": 2, "auto_solves": 1},
+	"hard": {"hints": 4, "surges": 4, "auto_solves": 2},
 }
+
+const DEFAULT_AUTO_SOLVES: int = 2
 
 const STAR_3_PAR_RATIO: float = 1.15
 const STAR_2_PAR_RATIO: float = 1.60
@@ -275,6 +277,7 @@ func _init_default_progress() -> void:
 		"seen_intro": false,
 		"seen_guides": [],
 		"hints_remaining": 5,
+		"auto_solves_remaining": DEFAULT_AUTO_SOLVES,
 		"easy": _make_default_mode_progress(),
 		"hard": _make_default_mode_progress(),
 	}
@@ -399,11 +402,16 @@ func load_save() -> void:
 		progress["seen_intro"] = bool(parsed.get("seen_intro", false))
 		progress["seen_guides"] = parsed.get("seen_guides", [])
 		progress["hints_remaining"] = int(parsed.get("hints_remaining", 5))
+		progress["auto_solves_remaining"] = maxi(0, int(parsed.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
 		progress["difficulty"] = DIFFICULTY_EASY
 		return
 
 	for k in parsed.keys():
 		progress[k] = parsed[k]
+	if not progress.has("auto_solves_remaining"):
+		progress["auto_solves_remaining"] = DEFAULT_AUTO_SOLVES
+	else:
+		progress["auto_solves_remaining"] = maxi(0, int(progress.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
 	if not progress.has("easy") or typeof(progress["easy"]) != TYPE_DICTIONARY:
 		progress["easy"] = _make_default_mode_progress()
 	if not progress.has("hard") or typeof(progress["hard"]) != TYPE_DICTIONARY:
@@ -516,6 +524,24 @@ func add_hints(amount: int) -> void:
 	save_game()
 
 
+func get_auto_solves_remaining() -> int:
+	return maxi(0, int(progress.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
+
+
+func consume_auto_solve() -> bool:
+	var cur := get_auto_solves_remaining()
+	if cur <= 0:
+		return false
+	progress["auto_solves_remaining"] = cur - 1
+	save_game()
+	return true
+
+
+func add_auto_solves(amount: int) -> void:
+	progress["auto_solves_remaining"] = get_auto_solves_remaining() + maxi(0, amount)
+	save_game()
+
+
 func add_surge_charges(amount: int, mode: String = "") -> void:
 	var mp := get_mode_progress(mode)
 	mp["surge_charges"] = maxi(0, int(mp.get("surge_charges", 0))) + maxi(0, amount)
@@ -618,6 +644,7 @@ func complete_level(planet_id: String, level_num: int, moves: int = 0) -> Dictio
 
 	var reward_hints := 0
 	var reward_surges := 0
+	var reward_auto_solves := 0
 	if first_clear:
 		var tier_rew := get_tier_reward(tier, current_difficulty)
 		reward_hints += int(tier_rew["hints"])
@@ -642,6 +669,7 @@ func complete_level(planet_id: String, level_num: int, moves: int = 0) -> Dictio
 			var key_rew: Dictionary = CHAPTER_KEY_REWARDS.get(current_difficulty, CHAPTER_KEY_REWARDS[DIFFICULTY_EASY])
 			reward_hints += int(key_rew.get("hints", 2))
 			reward_surges += int(key_rew.get("surges", 2))
+			reward_auto_solves += int(key_rew.get("auto_solves", 1))
 
 		var p_idx := PLANET_ORDER.find(planet_id)
 		if p_idx >= 0 and p_idx + 1 < PLANET_ORDER.size():
@@ -654,6 +682,8 @@ func complete_level(planet_id: String, level_num: int, moves: int = 0) -> Dictio
 		progress["hints_remaining"] = get_hints_remaining() + reward_hints
 	if reward_surges > 0:
 		mp["surge_charges"] = get_surge_charges() + reward_surges
+	if reward_auto_solves > 0:
+		progress["auto_solves_remaining"] = get_auto_solves_remaining() + reward_auto_solves
 
 	save_game()
 	return {
@@ -667,6 +697,7 @@ func complete_level(planet_id: String, level_num: int, moves: int = 0) -> Dictio
 		"attempts": int(entry["attempts"]),
 		"reward_hints": reward_hints,
 		"reward_surges": reward_surges,
+		"reward_auto_solves": reward_auto_solves,
 	}
 
 

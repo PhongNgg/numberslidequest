@@ -12,6 +12,7 @@ const KEY_ICON_PATH := "res://assets/textures/02_characters_props/key_elemental.
 const SEED_ICON_PATH := "res://assets/textures/02_characters_props/seed_of_life.webp"
 const HINT_ICON_PATH := "res://assets/textures/02_icon_buttons/btn_hint_lightbulb.webp"
 const ENERGY_ICON_PATH := "res://assets/textures/02_icon_buttons/icon_energy.webp"
+const AUTO_SOLVE_ICON_PATH := "res://assets/textures/02_icon_buttons/btn_icon_auto_solve.webp"
 
 const REWARD_BURST_ICON_PX: float = 70.0
 const REWARD_BURST_STAGGER_S: float = 0.09
@@ -26,6 +27,7 @@ var _key_tex: Texture2D
 var _seed_tex: Texture2D
 var _hint_tex: Texture2D
 var _energy_tex: Texture2D
+var _auto_solve_tex: Texture2D
 
 var _hero_layer: Control
 var _reward_fx_layer: Control
@@ -62,6 +64,7 @@ func _ready() -> void:
 	_seed_tex = load(SEED_ICON_PATH) as Texture2D if ResourceLoader.exists(SEED_ICON_PATH) else null
 	_hint_tex = load(HINT_ICON_PATH) as Texture2D if ResourceLoader.exists(HINT_ICON_PATH) else null
 	_energy_tex = load(ENERGY_ICON_PATH) as Texture2D if ResourceLoader.exists(ENERGY_ICON_PATH) else null
+	_auto_solve_tex = load(AUTO_SOLVE_ICON_PATH) as Texture2D if ResourceLoader.exists(AUTO_SOLVE_ICON_PATH) else null
 
 	_hero_layer = Control.new()
 	_hero_layer.name = "HeroShowcase"
@@ -412,8 +415,18 @@ func _build_flying_reward_badge(kind: String, amount_text: String) -> PanelConta
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.54, 0.38, 0.14, 0.95) if kind != "surge" else Color(0.14, 0.32, 0.56, 0.95)
-	sb.border_color = Color(1.0, 0.86, 0.40, 1.0) if kind != "surge" else Color(0.52, 0.92, 1.0, 1.0)
+	if kind == "surge":
+		sb.bg_color = Color(0.14, 0.32, 0.56, 0.95)
+		sb.border_color = Color(0.52, 0.92, 1.0, 1.0)
+		sb.shadow_color = Color(0.24, 0.78, 1.0, 0.42)
+	elif kind == "auto_solve":
+		sb.bg_color = Color(0.14, 0.44, 0.34, 0.95)
+		sb.border_color = Color(0.56, 0.98, 0.72, 1.0)
+		sb.shadow_color = Color(0.24, 0.88, 0.56, 0.42)
+	else:
+		sb.bg_color = Color(0.54, 0.38, 0.14, 0.95)
+		sb.border_color = Color(1.0, 0.86, 0.40, 1.0)
+		sb.shadow_color = Color(0.95, 0.72, 0.20, 0.42)
 	sb.border_width_left = 4
 	sb.border_width_top = 4
 	sb.border_width_right = 4
@@ -426,7 +439,6 @@ func _build_flying_reward_badge(kind: String, amount_text: String) -> PanelConta
 	sb.content_margin_top = 10.0
 	sb.content_margin_right = 24.0
 	sb.content_margin_bottom = 10.0
-	sb.shadow_color = Color(0.95, 0.72, 0.20, 0.42) if kind != "surge" else Color(0.24, 0.78, 1.0, 0.42)
 	sb.shadow_size = 12
 	pill.add_theme_stylebox_override("panel", sb)
 
@@ -447,7 +459,14 @@ func _build_flying_reward_badge(kind: String, amount_text: String) -> PanelConta
 		t_icon.custom_minimum_size = Vector2(REWARD_BURST_ICON_PX, REWARD_BURST_ICON_PX)
 		t_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		t_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		t_icon.texture = _energy_tex if kind == "surge" else (_hint_tex if kind == "hint" else _key_tex)
+		if kind == "surge":
+			t_icon.texture = _energy_tex
+		elif kind == "auto_solve":
+			t_icon.texture = _auto_solve_tex
+		elif kind == "hint":
+			t_icon.texture = _hint_tex
+		else:
+			t_icon.texture = _key_tex
 		t_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_ctrl = t_icon

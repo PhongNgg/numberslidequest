@@ -228,9 +228,9 @@ corner_radius_bottom_right = 26
 corner_radius_bottom_left = 26
 shadow_color = Color(0.95, 0.72, 0.20, 0.30)
 shadow_size = 12
-content_margin_left = 34.0
+content_margin_left = 26.0
 content_margin_top = 20.0
-content_margin_right = 34.0
+content_margin_right = 26.0
 content_margin_bottom = 20.0
 
 [node name="Gameplay3D" type="Control"]
@@ -544,6 +544,29 @@ theme_override_styles/hover = SubResource("StyleBoxTexture_auto_btn")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_auto_btn_pressed")
 theme_override_styles/disabled = SubResource("StyleBoxTexture_auto_btn_pressed")
 text = ""
+
+[node name="AutoSolveBadge" type="PanelContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/AutoSolveCol/AutoSolveBtn"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -58.0
+offset_top = -6.0
+offset_right = 8.0
+offset_bottom = 52.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hint_badge")
+
+[node name="AutoSolveCountLabel" type="Label" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/AutoSolveCol/AutoSolveBtn/AutoSolveBadge"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.90, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.04, 0.04, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 32
+text = "2"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="UndoCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/BottomDock/BottomBar"]
 layout_mode = 2

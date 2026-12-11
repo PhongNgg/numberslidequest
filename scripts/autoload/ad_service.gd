@@ -2,18 +2,21 @@ extends Node
 
 signal rewarded_ad_completed(reward_hints: int)
 signal rewarded_revive_completed(extra_moves: int)
+signal rewarded_auto_solve_completed(reward_auto_solves: int)
 signal rewarded_ad_failed(reason: String)
 signal rewarded_ad_dismissed()
 
 enum AdRewardKind {
 	HINTS,
 	REVIVE_MOVES,
+	AUTO_SOLVE,
 }
 
 # Placeholder hook for future AdMob / Google Play Ads integration.
 # Connect real SDK callbacks to on_sdk_reward_earned / on_sdk_ad_failed / on_sdk_ad_dismissed.
 const REWARD_HINTS_PER_AD: int = 3
 const REWARD_REVIVE_MOVES_PER_AD: int = 8
+const REWARD_AUTO_SOLVES_PER_AD: int = 1
 const DEV_SIM_AD_DELAY_SEC: float = 0.35
 const AD_TIMEOUT_SEC: float = 45.0
 
@@ -28,6 +31,10 @@ func request_rewarded_hints() -> void:
 
 func request_rewarded_revive() -> void:
 	_start_rewarded_ad(AdRewardKind.REVIVE_MOVES)
+
+
+func request_rewarded_auto_solve() -> void:
+	_start_rewarded_ad(AdRewardKind.AUTO_SOLVE)
 
 
 func _start_rewarded_ad(kind: AdRewardKind) -> void:
@@ -78,6 +85,9 @@ func _finish_ad(granted: bool, fail_reason: String = "") -> void:
 	if granted:
 		if _active_reward_kind == AdRewardKind.REVIVE_MOVES:
 			rewarded_revive_completed.emit(REWARD_REVIVE_MOVES_PER_AD)
+		elif _active_reward_kind == AdRewardKind.AUTO_SOLVE:
+			GameState.add_auto_solves(REWARD_AUTO_SOLVES_PER_AD)
+			rewarded_auto_solve_completed.emit(REWARD_AUTO_SOLVES_PER_AD)
 		else:
 			GameState.add_hints(REWARD_HINTS_PER_AD)
 			rewarded_ad_completed.emit(REWARD_HINTS_PER_AD)

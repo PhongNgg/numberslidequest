@@ -75,14 +75,18 @@ func _init() -> void:
 
 	var hints_before: int = gs.get_hints_remaining()
 	var surges_before: int = gs.get_surge_charges()
+	var auto_before: int = gs.get_auto_solves_remaining()
+	_assert_eq(auto_before, GameStateScript.DEFAULT_AUTO_SOLVES, "default auto_solves_remaining matches constant")
 	var res1: Dictionary = gs.complete_level("kim", 30, 22)
 	_assert_true(bool(res1["first_clear"]), "first clear flag true")
 	_assert_true(bool(res1["awarded_key"]), "boss awards chapter key")
-	# Challenge super_hard (3 hints, 2 surges) + Challenge chapter key (4 hints, 4 surges)
+	# Challenge super_hard (3 hints, 2 surges) + Challenge chapter key (4 hints, 4 surges, 2 auto_solves)
 	_assert_eq(int(res1["reward_hints"]), 7, "Challenge Kim Lv30 awards 3+4=7 hints")
 	_assert_eq(int(res1["reward_surges"]), 6, "Challenge Kim Lv30 awards 2+4=6 surges")
+	_assert_eq(int(res1["reward_auto_solves"]), 2, "Challenge Kim Lv30 awards 2 auto_solves")
 	_assert_eq(gs.get_hints_remaining(), hints_before + 7, "hints balance updated")
 	_assert_eq(gs.get_surge_charges(), surges_before + 6, "surges balance updated")
+	_assert_eq(gs.get_auto_solves_remaining(), auto_before + 2, "auto_solves balance updated")
 	_assert_eq(int(res1["best_moves"]), 22, "best_moves recorded")
 	_assert_eq(int(res1["attempts"]), 2, "attempts preserved in completion result")
 
@@ -91,6 +95,7 @@ func _init() -> void:
 	_assert_true(not bool(res2["first_clear"]), "replay first_clear is false")
 	_assert_eq(int(res2["reward_hints"]), 0, "replay grants 0 hints")
 	_assert_eq(int(res2["reward_surges"]), 0, "replay grants 0 surges")
+	_assert_eq(int(res2["reward_auto_solves"]), 0, "replay grants 0 auto_solves")
 	_assert_eq(int(res2["best_moves"]), 18, "replay improves best_moves")
 	var st30: Dictionary = gs.get_level_stats("kim", 30)
 	_assert_eq(int(st30["clears"]), 2, "clears count incremented to 2")
@@ -111,6 +116,14 @@ func _init() -> void:
 	_assert_true(gs.consume_surge_charge(3), "consume 3 surges succeeds when 4 available")
 	_assert_eq(gs.get_surge_charges("easy"), 1, "easy mode surge decremented by 3 to 1")
 	_assert_eq(gs.get_surge_charges("hard"), surges_before + 6, "hard mode surge untouched by easy consume")
+
+	# Normal chapter finale awards +1 auto_solve and consume/add work cleanly
+	var auto_before_easy: int = gs.get_auto_solves_remaining()
+	var res_easy: Dictionary = gs.complete_level("kim", 30, 12)
+	_assert_eq(int(res_easy["reward_auto_solves"]), 1, "Normal Kim Lv30 awards 1 auto_solve")
+	_assert_eq(gs.get_auto_solves_remaining(), auto_before_easy + 1, "auto_solves incremented by 1 on Normal chapter clear")
+	_assert_true(gs.consume_auto_solve(), "consume_auto_solve succeeds when > 0")
+	_assert_eq(gs.get_auto_solves_remaining(), auto_before_easy, "auto_solves decremented by 1")
 	gs.free()
 
 	# 4) LevelTelemetry logging & blocker detection

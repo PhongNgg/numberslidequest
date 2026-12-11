@@ -23,6 +23,7 @@ extends Control
 @onready var hint_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn
 @onready var hint_count_label: Label = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn/HintBadge/HintCountLabel
 @onready var auto_solve_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/AutoSolveCol/AutoSolveBtn
+@onready var auto_solve_count_label: Label = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/AutoSolveCol/AutoSolveBtn/AutoSolveBadge/AutoSolveCountLabel
 @onready var undo_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/UndoCol/UndoBtn
 @onready var reset_btn: Button = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar/ResetCol/ResetBtn
 
@@ -32,6 +33,9 @@ extends Control
 @onready var close_guide_btn: Button = $HUD/GuideOverlay/Card/VBox/CloseGuideBtn
 
 @onready var ad_hint_overlay: Control = $HUD/AdHintOverlay
+@onready var ad_hint_title: Label = $HUD/AdHintOverlay/Card/VBox/Title
+@onready var ad_hint_desc: Label = $HUD/AdHintOverlay/Card/VBox/Desc
+@onready var ad_hint_watch_btn: Button = $HUD/AdHintOverlay/Card/VBox/WatchAdBtn
 @onready var victory_panel: ColorRect = $HUD/VictoryOverlay
 @onready var victory_card: Panel = $HUD/VictoryOverlay/Card
 @onready var victory_ribbon: TextureRect = $HUD/VictoryOverlay/Card/VBox/VictoryRibbon
@@ -58,8 +62,14 @@ const NEAR_MISS_MAX_MANHATTAN: int = 8        # Board Manhattan distance thresho
 const REVIVE_SURGE_COST: int = 3              # Energy cost to revive for extra moves
 const REVIVE_SURGE_EXTRA_MOVES: int = 10      # Extra moves granted when spending REVIVE_SURGE_COST energy
 const MAX_REVIVES_PER_ATTEMPT: int = 2        # Cap revives per attempt so move-limit tension stays meaningful
-const REWARD_ICON_SIZE_PX: float = 68.0       # Uniform icon size inside the gold reward plaque
-const REWARD_CHIP_SEPARATION_PX: int = 10     # Spacing between reward icon and its "+N" count
+const REWARD_ICON_SIZE_PX: float = 68.0         # Uniform icon size inside the gold reward plaque (<=3 chips)
+const REWARD_ICON_SIZE_COMPACT_PX: float = 56.0 # Compact icon size so 4 chips fit comfortably in one row
+const REWARD_CHIP_SEPARATION_PX: int = 10       # Spacing between reward icon and its "+N" count
+const REWARD_CHIP_SEPARATION_COMPACT_PX: int = 6
+const REWARD_BOX_SEPARATION_DEFAULT: int = 34   # Spacing between reward chips when <=3 items
+const REWARD_BOX_SEPARATION_COMPACT: int = 18   # Spacing between reward chips when >=4 items
+const REWARD_FONT_SIZE_DEFAULT: int = 38
+const REWARD_FONT_SIZE_COMPACT: int = 34
 const VICTORY_RIBBON_FALLBACK_SIZE: Vector2 = Vector2(620.0, 196.0)
 const QUICK_CELEBRATION_WAIT_S: float = 1.42  # Normal level quick celebration hold before advancing
 const REWARD_CELEBRATION_WAIT_S: float = 2.15 # Extended hold so flying Koro rewards land & bounce HintBtn before fade
@@ -118,6 +128,7 @@ var _is_fail_modal: bool = false
 var _current_tier: String = "normal"
 var _current_attempts: int = 1
 var _used_auto_solve: bool = false
+var _ad_modal_mode: String = "hint"
 
 var _koro_idle_tex: Texture2D
 var _koro_cheer_tex: Texture2D
@@ -127,6 +138,7 @@ var _reward_hint_tex: Texture2D
 var _reward_key_tex: Texture2D
 var _reward_seed_tex: Texture2D
 var _reward_energy_tex: Texture2D
+var _reward_auto_solve_tex: Texture2D
 var _blue_pill_tex: Texture2D
 var _diff_hard_tex: Texture2D
 var _diff_super_hard_tex: Texture2D
@@ -169,6 +181,7 @@ func _ready() -> void:
 	_reward_key_tex = _load_tex_safe("res://assets/textures/02_characters_props/key_elemental.webp")
 	_reward_seed_tex = _load_tex_safe("res://assets/textures/02_characters_props/seed_of_life.webp")
 	_reward_energy_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/icon_energy.webp")
+	_reward_auto_solve_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_auto_solve.webp")
 	_blue_pill_tex = _load_tex_safe(BLUE_PILL_BTN_PATH)
 	_diff_hard_tex = _load_tex_safe(DIFF_BADGE_HARD_PATH)
 	_diff_super_hard_tex = _load_tex_safe(DIFF_BADGE_SUPER_HARD_PATH)
@@ -189,6 +202,7 @@ func _ready() -> void:
 	board.board_layout_changed.connect(_on_board_layout_changed)
 	AdService.rewarded_ad_completed.connect(_on_ad_reward_received)
 	AdService.rewarded_revive_completed.connect(_on_ad_revive_received)
+	AdService.rewarded_auto_solve_completed.connect(_on_ad_auto_solve_received)
 	AdService.rewarded_ad_failed.connect(_on_ad_failed)
 	AdService.rewarded_ad_dismissed.connect(_on_ad_dismissed)
 
@@ -220,6 +234,8 @@ func _exit_tree() -> void:
 			AdService.rewarded_ad_completed.disconnect(_on_ad_reward_received)
 		if AdService.rewarded_revive_completed.is_connected(_on_ad_revive_received):
 			AdService.rewarded_revive_completed.disconnect(_on_ad_revive_received)
+		if AdService.rewarded_auto_solve_completed.is_connected(_on_ad_auto_solve_received):
+			AdService.rewarded_auto_solve_completed.disconnect(_on_ad_auto_solve_received)
 		if AdService.rewarded_ad_failed.is_connected(_on_ad_failed):
 			AdService.rewarded_ad_failed.disconnect(_on_ad_failed)
 		if AdService.rewarded_ad_dismissed.is_connected(_on_ad_dismissed):
@@ -780,6 +796,7 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 	_apply_planet_hud_theme(meta)
 	_update_key_energy_bar(planet_id)
 	_refresh_hint_button()
+	_refresh_auto_solve_button()
 	_refresh_sound_button()
 
 	var bg_path: String = str(meta.get("bg_texture", "res://assets/textures/01_backdrops/bg_planet_kim.webp"))
@@ -875,7 +892,14 @@ func _update_key_energy_bar(planet_id: String) -> void:
 func _refresh_hint_button() -> void:
 	var left := GameState.get_hints_remaining()
 	hint_btn.text = ""
-	hint_count_label.text = str(left) if left > 0 else "+3"
+	hint_count_label.text = str(left) if left > 0 else "+%d" % AdService.REWARD_HINTS_PER_AD
+
+
+func _refresh_auto_solve_button() -> void:
+	var left := GameState.get_auto_solves_remaining()
+	auto_solve_btn.text = ""
+	if auto_solve_count_label != null:
+		auto_solve_count_label.text = str(left) if left > 0 else "+%d" % AdService.REWARD_AUTO_SOLVES_PER_AD
 
 
 const HUD_BUTTON_GUIDES: Dictionary = {
@@ -1012,10 +1036,13 @@ func _format_reward_summary(result: Dictionary) -> String:
 	var parts: Array[String] = []
 	var rh := int(result.get("reward_hints", 0))
 	var rs := int(result.get("reward_surges", 0))
+	var ra := int(result.get("reward_auto_solves", 0))
 	if rh > 0:
 		parts.append(tr("UI_REWARD_HINTS") % rh)
 	if rs > 0:
 		parts.append(tr("UI_REWARD_ENERGY") % rs)
+	if ra > 0:
+		parts.append(tr("UI_REWARD_AUTO_SOLVE") % ra)
 	return ", ".join(parts)
 
 
@@ -1026,25 +1053,31 @@ func _populate_victory_reward_box(result: Dictionary, is_ending: bool) -> bool:
 		key_reward_hbox.remove_child(child)
 		child.queue_free()
 
-	var count := 0
 	var awarded_key := bool(result.get("awarded_key", false))
 	var rh := int(result.get("reward_hints", 0))
 	var rs := int(result.get("reward_surges", 0))
+	var ra := int(result.get("reward_auto_solves", 0))
 	var key_tex := _reward_seed_tex if (is_ending and _reward_seed_tex != null) else _reward_key_tex
 
-	if awarded_key:
-		_add_reward_chip_texture(key_tex, "+1")
-		count += 1
-	if rh > 0:
-		_add_reward_chip_texture(_reward_hint_tex, "+%d" % rh)
-		count += 1
-	if rs > 0:
-		_add_reward_chip_energy("+%d" % rs)
-		count += 1
+	var total_chips := (1 if awarded_key else 0) + (1 if rh > 0 else 0) + (1 if rs > 0 else 0) + (1 if ra > 0 else 0)
+	var compact := total_chips >= 4
+	key_reward_hbox.add_theme_constant_override(
+		"separation",
+		REWARD_BOX_SEPARATION_COMPACT if compact else REWARD_BOX_SEPARATION_DEFAULT
+	)
 
-	if count == 0:
+	if awarded_key:
+		_add_reward_chip_texture(key_tex, "+1", compact)
+	if rh > 0:
+		_add_reward_chip_texture(_reward_hint_tex, "+%d" % rh, compact)
+	if rs > 0:
+		_add_reward_chip_energy("+%d" % rs, compact)
+	if ra > 0:
+		_add_reward_chip_texture(_reward_auto_solve_tex, "+%d" % ra, compact)
+
+	if total_chips == 0:
 		# Chapter finale replay: rewards already claimed, show owned planet key badge instead of hiding the plaque
-		_add_reward_chip_texture(key_tex, "1/1")
+		_add_reward_chip_texture(key_tex, "1/1", false)
 		key_reward_box.modulate = Color(1.0, 0.96, 0.88, 0.88)
 		return true
 
@@ -1052,41 +1085,46 @@ func _populate_victory_reward_box(result: Dictionary, is_ending: bool) -> bool:
 	return true
 
 
-func _add_reward_chip_texture(tex: Texture2D, amount_text: String) -> void:
+func _add_reward_chip_texture(tex: Texture2D, amount_text: String, compact: bool = false) -> void:
+	var icon_px := REWARD_ICON_SIZE_COMPACT_PX if compact else REWARD_ICON_SIZE_PX
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(REWARD_ICON_SIZE_PX, REWARD_ICON_SIZE_PX)
+	icon.custom_minimum_size = Vector2(icon_px, icon_px)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.texture = tex
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_append_reward_chip(icon, amount_text)
+	_append_reward_chip(icon, amount_text, compact)
 
 
-func _add_reward_chip_energy(amount_text: String) -> void:
+func _add_reward_chip_energy(amount_text: String, compact: bool = false) -> void:
 	if _reward_energy_tex != null:
-		_add_reward_chip_texture(_reward_energy_tex, amount_text)
+		_add_reward_chip_texture(_reward_energy_tex, amount_text, compact)
 		return
+	var icon_px := REWARD_ICON_SIZE_COMPACT_PX if compact else REWARD_ICON_SIZE_PX
 	var icon := RewardEnergyIcon.new()
-	icon.custom_minimum_size = Vector2(REWARD_ICON_SIZE_PX, REWARD_ICON_SIZE_PX)
+	icon.custom_minimum_size = Vector2(icon_px, icon_px)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_append_reward_chip(icon, amount_text)
+	_append_reward_chip(icon, amount_text, compact)
 
 
-func _append_reward_chip(icon_ctrl: Control, amount_text: String) -> void:
+func _append_reward_chip(icon_ctrl: Control, amount_text: String, compact: bool = false) -> void:
 	var chip := HBoxContainer.new()
 	chip.alignment = BoxContainer.ALIGNMENT_CENTER
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_theme_constant_override("separation", REWARD_CHIP_SEPARATION_PX)
+	chip.add_theme_constant_override(
+		"separation",
+		REWARD_CHIP_SEPARATION_COMPACT_PX if compact else REWARD_CHIP_SEPARATION_PX
+	)
 
 	var lbl := Label.new()
 	lbl.text = amount_text
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	lbl.add_theme_font_size_override("font_size", 38)
+	lbl.add_theme_font_size_override("font_size", REWARD_FONT_SIZE_COMPACT if compact else REWARD_FONT_SIZE_DEFAULT)
 	lbl.add_theme_color_override("font_color", Color(1.0, 0.98, 0.88, 1.0))
 	lbl.add_theme_color_override("font_outline_color", Color(0.24, 0.12, 0.02, 1.0))
 	lbl.add_theme_constant_override("outline_size", 7)
@@ -1116,12 +1154,14 @@ func _on_board_solved(moves: int) -> void:
 
 	var reward_hints := int(result.get("reward_hints", 0))
 	var reward_surges := int(result.get("reward_surges", 0))
+	var reward_auto_solves := int(result.get("reward_auto_solves", 0))
 	var is_ending := bool(result["triggered_ending"])
 	var is_planet_finished := bool(result["is_planet_finished"])
 
 	# For quick level clears with hint rewards, wait to update the hint counter until the flying icon lands on HintBtn
 	if is_planet_finished or is_ending or reward_hints <= 0:
 		_refresh_hint_button()
+	_refresh_auto_solve_button()
 
 	_log_telemetry("level_complete", {
 		"moves": moves,
@@ -1197,7 +1237,7 @@ func _on_board_solved(moves: int) -> void:
 	popup_tw.tween_property(victory_card, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	var planet_sprite_path: String = str(meta.get("planet_sprite", ""))
-	call_deferred("_play_victory_celebration_overlay", true, is_ending, planet_sprite_path, accent, reward_hints, reward_surges)
+	call_deferred("_play_victory_celebration_overlay", true, is_ending, planet_sprite_path, accent, reward_hints, reward_surges, reward_auto_solves)
 
 
 func _project_world_to_hud(world_pos: Vector3) -> Vector2:
@@ -1213,7 +1253,7 @@ func _project_world_to_hud(world_pos: Vector3) -> Vector2:
 	return hud_pos
 
 
-func _build_koro_reward_burst_items(reward_hints: int, reward_surges: int, target_plaque: bool) -> Array[Dictionary]:
+func _build_koro_reward_burst_items(reward_hints: int, reward_surges: int, target_plaque: bool, reward_auto_solves: int = 0) -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	var vp := get_viewport().get_visible_rect().size
 	var plaque_center := key_reward_box.get_global_rect().get_center() if (key_reward_box != null and key_reward_box.visible) else Vector2(vp.x * 0.5, vp.y * 0.60)
@@ -1223,6 +1263,9 @@ func _build_koro_reward_burst_items(reward_hints: int, reward_surges: int, targe
 	if reward_surges > 0:
 		var surge_target := plaque_center if target_plaque else (key_energy_row.get_global_rect().get_center() if key_energy_row != null else Vector2(vp.x * 0.5, 220.0))
 		items.append({"kind": "surge", "amount": reward_surges, "target_pos": surge_target})
+	if reward_auto_solves > 0:
+		var auto_target := plaque_center if target_plaque else (auto_solve_btn.get_global_rect().get_center() if auto_solve_btn != null else Vector2(vp.x * 0.50, vp.y - 110.0))
+		items.append({"kind": "auto_solve", "amount": reward_auto_solves, "target_pos": auto_target})
 	return items
 
 
@@ -1305,13 +1348,13 @@ func _play_quick_level_celebration_and_advance(accent: Color, reward_hints: int 
 			SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
 
 
-func _play_victory_celebration_overlay(is_planet_clear: bool, is_ending: bool, planet_sprite_path: String, accent: Color, reward_hints: int = 0, reward_surges: int = 0) -> void:
+func _play_victory_celebration_overlay(is_planet_clear: bool, is_ending: bool, planet_sprite_path: String, accent: Color, reward_hints: int = 0, reward_surges: int = 0, reward_auto_solves: int = 0) -> void:
 	if not is_inside_tree() or not victory_panel.visible:
 		return
 	victory_card.pivot_offset = victory_card.size * 0.5
 	if is_planet_clear:
 		var planet_tex: Texture2D = load(planet_sprite_path) if ResourceLoader.exists(planet_sprite_path) else null
-		var reward_items := _build_koro_reward_burst_items(reward_hints, reward_surges, true)
+		var reward_items := _build_koro_reward_burst_items(reward_hints, reward_surges, true, reward_auto_solves)
 		var on_arrived := func(kind: String, amt: int): _on_koro_reward_arrived(kind, amt, true)
 		celebration_fx.play_planet_clear(victory_card, planet_tex, accent, is_ending, reward_items, on_arrived)
 	else:
@@ -1402,13 +1445,32 @@ func _on_ad_revive_received(extra_moves: int) -> void:
 	board.grant_extra_moves(extra_moves)
 
 
+func _open_ad_modal(mode: String) -> void:
+	_ad_modal_mode = mode
+	if mode == "auto_solve":
+		if ad_hint_title != null:
+			ad_hint_title.text = tr("UI_AD_AUTO_SOLVE_TITLE")
+		if ad_hint_desc != null:
+			ad_hint_desc.text = tr("UI_AD_AUTO_SOLVE_DESC")
+		if ad_hint_watch_btn != null:
+			ad_hint_watch_btn.text = tr("UI_AD_AUTO_SOLVE_BTN")
+	else:
+		if ad_hint_title != null:
+			ad_hint_title.text = tr("UI_AD_HINT_TITLE")
+		if ad_hint_desc != null:
+			ad_hint_desc.text = tr("UI_AD_HINT_DESC")
+		if ad_hint_watch_btn != null:
+			ad_hint_watch_btn.text = tr("UI_AD_HINT_BTN")
+	ad_hint_overlay.visible = true
+
+
 func _on_hint_pressed() -> void:
 	if is_auto_solving or not board.input_enabled:
 		return
 	if _show_hud_guide_if_first_time("hud_hint"):
 		return
 	if GameState.get_hints_remaining() <= 0:
-		ad_hint_overlay.visible = true
+		_open_ad_modal("hint")
 		return
 	if cached_hint_path.is_empty():
 		cached_hint_path = board.compute_solution_path()
@@ -1430,26 +1492,29 @@ func _on_auto_solve_pressed() -> void:
 		return
 	if _show_hud_guide_if_first_time("hud_auto_solve"):
 		return
+	if GameState.get_auto_solves_remaining() <= 0:
+		_open_ad_modal("auto_solve")
+		return
 	start_auto_solve()
 
 
 func start_auto_solve() -> void:
 	if is_auto_solving or not board.input_enabled:
 		return
+	var path: Array[Vector2i] = board.compute_solution_path()
+	if path.is_empty():
+		return
+	if not GameState.consume_auto_solve():
+		_refresh_auto_solve_button()
+		_open_ad_modal("auto_solve")
+		return
+	_refresh_auto_solve_button()
 	_used_auto_solve = true
 	is_auto_solving = true
 	board.is_auto_solving = true
 	board.input_enabled = false
 	cached_hint_path.clear()
 	_set_action_buttons_disabled(true)
-
-	var path: Array[Vector2i] = board.compute_solution_path()
-	if path.is_empty():
-		is_auto_solving = false
-		board.is_auto_solving = false
-		board.input_enabled = true
-		_set_action_buttons_disabled(false)
-		return
 
 	var slide_dur := 0.11 if board.grid_size >= 5 else 0.15
 	for i in range(path.size()):
@@ -1467,13 +1532,22 @@ func start_auto_solve() -> void:
 
 
 func _on_watch_ad_btn_pressed() -> void:
-	AdService.request_rewarded_hints()
+	if _ad_modal_mode == "auto_solve":
+		AdService.request_rewarded_auto_solve()
+	else:
+		AdService.request_rewarded_hints()
 
 
 func _on_ad_reward_received(reward_hints: int) -> void:
 	ad_hint_overlay.visible = false
 	_refresh_hint_button()
 	mechanic_label.text = tr("UI_AD_HINTS_GRANTED") % reward_hints
+
+
+func _on_ad_auto_solve_received(reward_auto_solves: int) -> void:
+	ad_hint_overlay.visible = false
+	_refresh_auto_solve_button()
+	mechanic_label.text = tr("UI_AD_AUTO_SOLVE_GRANTED") % reward_auto_solves
 
 
 func _on_ad_failed(reason: String) -> void:
@@ -1493,6 +1567,8 @@ func _on_ad_dismissed() -> void:
 		_revive_ad_btn.disabled = false
 	if _is_fail_modal and victory_panel.visible:
 		victory_stats.text = tr("UI_AD_DISMISSED_REVIVE")
+	elif _ad_modal_mode == "auto_solve":
+		mechanic_label.text = tr("UI_AD_DISMISSED_AUTO_SOLVE")
 	else:
 		mechanic_label.text = tr("UI_AD_DISMISSED_HINTS")
 

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PlanetFrameMetrics" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/planet_frame_metrics.gd" id="1_pfm"]
+
+[resource]
+script = ExtResource("1_pfm")
+outer_half_x = 3.66
+top_outer_z = -3.63
+top_rim_z = -3.38
+top_inner_z = -3.1
+bottom_outer_z = 3.64

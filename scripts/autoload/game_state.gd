@@ -35,7 +35,6 @@ const PLANET_META: Dictionary = {
 		"tray_color": Color(0.18, 0.14, 0.09),
 		"frame_texture": "res://assets/textures/01_kim/frame_kim.webp",
 		"frame_inner_ratio": 0.709,
-		"frame_metrics": {"outer_half_x": 4.28, "top_outer_z": -4.25, "top_rim_z": -3.66, "top_inner_z": -3.11, "bottom_outer_z": 4.26},
 		"tile_textures": [
 			"res://assets/textures/01_kim/tile_kim_gold.webp",
 			"res://assets/textures/01_kim/tile_kim_silver.webp",
@@ -72,7 +71,6 @@ const PLANET_META: Dictionary = {
 		"tray_color": Color(0.16, 0.11, 0.06),
 		"frame_texture": "res://assets/textures/02_moc/frame_moc.webp",
 		"frame_inner_ratio": 0.610,
-		"frame_metrics": {"outer_half_x": 4.65, "top_outer_z": -4.60, "top_rim_z": -3.84, "top_inner_z": -3.16, "bottom_outer_z": 4.60},
 		"tile_textures": [
 			"res://assets/textures/02_moc/tile_moc_emerald.webp",
 			"res://assets/textures/02_moc/tile_moc_moss_jade.webp",
@@ -109,7 +107,6 @@ const PLANET_META: Dictionary = {
 		"tray_color": Color(0.07, 0.22, 0.34),
 		"frame_texture": "res://assets/textures/03_thuy/frame_thuy.webp",
 		"frame_inner_ratio": 0.693,
-		"frame_metrics": {"outer_half_x": 4.46, "top_outer_z": -4.45, "top_rim_z": -3.74, "top_inner_z": -3.11, "bottom_outer_z": 4.46},
 		"tile_textures": [
 			"res://assets/textures/03_thuy/tile_thuy_sky_ice.webp",
 			"res://assets/textures/03_thuy/tile_thuy_seafoam.webp",
@@ -145,7 +142,6 @@ const PLANET_META: Dictionary = {
 		"tray_color": Color(0.18, 0.06, 0.04),
 		"frame_texture": "res://assets/textures/04_hoa/frame_hoa.webp",
 		"frame_inner_ratio": 0.638,
-		"frame_metrics": {"outer_half_x": 4.72, "top_outer_z": -4.66, "top_rim_z": -3.80, "top_inner_z": -3.06, "bottom_outer_z": 4.74},
 		"tile_textures": [
 			"res://assets/textures/04_hoa/tile_hoa_basalt.webp",
 			"res://assets/textures/04_hoa/tile_hoa_amber_rock.webp",
@@ -183,7 +179,6 @@ const PLANET_META: Dictionary = {
 		"tray_color": Color(0.22, 0.15, 0.09),
 		"frame_texture": "res://assets/textures/05_tho/frame_tho.webp",
 		"frame_inner_ratio": 0.837,
-		"frame_metrics": {"outer_half_x": 3.66, "top_outer_z": -3.63, "top_rim_z": -3.38, "top_inner_z": -3.10, "bottom_outer_z": 3.64},
 		"tile_textures": [
 			"res://assets/textures/05_tho/tile_tho_sandstone.webp",
 			"res://assets/textures/05_tho/tile_tho_terracotta.webp",
@@ -220,7 +215,6 @@ const PLANET_META: Dictionary = {
 		"tray_color": Color(0.24, 0.26, 0.30),
 		"frame_texture": "res://assets/textures/06_trai_dat/frame_trai_dat.webp",
 		"frame_inner_ratio": 0.756,
-		"frame_metrics": {"outer_half_x": 3.84, "top_outer_z": -3.79, "top_rim_z": -3.48, "top_inner_z": -3.16, "bottom_outer_z": 3.76},
 		"tile_textures": [
 			"res://assets/textures/06_trai_dat/tile_trai_dat_cream_ceramic.webp",
 			"res://assets/textures/06_trai_dat/tile_trai_dat_sky_ceramic.webp",

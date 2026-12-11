@@ -9,6 +9,7 @@ signal status_toast(message: String)
 signal board_layout_changed()
 
 const BOARD_WORLD_SPAN: float = 6.1
+const FRAME_METRICS_DIR: String = "res://data/frame_metrics/"
 
 var grid_size: int = 4
 var tile_size: float = 1.5
@@ -29,6 +30,7 @@ var _current_planet_id: String = ""
 var _tile_base_colors: Dictionary = {}
 var _tile_base_textures: Dictionary = {}
 var _tex_cache: Dictionary = {}
+var _frame_metrics_cache: Dictionary = {}
 
 var _touch_active: bool = false
 var _active_touch_index: int = -1
@@ -234,9 +236,17 @@ func _clear_board() -> void:
 
 
 func get_frame_metrics() -> Dictionary:
-	var meta_metrics = _planet_meta.get("frame_metrics", {})
-	if meta_metrics is Dictionary and not meta_metrics.is_empty():
-		return meta_metrics
+	if not _current_planet_id.is_empty():
+		if not _frame_metrics_cache.has(_current_planet_id):
+			var res_path := "%s%s.tres" % [FRAME_METRICS_DIR, _current_planet_id]
+			if ResourceLoader.exists(res_path):
+				var res := load(res_path) as PlanetFrameMetrics
+				_frame_metrics_cache[_current_planet_id] = res.to_dict() if res != null else {}
+			else:
+				_frame_metrics_cache[_current_planet_id] = {}
+		var cached: Dictionary = _frame_metrics_cache[_current_planet_id]
+		if not cached.is_empty():
+			return cached
 	var inner_ratio := clampf(float(_planet_meta.get("frame_inner_ratio", 0.70)), 0.50, 0.92)
 	var plane_span := (BOARD_WORLD_SPAN + 0.14) / inner_ratio
 	var outer_half := plane_span * 0.485

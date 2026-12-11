@@ -14,6 +14,7 @@ extends Node3D
 
 const BG_WIPE_DURATION_S: float = 3.4
 const BG_WIPE_END_PROGRESS: float = 1.08
+const TING_LEAD_BEFORE_END_S: float = 1.0
 const TING_SECOND_DELAY_S: float = 0.14
 
 var _shader_mat: ShaderMaterial
@@ -122,19 +123,24 @@ func _run_revive_sequence() -> void:
 	if bg_revived != null:
 		wipe_tw.tween_property(bg_revived, "scale", Vector2.ONE, BG_WIPE_DURATION_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	wipe_tw.tween_property(seed_rect, "scale", Vector2(1.08, 1.08), BG_WIPE_DURATION_S).set_trans(Tween.TRANS_SINE)
-	await wipe_tw.finished
-	if not is_inside_tree():
-		return
 
-	# Step 3: Crisp "ting ting" chime fires the exact instant the backdrop revival transition completes
-	AudioManager.play_sfx("star", 1.06, -1.0)
-	AudioManager.play_sfx("win", 1.0, -2.5)
+	# Fire crisp "ting ting" chime 1.0s before the wipe finishes so it lands right as the paradise reveals
 	var chime_tw := create_tween()
+	chime_tw.tween_interval(maxf(0.0, BG_WIPE_DURATION_S - TING_LEAD_BEFORE_END_S))
+	chime_tw.tween_callback(func():
+		if is_inside_tree():
+			AudioManager.play_sfx("star", 1.06, -1.0)
+			AudioManager.play_sfx("win", 1.0, -2.5)
+	)
 	chime_tw.tween_interval(TING_SECOND_DELAY_S)
 	chime_tw.tween_callback(func():
 		if is_inside_tree():
 			AudioManager.play_sfx("star", 1.32, -1.0)
 	)
+
+	await wipe_tw.finished
+	if not is_inside_tree():
+		return
 
 	_epilogue_stage = 2
 	epilogue_label.text = tr("UI_ENDING_EPILOGUE_2")

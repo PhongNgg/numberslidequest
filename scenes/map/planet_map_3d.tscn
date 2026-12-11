@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scripts/map/planet_map_3d.gd" id="1_map"]
 [ext_resource type="Texture2D" path="res://assets/textures/01_backdrops_2_modes/bg_planet_map_normal.webp" id="2_bg"]
@@ -16,6 +16,7 @@
 [ext_resource type="Texture2D" path="res://assets/textures/02_ui_mode_toggle/icon_mode_challenge.webp" id="15_icon_challenge"]
 [ext_resource type="Theme" path="res://assets/themes/koro_alien_theme.tres" id="16_theme"]
 [ext_resource type="FontFile" path="res://assets/fonts/ChakraPetch-Bold.ttf" id="17_chakra"]
+[ext_resource type="Texture2D" path="res://assets/textures/02_icon_buttons/icon_energy.webp" id="18_icon_energy"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_aura"]
 shader = ExtResource("5_aura")
@@ -73,6 +74,24 @@ content_margin_bottom = 10.0
 modulate_color = Color(0.82, 0.90, 1.0, 1)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_toggle_btn"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_energy_pill"]
+bg_color = Color(0.08, 0.17, 0.33, 0.90)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 4
+border_color = Color(0.96, 0.78, 0.34, 0.96)
+corner_radius_top_left = 38
+corner_radius_top_right = 38
+corner_radius_bottom_right = 38
+corner_radius_bottom_left = 38
+shadow_color = Color(0, 0, 0, 0.42)
+shadow_size = 8
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 24.0
+content_margin_bottom = 8.0
 
 [node name="PlanetMap3D" type="Control"]
 layout_mode = 3
@@ -224,7 +243,7 @@ arch_ratio = 0.0
 [node name="TopSubBar" type="HBoxContainer" parent="SafeMargin/VBox"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 16
 
 [node name="MidSpacer" type="Control" parent="SafeMargin/VBox/TopSubBar"]
 layout_mode = 2
@@ -377,6 +396,43 @@ theme_override_constants/outline_size = 7
 theme_override_fonts/font = ExtResource("17_chakra")
 theme_override_font_sizes/font_size = 22
 text = "THỬ THÁCH"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EnergyBadge" type="PanelContainer" parent="SafeMargin/VBox/TopSubBar"]
+custom_minimum_size = Vector2(152, 76)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_energy_pill")
+
+[node name="EnergyHBox" type="HBoxContainer" parent="SafeMargin/VBox/TopSubBar/EnergyBadge"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="EnergyIcon" type="TextureRect" parent="SafeMargin/VBox/TopSubBar/EnergyBadge/EnergyHBox"]
+custom_minimum_size = Vector2(54, 54)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("18_icon_energy")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="EnergyCountLabel" type="Label" parent="SafeMargin/VBox/TopSubBar/EnergyBadge/EnergyHBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.97, 0.86, 1)
+theme_override_colors/font_shadow_color = Color(0.035, 0.078, 0.157, 0.8)
+theme_override_colors/font_outline_color = Color(0.24, 0.14, 0.04, 1)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 7
+theme_override_fonts/font = ExtResource("17_chakra")
+theme_override_font_sizes/font_size = 34
+text = "0"
 horizontal_alignment = 1
 vertical_alignment = 1
 

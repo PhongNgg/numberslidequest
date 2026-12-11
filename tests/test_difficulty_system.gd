@@ -94,6 +94,18 @@ func _init() -> void:
 	_assert_eq(int(res2["best_moves"]), 18, "replay improves best_moves")
 	var st30: Dictionary = gs.get_level_stats("kim", 30)
 	_assert_eq(int(st30["clears"]), 2, "clears count incremented to 2")
+
+	# Energy (surge_charges) is tracked independently per mode (easy vs hard)
+	_assert_eq(gs.get_surge_charges("hard"), surges_before + 6, "hard mode surge balance preserved")
+	_assert_eq(gs.get_surge_charges("easy"), 0, "easy mode surge balance isolated at 0")
+	gs.set_difficulty("easy")
+	_assert_eq(gs.get_surge_charges(), 0, "switching to easy reads easy surge balance")
+	gs.add_surge_charges(3)
+	_assert_eq(gs.get_surge_charges("easy"), 3, "easy mode surge incremented independently")
+	_assert_eq(gs.get_surge_charges("hard"), surges_before + 6, "hard mode surge untouched by easy add")
+	_assert_true(gs.consume_surge_charge(), "consume surge in easy succeeds")
+	_assert_eq(gs.get_surge_charges("easy"), 2, "easy mode surge decremented to 2")
+	_assert_eq(gs.get_surge_charges("hard"), surges_before + 6, "hard mode surge untouched by easy consume")
 	gs.free()
 
 	# 4) LevelTelemetry logging & blocker detection

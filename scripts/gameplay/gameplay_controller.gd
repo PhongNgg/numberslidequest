@@ -134,6 +134,7 @@ var _sound_off_tex: Texture2D
 var _reward_hint_tex: Texture2D
 var _reward_key_tex: Texture2D
 var _reward_seed_tex: Texture2D
+var _reward_energy_tex: Texture2D
 var _blue_pill_tex: Texture2D
 var _bg_cache: Dictionary = {}
 var _ribbon_cache: Dictionary = {}
@@ -171,6 +172,7 @@ func _ready() -> void:
 	_reward_hint_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_hint_lightbulb.webp")
 	_reward_key_tex = _load_tex_safe("res://assets/textures/02_characters_props/key_elemental.webp")
 	_reward_seed_tex = _load_tex_safe("res://assets/textures/02_characters_props/seed_of_life.webp")
+	_reward_energy_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/icon_energy.webp")
 	_blue_pill_tex = _load_tex_safe(BLUE_PILL_BTN_PATH)
 	_setup_koro_contact_shadow()
 	_setup_tier_badge()
@@ -980,6 +982,9 @@ func _add_reward_chip_texture(tex: Texture2D, amount_text: String) -> void:
 
 
 func _add_reward_chip_energy(amount_text: String) -> void:
+	if _reward_energy_tex != null:
+		_add_reward_chip_texture(_reward_energy_tex, amount_text)
+		return
 	var icon := RewardEnergyIcon.new()
 	icon.custom_minimum_size = Vector2(REWARD_ICON_SIZE_PX, REWARD_ICON_SIZE_PX)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER

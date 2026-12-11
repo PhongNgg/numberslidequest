@@ -11,6 +11,7 @@ const KORO_RECEIVE_KEY_PATH := "res://assets/textures/koro_receive_key.webp"
 const KEY_ICON_PATH := "res://assets/textures/02_characters_props/key_elemental.webp"
 const SEED_ICON_PATH := "res://assets/textures/02_characters_props/seed_of_life.webp"
 const HINT_ICON_PATH := "res://assets/textures/02_icon_buttons/btn_hint_lightbulb.webp"
+const ENERGY_ICON_PATH := "res://assets/textures/02_icon_buttons/icon_energy.webp"
 
 const REWARD_BURST_ICON_PX: float = 70.0
 const REWARD_BURST_STAGGER_S: float = 0.09
@@ -24,6 +25,7 @@ var _koro_receive_key_tex: Texture2D
 var _key_tex: Texture2D
 var _seed_tex: Texture2D
 var _hint_tex: Texture2D
+var _energy_tex: Texture2D
 
 var _hero_layer: Control
 var _reward_fx_layer: Control
@@ -59,6 +61,7 @@ func _ready() -> void:
 	_key_tex = load(KEY_ICON_PATH) as Texture2D if ResourceLoader.exists(KEY_ICON_PATH) else null
 	_seed_tex = load(SEED_ICON_PATH) as Texture2D if ResourceLoader.exists(SEED_ICON_PATH) else null
 	_hint_tex = load(HINT_ICON_PATH) as Texture2D if ResourceLoader.exists(HINT_ICON_PATH) else null
+	_energy_tex = load(ENERGY_ICON_PATH) as Texture2D if ResourceLoader.exists(ENERGY_ICON_PATH) else null
 
 	_hero_layer = Control.new()
 	_hero_layer.name = "HeroShowcase"
@@ -434,7 +437,7 @@ func _build_flying_reward_badge(kind: String, amount_text: String) -> PanelConta
 	pill.add_child(hbox)
 
 	var icon_ctrl: Control
-	if kind == "surge":
+	if kind == "surge" and _energy_tex == null:
 		var e_icon := RewardEnergyIcon.new()
 		e_icon.custom_minimum_size = Vector2(REWARD_BURST_ICON_PX, REWARD_BURST_ICON_PX)
 		e_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -444,7 +447,7 @@ func _build_flying_reward_badge(kind: String, amount_text: String) -> PanelConta
 		t_icon.custom_minimum_size = Vector2(REWARD_BURST_ICON_PX, REWARD_BURST_ICON_PX)
 		t_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		t_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		t_icon.texture = _hint_tex if kind == "hint" else _key_tex
+		t_icon.texture = _energy_tex if kind == "surge" else (_hint_tex if kind == "hint" else _key_tex)
 		t_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_ctrl = t_icon

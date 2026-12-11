@@ -18,11 +18,17 @@ extends Control
 @onready var hard_btn: Button = $SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn
 @onready var hard_icon: TextureRect = $SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn/Content/Icon
 @onready var hard_label: Label = $SafeMargin/VBox/TopSubBar/DifficultyToggle/DiffHBox/HardBtn/Content/Label
+@onready var energy_badge: PanelContainer = $SafeMargin/VBox/TopSubBar/EnergyBadge
+@onready var energy_count_label: Label = $SafeMargin/VBox/TopSubBar/EnergyBadge/EnergyHBox/EnergyCountLabel
 @onready var ice_planet_rect: TextureRect = $MapCanvas/IceHomePlanet
 @onready var ice_label: Label = $MapCanvas/IceHomePlanet/IceLabel
 
 const BG_MAP_NORMAL_PATH := "res://assets/textures/01_backdrops_2_modes/bg_planet_map_normal.webp"
 const BG_MAP_CHALLENGE_PATH := "res://assets/textures/01_backdrops_2_modes/bg_planet_map_challenge.webp"
+const ENERGY_PILL_BG_NORMAL := Color(0.08, 0.17, 0.33, 0.90)
+const ENERGY_PILL_BG_CHALLENGE := Color(0.24, 0.09, 0.14, 0.92)
+const ENERGY_PILL_BORDER_NORMAL := Color(0.96, 0.78, 0.34, 0.96)
+const ENERGY_PILL_BORDER_CHALLENGE := Color(1.0, 0.70, 0.26, 0.98)
 
 # Normalized positions: x in usable corridor [0..1], y in safe vertical band [0..1]
 # (0.0 = top just below DifficultyToggle, 1.0 = bottom just above IceHomePlanet)
@@ -53,6 +59,7 @@ func _ready() -> void:
 	_bg_normal_tex = bg_rect.texture
 	_apply_mode_backdrop(false)
 	_refresh_difficulty_buttons(false)
+	_refresh_energy_badge(false)
 	_refresh_map_for_current_mode()
 	await get_tree().process_frame
 	_layout_planets()
@@ -138,6 +145,24 @@ func _refresh_difficulty_buttons(animate: bool = false) -> void:
 		tw.tween_property(active_bg, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+func _refresh_energy_badge(animate: bool = false) -> void:
+	if energy_badge == null or energy_count_label == null:
+		return
+	var is_hard := (GameState.get_difficulty() == GameState.DIFFICULTY_HARD)
+	energy_count_label.text = str(GameState.get_surge_charges())
+	var sb := energy_badge.get_theme_stylebox("panel")
+	if sb is StyleBoxFlat:
+		var dup := sb.duplicate() as StyleBoxFlat
+		dup.bg_color = ENERGY_PILL_BG_CHALLENGE if is_hard else ENERGY_PILL_BG_NORMAL
+		dup.border_color = ENERGY_PILL_BORDER_CHALLENGE if is_hard else ENERGY_PILL_BORDER_NORMAL
+		energy_badge.add_theme_stylebox_override("panel", dup)
+	if animate:
+		energy_badge.pivot_offset = energy_badge.size * 0.5
+		energy_badge.scale = Vector2(0.86, 0.86)
+		var tw := create_tween()
+		tw.tween_property(energy_badge, "scale", Vector2.ONE, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func _on_easy_btn_pressed() -> void:
 	_switch_difficulty(GameState.DIFFICULTY_EASY)
 
@@ -153,6 +178,7 @@ func _switch_difficulty(mode: String) -> void:
 	GameState.set_difficulty(mode)
 	_apply_mode_backdrop(true)
 	_refresh_difficulty_buttons(true)
+	_refresh_energy_badge(true)
 	_refresh_map_for_current_mode()
 	_layout_planets()
 	_start_active_glow_animation()

@@ -271,6 +271,7 @@ static func _make_default_mode_progress() -> Dictionary:
 		"completed_levels": {},
 		"level_stats": {},
 		"life_restored": false,
+		"surge_charges": 0,
 		"highest_level": {
 			"kim": 1, "moc": 1, "thuy": 1, "hoa": 1, "tho": 1, "trai_dat": 1
 		},
@@ -283,7 +284,6 @@ func _init_default_progress() -> void:
 		"seen_intro": false,
 		"seen_guides": [],
 		"hints_remaining": 5,
-		"surge_charges": 0,
 		"easy": _make_default_mode_progress(),
 		"hard": _make_default_mode_progress(),
 	}
@@ -374,12 +374,12 @@ func load_save() -> void:
 				if int(parsed["stars"][sk]) > 0:
 					comp[sk] = true
 			migrated["completed_levels"] = comp
+		migrated["surge_charges"] = maxi(0, int(parsed.get("surge_charges", 0)))
 		progress["easy"] = migrated
 		progress["hard"] = _make_default_mode_progress()
 		progress["seen_intro"] = bool(parsed.get("seen_intro", false))
 		progress["seen_guides"] = parsed.get("seen_guides", [])
 		progress["hints_remaining"] = int(parsed.get("hints_remaining", 5))
-		progress["surge_charges"] = int(parsed.get("surge_charges", 0))
 		progress["difficulty"] = DIFFICULTY_EASY
 		return
 
@@ -389,6 +389,23 @@ func load_save() -> void:
 		progress["easy"] = _make_default_mode_progress()
 	if not progress.has("hard") or typeof(progress["hard"]) != TYPE_DICTIONARY:
 		progress["hard"] = _make_default_mode_progress()
+
+	# Migrate legacy shared top-level surge_charges into per-mode buckets once
+	var easy_mp: Dictionary = progress["easy"]
+	var hard_mp: Dictionary = progress["hard"]
+	if not easy_mp.has("surge_charges") and not hard_mp.has("surge_charges"):
+		var legacy_surges := maxi(0, int(progress.get("surge_charges", 0)))
+		var saved_mode := str(progress.get("difficulty", DIFFICULTY_EASY))
+		if saved_mode != DIFFICULTY_HARD:
+			saved_mode = DIFFICULTY_EASY
+		easy_mp["surge_charges"] = legacy_surges if saved_mode == DIFFICULTY_EASY else 0
+		hard_mp["surge_charges"] = legacy_surges if saved_mode == DIFFICULTY_HARD else 0
+	else:
+		if not easy_mp.has("surge_charges"):
+			easy_mp["surge_charges"] = 0
+		if not hard_mp.has("surge_charges"):
+			hard_mp["surge_charges"] = 0
+	progress.erase("surge_charges")
 
 
 func save_game() -> void:
@@ -475,8 +492,9 @@ func add_hints(amount: int) -> void:
 	save_game()
 
 
-func add_surge_charges(amount: int) -> void:
-	progress["surge_charges"] = get_surge_charges() + max(0, amount)
+func add_surge_charges(amount: int, mode: String = "") -> void:
+	var mp := get_mode_progress(mode)
+	mp["surge_charges"] = maxi(0, int(mp.get("surge_charges", 0))) + maxi(0, amount)
 	save_game()
 
 
@@ -611,7 +629,7 @@ func complete_level(planet_id: String, level_num: int, moves: int = 0) -> Dictio
 	if reward_hints > 0:
 		progress["hints_remaining"] = get_hints_remaining() + reward_hints
 	if reward_surges > 0:
-		progress["surge_charges"] = get_surge_charges() + reward_surges
+		mp["surge_charges"] = get_surge_charges() + reward_surges
 
 	save_game()
 	return {
@@ -667,14 +685,15 @@ func get_chapter_guide(planet_id: String, difficulty: String = "") -> Dictionary
 	}
 
 
-func get_surge_charges() -> int:
-	return int(progress.get("surge_charges", 0))
+func get_surge_charges(mode: String = "") -> int:
+	return maxi(0, int(get_mode_progress(mode).get("surge_charges", 0)))
 
 
-func consume_surge_charge() -> bool:
-	var c := get_surge_charges()
+func consume_surge_charge(mode: String = "") -> bool:
+	var mp := get_mode_progress(mode)
+	var c := maxi(0, int(mp.get("surge_charges", 0)))
 	if c <= 0:
 		return false
-	progress["surge_charges"] = c - 1
+	mp["surge_charges"] = c - 1
 	save_game()
 	return true

@@ -81,10 +81,11 @@ function findEmpty(board, size) {
  *   (B) placed immediately to the left of V on the same row.
  */
 function isLockReqMet(board, size, lockedVal) {
-  const req = Math.max(1, lockedVal - 1);
+  if (lockedVal <= 1) return true;
+  const req = lockedVal - 1;
   if (board[req - 1] === req) return true;
   const lidx = board.indexOf(lockedVal);
-  if (lidx > 0 && (lidx % size) > 0 && board[lidx - 1] === req) return true;
+  if (lidx >= 0 && (lidx % size) > 0 && board[lidx - 1] === req) return true;
   return false;
 }
 
@@ -502,16 +503,106 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
+// Playliner-inspired 4-phase difficulty tiers across cumulative levels 1..220
+// Cumulative offsets: kim=0 (1..30), moc=30 (31..65), thuy=65 (66..100),
+//                     hoa=100 (101..140), tho=140 (141..180), trai_dat=180 (181..220)
+function computeTier(globalLv, isBoss, isHard) {
+  if (isHard) {
+    if (globalLv <= 5) {
+      return globalLv === 5 ? "hard" : "normal";
+    }
+    if (globalLv <= 20) {
+      if (globalLv === 10 || globalLv === 15 || globalLv === 20) return "hard";
+      if (globalLv === 11 || globalLv === 16) return "relief";
+      return "normal";
+    }
+    if (globalLv <= 30) {
+      if (isBoss) return "super_hard";
+      if (globalLv === 25) return "hard";
+      if (globalLv === 26) return "relief";
+      return "normal";
+    }
+    if (globalLv === 100 || globalLv === 140 || globalLv === 180 || globalLv === 200 || globalLv === 220) {
+      return "ultra_hard";
+    }
+    if (
+      isBoss ||
+      globalLv === 50 ||
+      globalLv === 80 ||
+      globalLv === 120 ||
+      globalLv === 160 ||
+      globalLv === 190 ||
+      globalLv === 210
+    ) {
+      return "super_hard";
+    }
+    if (globalLv % 5 === 0) return "hard";
+    if (globalLv % 10 === 1 || globalLv % 10 === 6) return "relief";
+    return "normal";
+  }
+
+  // Normal mode: Lv 1..20 (Early Phase) has no hard/super/ultra spikes
+  if (globalLv <= 20) {
+    return globalLv % 5 === 0 ? "relief" : "normal";
+  }
+  if (globalLv <= 30) {
+    if (isBoss) return "super_hard";
+    if (globalLv === 25) return "hard";
+    if (globalLv === 26) return "relief";
+    return "normal";
+  }
+  if (globalLv === 220) return "ultra_hard";
+  if (isBoss || globalLv === 50 || globalLv === 150 || globalLv === 200) return "super_hard";
+  if (globalLv % 10 === 5 || globalLv % 10 === 0) return "hard";
+  if (globalLv % 10 === 1 || globalLv % 10 === 6) return "relief";
+  return "normal";
+}
+
+function getTierSawtoothWeight(tier, globalLv, isHard) {
+  if (tier === "relief") return isHard ? 0.82 : 0.78;
+  if (tier === "hard") return isHard ? 1.16 : 1.14;
+  if (tier === "super_hard") return isHard ? 1.24 : 1.22;
+  if (tier === "ultra_hard") return isHard ? 1.30 : 1.28;
+  const wave = isHard ? [0.92, 0.96, 1.00, 1.04, 1.08] : [0.88, 0.94, 0.99, 1.04, 1.08];
+  return wave[(globalLv - 1) % 5];
+}
+
+function computeParMoves(size, md, solLen, optMoves = null) {
+  if (size === 3 && optMoves !== null) return optMoves;
+  return Math.max(md, Math.round(solLen * 0.92));
+}
+
+function computeMoveLimit(solLen, tier, isHard, planetId, chapterLv, globalLv) {
+  if (isHard) {
+    if (globalLv < 20) return 0;
+    if (tier === "ultra_hard") return Math.ceil(solLen * 1.18) + 4;
+    if (tier === "super_hard") return Math.ceil(solLen * 1.30) + 5;
+    if (tier === "hard") return Math.ceil(solLen * 1.45) + 6;
+    if (planetId === "hoa" && chapterLv >= 5 && tier === "normal") {
+      return Math.ceil(solLen * 1.75) + 10;
+    }
+    return 0;
+  }
+  if (planetId === "hoa" && chapterLv >= 5 && tier !== "relief") {
+    if (tier === "super_hard" || tier === "ultra_hard") return Math.ceil(solLen * 1.55) + 6;
+    if (tier === "hard") return Math.ceil(solLen * 1.75) + 8;
+    return Math.ceil(solLen * 2.10) + 12;
+  }
+  if (planetId === "trai_dat") {
+    if (tier === "ultra_hard") return Math.ceil(solLen * 1.50) + 6;
+    if (tier === "super_hard") return Math.ceil(solLen * 1.65) + 8;
+    if (tier === "hard") return Math.ceil(solLen * 1.85) + 10;
+  }
+  return 0;
+}
+
 function generateMode(mode) {
   const isHard = mode === "hard";
   const rng = createRng(isHard ? 20260442 : 20260220);
-  const sawtooth = isHard
-    ? [0.88, 0.94, 1.00, 1.06, 1.12, 0.85]
-    : [0.80, 0.90, 0.98, 1.06, 1.12, 0.78];
 
   const usedBoards = new Set();
 
-  // ---------------- Ch.1 Kim (3x3, 30 levels) ----------------
+  // ---------------- Ch.1 Kim (3x3, 30 levels, global 1..30) ----------------
   const kimLevels = [];
   const bfsKim = get3x3BfsByDist([]);
   const kimLockPosCount = new Map();
@@ -521,25 +612,35 @@ function generateMode(mode) {
   let kimHardSingleSeq = 0;
 
   for (let lv = 1; lv <= 30; lv++) {
-    const isRelief = lv % 6 === 0;
+    const globalLv = lv;
     const isBoss = lv === 30;
-    const sw = sawtooth[(lv - 1) % 6];
+    const tier = computeTier(globalLv, isBoss, isHard);
+    const isRelief = tier === "relief";
+    const sw = getTierSawtoothWeight(tier, globalLv, isHard);
 
     let targetOpt;
     if (isHard) {
-      const t = (lv - 1) / 29;
-      const base = 16.5 + t * 5.2;
-      targetOpt = clamp(Math.round(base * sw), 14, 24);
+      if (lv <= 5) {
+        targetOpt = 10 + lv; // Warm-up ramp: 11..15 (avoids harsh Lv1 spike)
+      } else {
+        const t = (lv - 6) / 24;
+        const base = 15.6 + t * 5.6;
+        targetOpt = clamp(Math.round(base * sw), 13, 24);
+      }
     } else if (lv <= 5) {
-      targetOpt = lv + 1; // Easy: 2..6
+      targetOpt = lv + 1; // Early onboarding: 2..6
+    } else if (lv <= 20) {
+      const t = (lv - 6) / 14;
+      const base = 6.6 + t * 2.8;
+      targetOpt = clamp(Math.round(base * sw), 5, 10);
     } else {
-      const t = (lv - 6) / 24;
-      const base = 6.7 + t * 4.4;
-      targetOpt = clamp(Math.round(base * sw), 2, 12);
+      const t = (lv - 21) / 9;
+      const base = 9.0 + t * 2.2;
+      targetOpt = clamp(Math.round(base * sw), 7, 12);
     }
 
-    const useLock = isHard ? true : (lv >= 16 && lv % 4 === 0);
-    const tryDoubleLock = isHard && lv >= 18 && !isRelief && (lv % 2 === 0 || isBoss);
+    const useLock = isHard ? lv >= 4 : (lv >= 16 && (lv % 4 === 0 || tier === "hard" || tier === "super_hard"));
+    const tryDoubleLock = isHard && lv >= 18 && !isRelief && (tier === "hard" || tier === "super_hard" || lv % 3 === 0);
     let chosen = null;
     const modifiers = {};
 
@@ -568,7 +669,6 @@ function generateMode(mode) {
         for (const d of tryDists) {
           const keys = bfsKim.byDist.get(d);
           if (!keys || keys.length === 0) continue;
-          // Sample up to 160 candidates and sort by lowest lock-position repetition BEFORE running BFS
           const startIdx = Math.floor(rng() * keys.length);
           const sample = [];
           const limit = Math.min(160, keys.length);
@@ -583,7 +683,7 @@ function generateMode(mode) {
           for (const item of sample.slice(0, 12)) {
             const res = exactForwardBfs3x3WithLocks(item.b, pair, 65000);
             if (!res) continue;
-            if (res.optMoves >= 14 && res.optMoves <= 24 && Math.abs(res.optMoves - targetOpt) <= 2) {
+            if (res.optMoves >= 13 && res.optMoves <= 24 && Math.abs(res.optMoves - targetOpt) <= 2) {
               chosen = { board: item.b.slice(), optMoves: res.optMoves, solution_path: res.solutionPath };
               modifiers.locked_tiles = pair.slice();
               usedBoards.add(`kim|${item.k}`);
@@ -601,7 +701,7 @@ function generateMode(mode) {
         ? lockCandidates[kimHardSingleSeq++ % lockCandidates.length]
         : lockCandidates[kimEasyLockSeq++ % lockCandidates.length];
       const maxOpt = isHard ? 24 : 12;
-      const minOpt = isHard ? 14 : 2;
+      const minOpt = isHard ? 12 : 2;
       const maxDiff = isHard ? 2 : 1;
       for (let dOff = 0; dOff <= 6 && !chosen; dOff++) {
         const tryDists = dOff === 0 ? [targetOpt] : [targetOpt - dOff, targetOpt + dOff];
@@ -657,16 +757,22 @@ function generateMode(mode) {
       }
     }
 
+    const kimLimit = computeMoveLimit(chosen.solution_path.length, tier, isHard, "kim", lv, globalLv);
+    if (kimLimit > 0) modifiers.move_limit = kimLimit;
+
     const ver = verifySolution(chosen.board, 3, modifiers, chosen.solution_path);
     if (!ver.ok) throw new Error(`Kim ${mode} lv ${lv} invalid: ${ver.reason}`);
 
+    const md = manhattan(chosen.board, 3);
     kimLevels.push({
       level: lv,
+      global_level: globalLv,
+      tier,
       size: 3,
       board: chosen.board,
       opt_moves: chosen.optMoves,
-      par_moves: chosen.optMoves,
-      manhattan: manhattan(chosen.board, 3),
+      par_moves: computeParMoves(3, md, chosen.solution_path.length, chosen.optMoves),
+      manhattan: md,
       is_boss: isBoss,
       is_relief: isRelief,
       modifiers,
@@ -674,38 +780,44 @@ function generateMode(mode) {
     });
   }
 
-  // ---------------- Ch.2 Moc (Easy: 3x3, Hard: 4x4, 35 levels) ----------------
+  // ---------------- Ch.2 Moc (Easy: 3x3, Hard: 4x4, 35 levels, global 31..65) ----------------
   const mocLevels = [];
   const mocHardObsPool = [0, 3, 12, 1, 2, 4, 8];
   const mocEasyObsPool = [0, 2, 6];
   let mocEasyObsSeq = 0;
   for (let lv = 1; lv <= 35; lv++) {
-    const isRelief = lv % 6 === 0;
+    const globalLv = 30 + lv;
     const isBoss = lv === 35;
-    const sw = sawtooth[(lv - 1) % 6];
+    const tier = computeTier(globalLv, isBoss, isHard);
+    const isRelief = tier === "relief";
+    const sw = getTierSawtoothWeight(tier, globalLv, isHard);
     const t = (lv - 1) / 34;
 
     if (isHard) {
       const minMd = 16;
-      const maxMd = 28;
-      const base = 19.0 + t * 7.2;
+      const maxMd = 30;
+      const base = 19.2 + t * 7.4;
       const targetMd = clamp(Math.round(base * sw), minMd, maxMd);
       const obstacles = [mocHardObsPool[(lv - 1) % mocHardObsPool.length]];
-      const res = generateScrambledBoard(4, targetMd, minMd, maxMd, obstacles, {}, [], 110, rng, usedBoards);
-      const par = Math.floor(res.md * 1.45) + 7;
+      const res = generateScrambledBoard(4, targetMd, minMd, maxMd, obstacles, {}, [], 115, rng, usedBoards);
+      const modifiers = { obstacles };
+      const lim = computeMoveLimit(res.solution_path.length, tier, isHard, "moc", lv, globalLv);
+      if (lim > 0) modifiers.move_limit = lim;
       mocLevels.push({
         level: lv,
+        global_level: globalLv,
+        tier,
         size: 4,
         board: res.board,
-        par_moves: par,
+        par_moves: computeParMoves(4, res.md, res.solution_path.length),
         manhattan: res.md,
         is_boss: isBoss,
         is_relief: isRelief,
-        modifiers: { obstacles },
+        modifiers,
         solution_path: res.solution_path,
       });
     } else {
-      const base = 11.8 + t * 4.0;
+      const base = 11.8 + t * 3.8;
       const targetOpt = clamp(Math.round(base * sw), 10, 17);
 
       const hasObs = lv >= 5 && !isRelief;
@@ -734,13 +846,16 @@ function generateMode(mode) {
       const ver = verifySolution(chosen.board, 3, modifiers, chosen.solution_path);
       if (!ver.ok) throw new Error(`Moc ${mode} lv ${lv} invalid: ${ver.reason}`);
 
+      const md = manhattan(chosen.board, 3);
       mocLevels.push({
         level: lv,
+        global_level: globalLv,
+        tier,
         size: 3,
         board: chosen.board,
         opt_moves: chosen.optMoves,
-        par_moves: chosen.optMoves,
-        manhattan: manhattan(chosen.board, 3),
+        par_moves: computeParMoves(3, md, chosen.solution_path.length, chosen.optMoves),
+        manhattan: md,
         is_boss: isBoss,
         is_relief: isRelief,
         modifiers,
@@ -749,42 +864,47 @@ function generateMode(mode) {
     }
   }
 
-  // ---------------- Ch.3 Thuy (4x4, 35 levels) ----------------
+  // ---------------- Ch.3 Thuy (4x4, 35 levels, global 66..100) ----------------
   const thuyLevels = [];
   const thuyRecentLockPos = [];
   let thuyLockSeq = 0;
   for (let lv = 1; lv <= 35; lv++) {
-    const isRelief = lv % 6 === 0;
+    const globalLv = 65 + lv;
     const isBoss = lv === 35;
-    const sw = sawtooth[(lv - 1) % 6];
+    const tier = computeTier(globalLv, isBoss, isHard);
+    const isRelief = tier === "relief";
+    const sw = getTierSawtoothWeight(tier, globalLv, isHard);
     const t = (lv - 1) / 34;
 
     const minMd = isHard ? 24 : 8;
-    const maxMd = isHard ? 38 : 18;
-    const base = isHard ? 27.0 + t * 9.0 : 10.5 + t * 6.0;
+    const maxMd = isHard ? 40 : 20;
+    const base = isHard ? 27.0 + t * 9.0 : 10.6 + t * 6.0;
     const targetMd = clamp(Math.round(base * sw), minMd, maxMd);
 
     let lockedTiles = [];
-    if (isHard && lv >= 8 && lv % 3 === 0) {
+    if (isHard && lv >= 8 && (tier === "hard" || tier === "super_hard" || tier === "ultra_hard" || lv % 3 === 0)) {
       const lockPool = [5, 6, 7, 9, 10, 11, 13, 14, 15];
       lockedTiles = [lockPool[thuyLockSeq++ % lockPool.length]];
     }
 
     const avoidSet = new Set(thuyRecentLockPos);
-    const res = generateScrambledBoard(4, targetMd, minMd, maxMd, [], {}, lockedTiles, 125, rng, usedBoards, avoidSet);
+    const res = generateScrambledBoard(4, targetMd, minMd, maxMd, [], {}, lockedTiles, 130, rng, usedBoards, avoidSet);
     if (lockedTiles.length > 0) {
       thuyRecentLockPos.push(res.board.indexOf(lockedTiles[0]));
       if (thuyRecentLockPos.length > 4) thuyRecentLockPos.shift();
     }
-    const par = Math.floor(res.md * 1.45) + 7;
     const modifiers = { ice_slide: true };
     if (lockedTiles.length > 0) modifiers.locked_tiles = lockedTiles;
+    const lim = computeMoveLimit(res.solution_path.length, tier, isHard, "thuy", lv, globalLv);
+    if (lim > 0) modifiers.move_limit = lim;
 
     thuyLevels.push({
       level: lv,
+      global_level: globalLv,
+      tier,
       size: 4,
       board: res.board,
-      par_moves: par,
+      par_moves: computeParMoves(4, res.md, res.solution_path.length),
       manhattan: res.md,
       is_boss: isBoss,
       is_relief: isRelief,
@@ -793,7 +913,7 @@ function generateMode(mode) {
     });
   }
 
-  // ---------------- Ch.4 Hoa (Easy: 4x4, Hard: 5x5, 40 levels) ----------------
+  // ---------------- Ch.4 Hoa (Easy: 4x4, Hard: 5x5, 40 levels, global 101..140) ----------------
   const hoaLevels = [];
   const hoaObsPool = [0, 4, 20, 1, 3, 5, 10];
   const hoaLockPool = [6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23];
@@ -801,15 +921,17 @@ function generateMode(mode) {
   let hoaObsSeq = 0;
   let hoaLockSeq = 0;
   for (let lv = 1; lv <= 40; lv++) {
-    const isRelief = lv % 6 === 0;
+    const globalLv = 100 + lv;
     const isBoss = lv === 40;
-    const sw = sawtooth[(lv - 1) % 6];
+    const tier = computeTier(globalLv, isBoss, isHard);
+    const isRelief = tier === "relief";
+    const sw = getTierSawtoothWeight(tier, globalLv, isHard);
     const t = (lv - 1) / 39;
 
     if (isHard) {
       const minMd = 24;
-      const maxMd = 42;
-      const base = 28.5 + t * 11.2;
+      const maxMd = 44;
+      const base = 29.0 + t * 11.4;
       const targetMd = clamp(Math.round(base * sw), minMd, maxMd);
 
       let obstacles = [];
@@ -826,7 +948,7 @@ function generateMode(mode) {
       };
 
       if (isRelief) {
-        if (lv % 12 === 0) {
+        if (lv % 2 === 0) {
           obstacles = [hoaObsPool[hoaObsSeq++ % hoaObsPool.length]];
         } else {
           lockedTiles = [pickSafeLock()];
@@ -837,21 +959,24 @@ function generateMode(mode) {
       }
 
       const avoidSet = new Set(hoaRecentLockPos);
-      const res = generateScrambledBoard(5, targetMd, minMd, maxMd, obstacles, {}, lockedTiles, 145, rng, usedBoards, avoidSet);
+      const res = generateScrambledBoard(5, targetMd, minMd, maxMd, obstacles, {}, lockedTiles, 150, rng, usedBoards, avoidSet);
       if (lockedTiles.length > 0) {
         hoaRecentLockPos.push(res.board.indexOf(lockedTiles[0]));
         if (hoaRecentLockPos.length > 5) hoaRecentLockPos.shift();
       }
-      const par = Math.floor(res.md * 1.45) + 10;
       const modifiers = {};
       if (obstacles.length > 0) modifiers.obstacles = obstacles;
       if (lockedTiles.length > 0) modifiers.locked_tiles = lockedTiles;
+      const lim = computeMoveLimit(res.solution_path.length, tier, isHard, "hoa", lv, globalLv);
+      if (lim > 0) modifiers.move_limit = lim;
 
       hoaLevels.push({
         level: lv,
+        global_level: globalLv,
+        tier,
         size: 5,
         board: res.board,
-        par_moves: par,
+        par_moves: computeParMoves(5, res.md, res.solution_path.length),
         manhattan: res.md,
         is_boss: isBoss,
         is_relief: isRelief,
@@ -860,27 +985,22 @@ function generateMode(mode) {
       });
     } else {
       const minMd = 14;
-      const maxMd = 26;
-      const base = 16.2 + t * 8.0;
+      const maxMd = 28;
+      const base = 16.5 + t * 8.2;
       const targetMd = clamp(Math.round(base * sw), minMd, maxMd);
 
-      const estPar = Math.floor(targetMd * 1.45) + 7;
-      let estLimit = 120;
-      if (!isRelief) {
-        const mult = isBoss ? 2.15 : 2.35;
-        estLimit = Math.floor(estPar * mult) + 24;
-      }
-
-      const maxPath = Math.max(30, Math.floor(estLimit * 0.85));
-      const res = generateScrambledBoard(4, targetMd, minMd, maxMd, [], {}, [], maxPath, rng, usedBoards);
-      const par = Math.floor(res.md * 1.45) + 7;
+      const res = generateScrambledBoard(4, targetMd, minMd, maxMd, [], {}, [], 115, rng, usedBoards);
       const modifiers = {};
+      const lim = computeMoveLimit(res.solution_path.length, tier, isHard, "hoa", lv, globalLv);
+      if (lim > 0) modifiers.move_limit = lim;
 
       hoaLevels.push({
         level: lv,
+        global_level: globalLv,
+        tier,
         size: 4,
         board: res.board,
-        par_moves: par,
+        par_moves: computeParMoves(4, res.md, res.solution_path.length),
         manhattan: res.md,
         is_boss: isBoss,
         is_relief: isRelief,
@@ -890,7 +1010,7 @@ function generateMode(mode) {
     }
   }
 
-  // ---------------- Ch.5 Tho (5x5, 40 levels) ----------------
+  // ---------------- Ch.5 Tho (5x5, 40 levels, global 141..180) ----------------
   const thoLevels = [];
   const thoHardHPoll = [7, 8, 9, 12, 13, 14, 17, 18, 19, 22];
   const thoHardVPoll = [11, 16, 17, 18, 19, 14, 9, 12, 8, 13];
@@ -899,14 +1019,16 @@ function generateMode(mode) {
   let thoVSeq = 0;
   let thoEasySeq = 0;
   for (let lv = 1; lv <= 40; lv++) {
-    const isRelief = lv % 6 === 0;
+    const globalLv = 140 + lv;
     const isBoss = lv === 40;
-    const sw = sawtooth[(lv - 1) % 6];
+    const tier = computeTier(globalLv, isBoss, isHard);
+    const isRelief = tier === "relief";
+    const sw = getTierSawtoothWeight(tier, globalLv, isHard);
     const t = (lv - 1) / 39;
 
     const minMd = isHard ? 32 : 14;
-    const maxMd = isHard ? 52 : 28;
-    const base = isHard ? 36.5 + t * 12.6 : 17.8 + t * 8.6;
+    const maxMd = isHard ? 54 : 30;
+    const base = isHard ? 36.8 + t * 12.6 : 18.0 + t * 8.6;
     const targetMd = clamp(Math.round(base * sw), minMd, maxMd);
 
     const heavyAxes = {};
@@ -930,17 +1052,20 @@ function generateMode(mode) {
       }
     }
 
-    const maxPath = isHard ? 175 : 130;
+    const maxPath = isHard ? 180 : 135;
     const res = generateScrambledBoard(5, targetMd, minMd, maxMd, [], heavyAxes, [], maxPath, rng, usedBoards);
-    const par = Math.floor(res.md * 1.45) + 10;
     const modifiers = {};
     if (Object.keys(heavyAxes).length > 0) modifiers.heavy_axes = heavyAxes;
+    const lim = computeMoveLimit(res.solution_path.length, tier, isHard, "tho", lv, globalLv);
+    if (lim > 0) modifiers.move_limit = lim;
 
     thoLevels.push({
       level: lv,
+      global_level: globalLv,
+      tier,
       size: 5,
       board: res.board,
-      par_moves: par,
+      par_moves: computeParMoves(5, res.md, res.solution_path.length),
       manhattan: res.md,
       is_boss: isBoss,
       is_relief: isRelief,
@@ -949,7 +1074,7 @@ function generateMode(mode) {
     });
   }
 
-  // ---------------- Ch.6 Trai Dat (5x5, 40 levels) ----------------
+  // ---------------- Ch.6 Trai Dat (5x5, 40 levels, global 181..220) ----------------
   const traiDatLevels = [];
   const tdObsPool = [0, 4, 20, 1, 3, 5];
   const tdHPool = [7, 8, 9, 12, 13, 14, 17, 18, 19];
@@ -962,14 +1087,16 @@ function generateMode(mode) {
   let tdLockSeq = 0;
 
   for (let lv = 1; lv <= 40; lv++) {
-    const isRelief = lv % 6 === 0;
+    const globalLv = 180 + lv;
     const isBoss = lv === 40;
-    const sw = sawtooth[(lv - 1) % 6];
+    const tier = computeTier(globalLv, isBoss, isHard);
+    const isRelief = tier === "relief";
+    const sw = getTierSawtoothWeight(tier, globalLv, isHard);
     const t = (lv - 1) / 39;
 
     const minMd = isHard ? 40 : 20;
-    const maxMd = isHard ? 62 : 36;
-    const base = isHard ? 44.5 + t * 14.5 : 23.5 + t * 11.2;
+    const maxMd = isHard ? 64 : 38;
+    const base = isHard ? 44.8 + t * 14.5 : 23.8 + t * 11.4;
     const targetMd = clamp(Math.round(base * sw), minMd, maxMd);
 
     let obstacles = [];
@@ -1016,13 +1143,13 @@ function generateMode(mode) {
     };
 
     if (isHard) {
-      // Full Five-Elements convergence: varied obstacles + 2 varied heavy_axes + varied locked_tiles
       obstacles = [tdObsPool[tdObsSeq++ % tdObsPool.length]];
       heavyAxes[String(pickH())] = "H";
-      heavyAxes[String(pickV())] = "V";
+      if (!isRelief) {
+        heavyAxes[String(pickV())] = "V";
+      }
       lockedTiles = [pickLock()];
     } else {
-      // Easy: cleanly alternate 1-2 varied mechanics
       const phase = lv % 3;
       if (isRelief) {
         obstacles = [tdObsPool[tdObsSeq++ % tdObsPool.length]];
@@ -1038,35 +1165,28 @@ function generateMode(mode) {
       }
     }
 
-    let maxPath = 205;
-    if (!isHard) {
-      const estPar = Math.floor(targetMd * 1.45) + 10;
-      let estLimit = 160;
-      if (lv >= 6 && !isRelief) {
-        const mult = isBoss ? 2.15 : 2.35;
-        estLimit = Math.floor(estPar * mult) + 32;
-      }
-      maxPath = Math.max(45, Math.floor(estLimit * 0.85));
-    }
-
+    const maxPath = isHard ? 210 : 165;
     const avoidSet = new Set(tdRecentLockPos);
     const res = generateScrambledBoard(5, targetMd, minMd, maxMd, obstacles, heavyAxes, lockedTiles, maxPath, rng, usedBoards, avoidSet);
     if (lockedTiles.length > 0) {
       tdRecentLockPos.push(res.board.indexOf(lockedTiles[0]));
       if (tdRecentLockPos.length > 5) tdRecentLockPos.shift();
     }
-    const par = Math.floor(res.md * 1.45) + 10;
 
     const modifiers = {};
     if (obstacles.length > 0) modifiers.obstacles = obstacles;
     if (Object.keys(heavyAxes).length > 0) modifiers.heavy_axes = heavyAxes;
     if (lockedTiles.length > 0) modifiers.locked_tiles = lockedTiles;
+    const lim = computeMoveLimit(res.solution_path.length, tier, isHard, "trai_dat", lv, globalLv);
+    if (lim > 0) modifiers.move_limit = lim;
 
     traiDatLevels.push({
       level: lv,
+      global_level: globalLv,
+      tier,
       size: 5,
       board: res.board,
-      par_moves: par,
+      par_moves: computeParMoves(5, res.md, res.solution_path.length),
       manhattan: res.md,
       is_boss: isBoss,
       is_relief: isRelief,
@@ -1076,11 +1196,11 @@ function generateMode(mode) {
   }
 
   return {
-    version: 4,
+    version: 5,
     difficulty: mode,
     max_grid: 5,
-    curve: "sawtooth_6cycle",
-    sawtooth_weights: sawtooth,
+    curve: "playliner_4phase_10cycle",
+    tiers: ["relief", "normal", "hard", "super_hard", "ultra_hard"],
     planets: {
       kim: { id: "kim", name: "Hành tinh Kim", mechanic: "metal_lock", total_levels: 30, levels: kimLevels },
       moc: { id: "moc", name: "Hành tinh Mộc", mechanic: "tree_obstacle", total_levels: 35, levels: mocLevels },
@@ -1093,8 +1213,9 @@ function generateMode(mode) {
 }
 
 function summarize(db) {
-  console.log(`\n=== ${db.difficulty.toUpperCase()} ===`);
+  console.log(`\n=== ${db.difficulty.toUpperCase()} (${db.curve}, v${db.version}) ===`);
   const order = ["kim", "moc", "thuy", "hoa", "tho", "trai_dat"];
+  const tierTotals = { relief: 0, normal: 0, hard: 0, super_hard: 0, ultra_hard: 0 };
   for (const pid of order) {
     const lvls = db.planets[pid].levels;
     const is3x3 = lvls[0].size === 3;
@@ -1104,11 +1225,19 @@ function summarize(db) {
     const avgV = vals.reduce((a, b) => a + b, 0) / vals.length;
     const limits = lvls.filter((l) => l.modifiers.move_limit).map((l) => l.modifiers.move_limit);
     const limStr = limits.length > 0 ? `limit=${Math.min(...limits)}..${Math.max(...limits)} (${limits.length} lvls)` : "no limit";
+    const tCount = { h: 0, sh: 0, uh: 0 };
+    for (const l of lvls) {
+      tierTotals[l.tier] = (tierTotals[l.tier] || 0) + 1;
+      if (l.tier === "hard") tCount.h++;
+      if (l.tier === "super_hard") tCount.sh++;
+      if (l.tier === "ultra_hard") tCount.uh++;
+    }
     console.log(
       `  ${pid.padEnd(9)} (${lvls[0].size}x${lvls[0].size}, ${lvls.length} lv): ` +
-        `${is3x3 ? "opt" : "MD "}=${minV}..${maxV} (avg ${avgV.toFixed(1)}) | ${limStr}`
+        `${is3x3 ? "opt" : "MD "}=${minV}..${maxV} (avg ${avgV.toFixed(1)}) | H:${tCount.h} SH:${tCount.sh} UH:${tCount.uh} | ${limStr}`
     );
   }
+  console.log(`  Tier totals: ${JSON.stringify(tierTotals)}`);
 }
 
 const hardOnly = process.argv.includes("--hard-only");

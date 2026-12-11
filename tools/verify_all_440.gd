@@ -1,6 +1,7 @@
 extends SceneTree
 
 const PLANET_ORDER: Array[String] = ["kim", "moc", "thuy", "hoa", "tho", "trai_dat"]
+const VALID_TIERS: Array[String] = ["relief", "normal", "hard", "super_hard", "ultra_hard"]
 const DIRS: Array[Vector2i] = [
 	Vector2i(1, 0),
 	Vector2i(-1, 0),
@@ -47,9 +48,25 @@ func _init() -> void:
 			printerr("ASSERT FAIL: Hard %s (%.2f) <= Easy %s (%.2f)" % [pid, hard_stats["ch_avg"][pid], pid, easy_stats["ch_avg"][pid]])
 			assertions_ok = false
 
+	var easy_move_limits: int = int(easy_stats["move_limit_count"])
 	var hard_move_limits: int = int(hard_stats["move_limit_count"])
-	if hard_move_limits != 0:
-		printerr("ASSERT FAIL: Hard mode has %d levels with move_limit (expected 0)!" % hard_move_limits)
+	var total_limit_violations: int = int(easy_stats["limit_violations"]) + int(hard_stats["limit_violations"])
+	var total_tier_errors: int = int(easy_stats["tier_errors"]) + int(hard_stats["tier_errors"])
+
+	if total_limit_violations > 0:
+		printerr("ASSERT FAIL: %d levels have solution_path longer than move_limit!" % total_limit_violations)
+		assertions_ok = false
+	if total_tier_errors > 0:
+		printerr("ASSERT FAIL: %d levels have missing/invalid tier or early-phase violation!" % total_tier_errors)
+		assertions_ok = false
+	if int(easy_stats["rows"]["hoa"]["limit_count"]) <= 0:
+		printerr("ASSERT FAIL: Easy Ch.4 Hoa has 0 move_limit levels!")
+		assertions_ok = false
+	if int(hard_stats["rows"]["hoa"]["limit_count"]) <= 0:
+		printerr("ASSERT FAIL: Hard Ch.4 Hoa has 0 move_limit levels!")
+		assertions_ok = false
+	if hard_move_limits <= 0:
+		printerr("ASSERT FAIL: Hard mode has 0 move_limit levels (expected spike/Ch.4 limits)!")
 		assertions_ok = false
 
 	var total_levels: int = easy_stats["total"] + hard_stats["total"]
@@ -61,31 +78,35 @@ func _init() -> void:
 
 	var elapsed_ms := Time.get_ticks_msec() - t_start
 
-	print("\n=====================================================================")
-	print("  KORO: NUMBER SLIDE QUEST — 440-LEVEL VERIFICATION REPORT")
-	print("=====================================================================")
-	print("Mode  | Chapter  | Grid | Lvs | Metric (min..max, avg) | Solved  | AvgSteps | MaxMs")
-	print("------+----------+------+-----+------------------------+---------+----------+------")
+	print("\n===============================================================================")
+	print("  KORO: NUMBER SLIDE QUEST — 440-LEVEL VERIFICATION REPORT (PLAYLINER CURVE)")
+	print("===============================================================================")
+	print("Mode  | Chapter  | Grid | Lvs | Metric (min..max, avg) | Limits | Solved  | AvgSteps | MaxMs")
+	print("------+----------+------+-----+------------------------+--------+---------+----------+------")
 	for mode_pair in [["EASY", easy_stats], ["HARD", hard_stats]]:
 		var mlabel: String = mode_pair[0]
 		var st: Dictionary = mode_pair[1]
 		for pid in PLANET_ORDER:
 			var r: Dictionary = st["rows"][pid]
-			print("%-5s | %-8s | %dx%d  | %3d | %-3s %2d..%-2d (avg %5.1f)  | %3d/%-3d | %8.1f | %5d" % [
+			print("%-5s | %-8s | %dx%d  | %3d | %-3s %2d..%-2d (avg %5.1f)  | %6d | %3d/%-3d | %8.1f | %5d" % [
 				mlabel, pid, r["size"], r["size"], r["count"],
 				r["metric"], r["min"], r["max"], r["avg"],
-				r["solved"], r["count"], r["avg_steps"], r["max_ms"]
+				r["limit_count"], r["solved"], r["count"], r["avg_steps"], r["max_ms"]
 			])
-	print("=====================================================================")
-	print("TOTAL SOLVED  : %d / %d" % [total_solved, total_levels])
-	print("DEADLOCKS     : %d" % total_deadlocks)
-	print("LOOPS         : %d" % total_loops)
-	print("ILLEGAL MOVES : %d" % total_illegal)
-	print("TIMEOUTS      : %d" % total_timeouts)
-	print("HARD LIMITS   : %d (expected 0)" % hard_move_limits)
-	print("MONOTONICITY  : %s" % ("PASS" if assertions_ok else "FAIL"))
-	print("ELAPSED TIME  : %d ms" % elapsed_ms)
-	print("=====================================================================\n")
+	print("===============================================================================")
+	print("TOTAL SOLVED      : %d / %d" % [total_solved, total_levels])
+	print("DEADLOCKS         : %d" % total_deadlocks)
+	print("LOOPS             : %d" % total_loops)
+	print("ILLEGAL MOVES     : %d" % total_illegal)
+	print("TIMEOUTS          : %d" % total_timeouts)
+	print("LIMIT VIOLATIONS  : %d" % total_limit_violations)
+	print("TIER ERRORS       : %d" % total_tier_errors)
+	print("MOVE LIMITS       : easy=%d, hard=%d" % [easy_move_limits, hard_move_limits])
+	print("EASY TIERS        : %s" % str(easy_stats["tier_counts"]))
+	print("HARD TIERS        : %s" % str(hard_stats["tier_counts"]))
+	print("PLAYLINER/MONO    : %s" % ("PASS" if assertions_ok else "FAIL"))
+	print("ELAPSED TIME      : %d ms" % elapsed_ms)
+	print("===============================================================================\n")
 
 	var all_pass := (
 		assertions_ok
@@ -114,6 +135,9 @@ func _test_mode(db: Dictionary, mode_name: String, rng: RandomNumberGenerator) -
 	var illegal := 0
 	var timeouts := 0
 	var move_limit_count := 0
+	var limit_violations := 0
+	var tier_errors := 0
+	var tier_counts: Dictionary = {"relief": 0, "normal": 0, "hard": 0, "super_hard": 0, "ultra_hard": 0}
 	var ch_avg: Dictionary = {}
 	var rows: Dictionary = {}
 
@@ -121,6 +145,7 @@ func _test_mode(db: Dictionary, mode_name: String, rng: RandomNumberGenerator) -
 		var lvls: Array = db["planets"][pid]["levels"]
 		var ch_count := lvls.size()
 		var ch_solved := 0
+		var ch_limit_count := 0
 		var metric_sum := 0.0
 		var metric_min := 999999
 		var metric_max := -1
@@ -132,12 +157,28 @@ func _test_mode(db: Dictionary, mode_name: String, rng: RandomNumberGenerator) -
 		for lvl_data in lvls:
 			total += 1
 			var lv: int = int(lvl_data["level"])
+			var global_lv: int = int(lvl_data.get("global_level", total))
+			var tier: String = str(lvl_data.get("tier", ""))
+			if not VALID_TIERS.has(tier):
+				tier_errors += 1
+				printerr("INVALID TIER [%s %s lv %d]: '%s'" % [mode_name, pid, lv, tier])
+			else:
+				tier_counts[tier] = int(tier_counts.get(tier, 0)) + 1
+				if mode_name == "easy" and global_lv <= 20 and tier in ["hard", "super_hard", "ultra_hard"]:
+					tier_errors += 1
+					printerr("EARLY SPIKE [%s %s lv %d (global %d)]: unexpected tier '%s'" % [mode_name, pid, lv, global_lv, tier])
+
 			var size: int = int(lvl_data["size"])
 			var raw_board: Array = lvl_data["board"]
 			var mods: Dictionary = lvl_data.get("modifiers", {})
-			if mods.has("move_limit") and int(mods["move_limit"]) > 0:
-				move_limit_count += 1
 			var init_sol: Array = lvl_data.get("solution_path", [])
+			var lim: int = int(mods.get("move_limit", 0))
+			if lim > 0:
+				move_limit_count += 1
+				ch_limit_count += 1
+				if init_sol.size() > lim:
+					limit_violations += 1
+					printerr("LIMIT VIOLATION [%s %s lv %d]: solution_path (%d) > move_limit (%d)" % [mode_name, pid, lv, init_sol.size(), lim])
 
 			var metric_val: int = int(lvl_data.get("opt_moves", lvl_data.get("manhattan", 0))) if size == 3 else int(lvl_data.get("manhattan", 0))
 			metric_sum += float(metric_val)
@@ -253,6 +294,7 @@ func _test_mode(db: Dictionary, mode_name: String, rng: RandomNumberGenerator) -
 			"max": metric_max,
 			"avg": avg_m,
 			"solved": ch_solved,
+			"limit_count": ch_limit_count,
 			"avg_steps": step_sum / float(maxi(1, ch_solved)),
 			"max_ms": max_ms,
 		}
@@ -265,6 +307,9 @@ func _test_mode(db: Dictionary, mode_name: String, rng: RandomNumberGenerator) -
 		"illegal": illegal,
 		"timeouts": timeouts,
 		"move_limit_count": move_limit_count,
+		"limit_violations": limit_violations,
+		"tier_errors": tier_errors,
+		"tier_counts": tier_counts,
 		"ch_avg": ch_avg,
 		"rows": rows,
 	}

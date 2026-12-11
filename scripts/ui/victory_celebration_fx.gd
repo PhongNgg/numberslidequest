@@ -10,13 +10,23 @@ const KORO_CHEER_PATH := "res://assets/textures/02_characters_props/koro_celebra
 const KORO_RECEIVE_KEY_PATH := "res://assets/textures/koro_receive_key.webp"
 const KEY_ICON_PATH := "res://assets/textures/02_characters_props/key_elemental.webp"
 const SEED_ICON_PATH := "res://assets/textures/02_characters_props/seed_of_life.webp"
+const HINT_ICON_PATH := "res://assets/textures/02_icon_buttons/btn_hint_lightbulb.webp"
+
+const REWARD_BURST_ICON_PX: float = 70.0
+const REWARD_BURST_STAGGER_S: float = 0.09
+const REWARD_BURST_POP_DUR_S: float = 0.34
+const REWARD_BURST_HOLD_DUR_S: float = 0.44
+const REWARD_BURST_FLY_DUR_S: float = 0.44
+const REWARD_BURST_FONT_PX: int = 36
 
 var _koro_tex: Texture2D
 var _koro_receive_key_tex: Texture2D
 var _key_tex: Texture2D
 var _seed_tex: Texture2D
+var _hint_tex: Texture2D
 
 var _hero_layer: Control
+var _reward_fx_layer: Control
 var _planet_rect: TextureRect
 var _key_rect: TextureRect
 var _koro_rect: TextureRect
@@ -48,12 +58,19 @@ func _ready() -> void:
 	_koro_receive_key_tex = load(KORO_RECEIVE_KEY_PATH) as Texture2D if ResourceLoader.exists(KORO_RECEIVE_KEY_PATH) else _koro_tex
 	_key_tex = load(KEY_ICON_PATH) as Texture2D if ResourceLoader.exists(KEY_ICON_PATH) else null
 	_seed_tex = load(SEED_ICON_PATH) as Texture2D if ResourceLoader.exists(SEED_ICON_PATH) else null
+	_hint_tex = load(HINT_ICON_PATH) as Texture2D if ResourceLoader.exists(HINT_ICON_PATH) else null
 
 	_hero_layer = Control.new()
 	_hero_layer.name = "HeroShowcase"
 	_hero_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hero_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hero_layer)
+
+	_reward_fx_layer = Control.new()
+	_reward_fx_layer.name = "RewardBurstLayer"
+	_reward_fx_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_reward_fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_reward_fx_layer)
 
 	_planet_rect = _make_sprite_rect("PlanetHero", Vector2(216.0, 216.0))
 	_hero_layer.add_child(_planet_rect)
@@ -80,7 +97,7 @@ func _make_sprite_rect(node_name: String, sz: Vector2) -> TextureRect:
 	return tr
 
 
-func play_level_clear_jump(start_screen_pos: Vector2, start_scale: float, accent: Color) -> void:
+func play_level_clear_jump(start_screen_pos: Vector2, start_scale: float, accent: Color, reward_items: Array[Dictionary] = [], on_reward_arrived: Callable = Callable()) -> void:
 	_prepare_common(null, accent, false, false)
 	_ray_strength = 0.0
 
@@ -138,6 +155,9 @@ func play_level_clear_jump(start_screen_pos: Vector2, start_scale: float, accent
 		_spawn_confetti_burst(_hero_center + Vector2(-220.0, -40.0), 16, 380.0, 0.92)
 		_spawn_confetti_burst(_hero_center + Vector2(220.0, -40.0), 16, 380.0, 0.92)
 
+		if not reward_items.is_empty():
+			spawn_koro_reward_burst(reward_items, _hero_center, on_reward_arrived)
+
 		var final_pos := _hero_center - half_sz
 		var bob := create_tween().set_loops()
 		bob.tween_property(_koro_rect, "position:y", final_pos.y - 16.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -192,7 +212,7 @@ func play_level_clear(card_node: Control, accent: Color) -> void:
 	_spawn_confetti_burst(_hero_center + Vector2(190.0, -40.0), 14, 360.0, 0.88)
 
 
-func play_planet_clear(card_node: Control, planet_tex: Texture2D, accent: Color, is_ending: bool = false) -> void:
+func play_planet_clear(card_node: Control, planet_tex: Texture2D, accent: Color, is_ending: bool = false, reward_items: Array[Dictionary] = [], on_reward_arrived: Callable = Callable()) -> void:
 	_prepare_common(card_node, accent, true, is_ending)
 	_ray_strength = 1.0
 
@@ -258,6 +278,9 @@ func play_planet_clear(card_node: Control, planet_tex: Texture2D, accent: Color,
 	finish_anchor_tw.finished.connect(func():
 		if not _active or not _is_planet_mode:
 			return
+		if not reward_items.is_empty():
+			var koro_origin := _koro_rect.position + _koro_rect.size * 0.5
+			spawn_koro_reward_burst(reward_items, koro_origin, on_reward_arrived)
 		var p_idle := create_tween().set_loops()
 		p_idle.tween_property(_planet_rect, "scale", Vector2(1.06, 1.06), 1.05).set_trans(Tween.TRANS_SINE)
 		p_idle.tween_property(_planet_rect, "scale", Vector2(0.98, 0.98), 1.05).set_trans(Tween.TRANS_SINE)
@@ -288,10 +311,174 @@ func play_planet_clear(card_node: Control, planet_tex: Texture2D, accent: Color,
 	_spawn_confetti_burst(Vector2(_card_rect_cached.end.x - 64.0, _card_rect_cached.position.y + 80.0), 22, 460.0, 1.0)
 
 
+func spawn_koro_reward_burst(reward_items: Array[Dictionary], origin_pos: Vector2, on_reward_arrived: Callable = Callable()) -> void:
+	if not _active or _reward_fx_layer == null or reward_items.is_empty():
+		return
+	var vp := get_viewport_rect().size
+	var item_count := reward_items.size()
+	var spread_x := minf(185.0, vp.x * 0.19)
+	var lift_y := minf(250.0, vp.y * 0.15)
+
+	_spawn_ring(origin_pos, 26.0, 210.0, Color(1.0, 0.88, 0.36, 1.0), 0.48, 6.0)
+	_spawn_confetti_burst(origin_pos, 18, 380.0, 0.95)
+
+	for i in range(item_count):
+		var item: Dictionary = reward_items[i]
+		var kind := str(item.get("kind", "hint"))
+		var amount := int(item.get("amount", 0))
+		if amount <= 0:
+			continue
+		var target_pos: Vector2 = item.get("target_pos", origin_pos + Vector2(0.0, -lift_y - 120.0))
+		var accent_col := Color(0.36, 0.88, 1.0, 1.0) if kind == "surge" else Color(1.0, 0.86, 0.30, 1.0)
+
+		var badge := _build_flying_reward_badge(kind, "+%d" % amount)
+		_reward_fx_layer.add_child(badge)
+		var badge_sz := badge.get_combined_minimum_size()
+		badge.size = badge_sz
+		badge.pivot_offset = badge_sz * 0.5
+
+		var fan_t := 0.0 if item_count == 1 else (float(i) / float(item_count - 1) * 2.0 - 1.0)
+		var apex_pos := Vector2(
+			clampf(origin_pos.x + fan_t * spread_x, badge_sz.x * 0.5 + 24.0, vp.x - badge_sz.x * 0.5 - 24.0),
+			clampf(origin_pos.y - lift_y + absf(fan_t) * 22.0, badge_sz.y * 0.5 + 90.0, vp.y - badge_sz.y * 0.5 - 120.0)
+		)
+		var pop_ctrl := Vector2(lerpf(origin_pos.x, apex_pos.x, 0.45), minf(origin_pos.y, apex_pos.y) - 96.0)
+
+		badge.position = origin_pos - badge_sz * 0.5
+		badge.scale = Vector2(0.18, 0.18)
+		badge.modulate.a = 0.0
+
+		var delay := float(i) * REWARD_BURST_STAGGER_S
+		var tw := create_tween()
+		if delay > 0.0:
+			tw.tween_interval(delay)
+
+		# Phase 1: Explosive pop-out arc from Koro
+		tw.tween_callback(func():
+			if not _active or not is_instance_valid(badge):
+				return
+			_spawn_ring(origin_pos, 18.0, 120.0, accent_col, 0.34, 4.5)
+		)
+		tw.tween_method(func(t: float):
+			if not is_instance_valid(badge):
+				return
+			var u := 1.0 - t
+			var pt := (u * u) * origin_pos + (2.0 * u * t) * pop_ctrl + (t * t) * apex_pos
+			badge.position = pt - badge_sz * 0.5,
+			0.0, 1.0, REWARD_BURST_POP_DUR_S
+		).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(badge, "scale", Vector2(1.16, 1.16), REWARD_BURST_POP_DUR_S * 0.70).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(badge, "modulate:a", 1.0, REWARD_BURST_POP_DUR_S * 0.35)
+
+		# Settle bounce & hold so player clearly sees "+N"
+		tw.tween_property(badge, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(badge, "position:y", apex_pos.y - badge_sz.y * 0.5 - 10.0, REWARD_BURST_HOLD_DUR_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+		# Phase 2: Curved flight into target (Hint button / Key bar / Reward plaque)
+		var fly_start := apex_pos + Vector2(0.0, -10.0)
+		var fly_ctrl := Vector2(
+			lerpf(fly_start.x, target_pos.x, 0.5) + (fan_t * 110.0 if absf(fan_t) > 0.1 else 95.0),
+			lerpf(fly_start.y, target_pos.y, 0.35) - 65.0
+		)
+		tw.tween_method(func(t: float):
+			if not is_instance_valid(badge):
+				return
+			var u := 1.0 - t
+			var pt := (u * u) * fly_start + (2.0 * u * t) * fly_ctrl + (t * t) * target_pos
+			badge.position = pt - badge_sz * 0.5,
+			0.0, 1.0, REWARD_BURST_FLY_DUR_S
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(badge, "scale", Vector2(0.56, 0.56), REWARD_BURST_FLY_DUR_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(badge, "modulate:a", 0.15, REWARD_BURST_FLY_DUR_S * 0.35).set_delay(REWARD_BURST_FLY_DUR_S * 0.65)
+
+		tw.tween_callback(func():
+			if is_instance_valid(badge):
+				badge.queue_free()
+			if not _active:
+				return
+			_spawn_ring(target_pos, 18.0, 128.0, accent_col, 0.38, 5.0)
+			_spawn_confetti_burst(target_pos, 12, 240.0, 0.78)
+			if on_reward_arrived.is_valid():
+				on_reward_arrived.call(kind, amount)
+		)
+		_hero_tweens.append(tw)
+
+
+func _build_flying_reward_badge(kind: String, amount_text: String) -> PanelContainer:
+	var pill := PanelContainer.new()
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.54, 0.38, 0.14, 0.95) if kind != "surge" else Color(0.14, 0.32, 0.56, 0.95)
+	sb.border_color = Color(1.0, 0.86, 0.40, 1.0) if kind != "surge" else Color(0.52, 0.92, 1.0, 1.0)
+	sb.border_width_left = 4
+	sb.border_width_top = 4
+	sb.border_width_right = 4
+	sb.border_width_bottom = 5
+	sb.corner_radius_top_left = 40
+	sb.corner_radius_top_right = 40
+	sb.corner_radius_bottom_right = 40
+	sb.corner_radius_bottom_left = 40
+	sb.content_margin_left = 18.0
+	sb.content_margin_top = 10.0
+	sb.content_margin_right = 24.0
+	sb.content_margin_bottom = 10.0
+	sb.shadow_color = Color(0.95, 0.72, 0.20, 0.42) if kind != "surge" else Color(0.24, 0.78, 1.0, 0.42)
+	sb.shadow_size = 12
+	pill.add_theme_stylebox_override("panel", sb)
+
+	var hbox := HBoxContainer.new()
+	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 10)
+	pill.add_child(hbox)
+
+	var icon_ctrl: Control
+	if kind == "surge":
+		var e_icon := RewardEnergyIcon.new()
+		e_icon.custom_minimum_size = Vector2(REWARD_BURST_ICON_PX, REWARD_BURST_ICON_PX)
+		e_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		icon_ctrl = e_icon
+	else:
+		var t_icon := TextureRect.new()
+		t_icon.custom_minimum_size = Vector2(REWARD_BURST_ICON_PX, REWARD_BURST_ICON_PX)
+		t_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		t_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t_icon.texture = _hint_tex if kind == "hint" else _key_tex
+		t_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_ctrl = t_icon
+	hbox.add_child(icon_ctrl)
+
+	var lbl := Label.new()
+	lbl.text = amount_text
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", REWARD_BURST_FONT_PX)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.98, 0.90, 1.0))
+	lbl.add_theme_color_override("font_outline_color", Color(0.20, 0.10, 0.02, 1.0))
+	lbl.add_theme_constant_override("outline_size", 7)
+	lbl.add_theme_color_override("font_shadow_color", Color(0.08, 0.04, 0.0, 0.72))
+	lbl.add_theme_constant_override("shadow_offset_x", 0)
+	lbl.add_theme_constant_override("shadow_offset_y", 3)
+	hbox.add_child(lbl)
+
+	return pill
+
+
+func _clear_reward_fx() -> void:
+	if _reward_fx_layer == null:
+		return
+	for child in _reward_fx_layer.get_children():
+		_reward_fx_layer.remove_child(child)
+		child.queue_free()
+
+
 func stop_and_hide() -> void:
 	_active = false
 	visible = false
 	_clear_tweens()
+	_clear_reward_fx()
 	_particles.clear()
 	_rings.clear()
 	_planet_rect.visible = false
@@ -312,6 +499,7 @@ func sync_to_card(card_node: Control) -> void:
 
 func _prepare_common(card_node: Control, accent: Color, planet_mode: bool, ending_mode: bool) -> void:
 	_clear_tweens()
+	_clear_reward_fx()
 	_particles.clear()
 	_rings.clear()
 

@@ -56,38 +56,8 @@ const MAX_REVIVES_PER_ATTEMPT: int = 2        # Cap revives per attempt so move-
 const REWARD_ICON_SIZE_PX: float = 68.0       # Uniform icon size inside the gold reward plaque
 const REWARD_CHIP_SEPARATION_PX: int = 10     # Spacing between reward icon and its "+N" count
 const VICTORY_RIBBON_FALLBACK_SIZE: Vector2 = Vector2(620.0, 196.0)
-
-
-class RewardEnergyIcon extends Control:
-	func _draw() -> void:
-		var c := size * 0.5
-		var r := minf(size.x, size.y) * 0.47
-		if r <= 2.0:
-			return
-		draw_circle(c + Vector2(0.0, 2.0), r, Color(0.24, 0.12, 0.02, 0.50))
-		draw_circle(c, r, Color(0.62, 0.40, 0.10, 1.0))
-		draw_circle(c, r * 0.90, Color(0.98, 0.80, 0.30, 1.0))
-		draw_circle(c, r * 0.77, Color(0.42, 0.25, 0.06, 1.0))
-		draw_circle(c, r * 0.71, Color(0.10, 0.48, 0.88, 1.0))
-		draw_circle(c + Vector2(0.0, -r * 0.05), r * 0.55, Color(0.24, 0.78, 1.0, 0.72))
-		draw_arc(c, r * 0.56, deg_to_rad(205.0), deg_to_rad(265.0), 14, Color(1.0, 1.0, 1.0, 0.42), maxf(2.0, r * 0.10), true)
-
-		var bolt := PackedVector2Array([
-			c + Vector2(0.08, -0.54) * r,
-			c + Vector2(-0.30, 0.06) * r,
-			c + Vector2(-0.02, 0.06) * r,
-			c + Vector2(-0.14, 0.56) * r,
-			c + Vector2(0.32, -0.06) * r,
-			c + Vector2(0.04, -0.06) * r,
-		])
-		var outline := PackedVector2Array(bolt)
-		outline.append(bolt[0])
-		draw_polyline(outline, Color(0.24, 0.10, 0.02, 0.95), maxf(2.5, r * 0.13), true)
-		draw_colored_polygon(bolt, Color(1.0, 0.94, 0.46, 1.0))
-		var inner_bolt := PackedVector2Array()
-		for pt in bolt:
-			inner_bolt.append(c + (pt - c) * 0.54)
-		draw_colored_polygon(inner_bolt, Color(1.0, 1.0, 0.92, 0.85))
+const QUICK_CELEBRATION_WAIT_S: float = 1.42  # Normal level quick celebration hold before advancing
+const REWARD_CELEBRATION_WAIT_S: float = 2.15 # Extended hold so flying Koro rewards land & bounce HintBtn before fade
 
 const MECHANIC_COLOR_DEFAULT: Color = Color(1.0, 0.96, 0.82, 0.96)
 const MECHANIC_COLOR_WARN: Color = Color(1.0, 0.42, 0.28, 1.0)
@@ -995,7 +965,15 @@ func _on_board_solved(moves: int) -> void:
 	var result := GameState.complete_level(GameState.current_planet_id, GameState.current_level_num, moves)
 	var meta := GameState.get_planet_meta(GameState.current_planet_id)
 	_update_key_energy_bar(GameState.current_planet_id)
-	_refresh_hint_button()
+
+	var reward_hints := int(result.get("reward_hints", 0))
+	var reward_surges := int(result.get("reward_surges", 0))
+	var is_ending := bool(result["triggered_ending"])
+	var is_planet_finished := bool(result["is_planet_finished"])
+
+	# For quick level clears with hint rewards, wait to update the hint counter until the flying icon lands on HintBtn
+	if is_planet_finished or is_ending or reward_hints <= 0:
+		_refresh_hint_button()
 
 	_log_telemetry("level_complete", {
 		"moves": moves,
@@ -1006,8 +984,6 @@ func _on_board_solved(moves: int) -> void:
 		"revives_used": _revives_used,
 	})
 
-	var is_ending := bool(result["triggered_ending"])
-	var is_planet_finished := bool(result["is_planet_finished"])
 	var accent: Color = meta.get("accent", Color(1.0, 0.86, 0.38))
 	AudioManager.play_sfx("star", 1.16, -3.0)
 
@@ -1019,7 +995,7 @@ func _on_board_solved(moves: int) -> void:
 		if not rew_txt.is_empty():
 			mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_DEFAULT)
 			mechanic_label.text = "Thưởng: %s  •  Lần thử #%d" % [rew_txt, attempts_n]
-		_play_quick_level_celebration_and_advance(accent)
+		_play_quick_level_celebration_and_advance(accent, reward_hints, reward_surges)
 		return
 
 	_koro_is_cheering = true
@@ -1073,7 +1049,7 @@ func _on_board_solved(moves: int) -> void:
 	popup_tw.tween_property(victory_card, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	var planet_sprite_path: String = str(meta.get("planet_sprite", ""))
-	call_deferred("_play_victory_celebration_overlay", true, is_ending, planet_sprite_path, accent)
+	call_deferred("_play_victory_celebration_overlay", true, is_ending, planet_sprite_path, accent, reward_hints, reward_surges)
 
 
 func _project_world_to_hud(world_pos: Vector3) -> Vector2:
@@ -1089,7 +1065,39 @@ func _project_world_to_hud(world_pos: Vector3) -> Vector2:
 	return hud_pos
 
 
-func _play_quick_level_celebration_and_advance(accent: Color) -> void:
+func _build_koro_reward_burst_items(reward_hints: int, reward_surges: int, target_plaque: bool) -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	var vp := get_viewport().get_visible_rect().size
+	var plaque_center := key_reward_box.get_global_rect().get_center() if (key_reward_box != null and key_reward_box.visible) else Vector2(vp.x * 0.5, vp.y * 0.60)
+	if reward_hints > 0:
+		var hint_target := plaque_center if target_plaque else (hint_btn.get_global_rect().get_center() if hint_btn != null else Vector2(vp.x * 0.38, vp.y - 110.0))
+		items.append({"kind": "hint", "amount": reward_hints, "target_pos": hint_target})
+	if reward_surges > 0:
+		var surge_target := plaque_center if target_plaque else (key_energy_row.get_global_rect().get_center() if key_energy_row != null else Vector2(vp.x * 0.5, 220.0))
+		items.append({"kind": "surge", "amount": reward_surges, "target_pos": surge_target})
+	return items
+
+
+func _on_koro_reward_arrived(kind: String, _amount: int, target_plaque: bool) -> void:
+	if not is_inside_tree():
+		return
+	AudioManager.play_sfx("star", 1.32 if kind == "surge" else 1.24, -4.0)
+	if target_plaque:
+		if key_reward_box != null and key_reward_box.visible:
+			key_reward_box.pivot_offset = key_reward_box.size * 0.5
+			var pop := create_tween()
+			pop.tween_property(key_reward_box, "scale", Vector2(1.07, 1.07), 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			pop.tween_property(key_reward_box, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	elif kind == "hint":
+		_refresh_hint_button()
+		if hint_btn != null:
+			hint_btn.pivot_offset = hint_btn.size * 0.5
+			var hb := create_tween()
+			hb.tween_property(hint_btn, "scale", Vector2(1.18, 1.18), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			hb.tween_property(hint_btn, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _play_quick_level_celebration_and_advance(accent: Color, reward_hints: int = 0, reward_surges: int = 0) -> void:
 	_advance_gen += 1
 	var my_gen := _advance_gen
 	_set_action_buttons_disabled(true)
@@ -1114,12 +1122,16 @@ func _play_quick_level_celebration_and_advance(accent: Color) -> void:
 	victory_panel.visible = true
 	create_tween().tween_property(victory_panel, "modulate:a", 1.0, 0.22)
 
-	celebration_fx.play_level_clear_jump(start_screen_pos, start_scale, accent)
+	var reward_items := _build_koro_reward_burst_items(reward_hints, reward_surges, false)
+	var on_arrived := func(kind: String, amt: int): _on_koro_reward_arrived(kind, amt, false)
+	celebration_fx.play_level_clear_jump(start_screen_pos, start_scale, accent, reward_items, on_arrived)
 
-	await get_tree().create_timer(1.42).timeout
+	var hold_time := REWARD_CELEBRATION_WAIT_S if not reward_items.is_empty() else QUICK_CELEBRATION_WAIT_S
+	await get_tree().create_timer(hold_time).timeout
 	if not is_inside_tree() or my_gen != _advance_gen:
 		return
 
+	_refresh_hint_button()
 	var fade_tw := create_tween()
 	fade_tw.tween_property(victory_panel, "modulate:a", 0.0, 0.22)
 	await fade_tw.finished
@@ -1145,13 +1157,15 @@ func _play_quick_level_celebration_and_advance(accent: Color) -> void:
 			SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
 
 
-func _play_victory_celebration_overlay(is_planet_clear: bool, is_ending: bool, planet_sprite_path: String, accent: Color) -> void:
+func _play_victory_celebration_overlay(is_planet_clear: bool, is_ending: bool, planet_sprite_path: String, accent: Color, reward_hints: int = 0, reward_surges: int = 0) -> void:
 	if not is_inside_tree() or not victory_panel.visible:
 		return
 	victory_card.pivot_offset = victory_card.size * 0.5
 	if is_planet_clear:
 		var planet_tex: Texture2D = load(planet_sprite_path) if ResourceLoader.exists(planet_sprite_path) else null
-		celebration_fx.play_planet_clear(victory_card, planet_tex, accent, is_ending)
+		var reward_items := _build_koro_reward_burst_items(reward_hints, reward_surges, true)
+		var on_arrived := func(kind: String, amt: int): _on_koro_reward_arrived(kind, amt, true)
+		celebration_fx.play_planet_clear(victory_card, planet_tex, accent, is_ending, reward_items, on_arrived)
 	else:
 		celebration_fx.play_level_clear(victory_card, accent)
 

@@ -17,42 +17,16 @@ const BG_WIPE_END_PROGRESS: float = 1.08
 const TING_LEAD_BEFORE_END_S: float = 1.0
 const TING_SECOND_DELAY_S: float = 0.14
 
-var _shader_mat: ShaderMaterial
 var _bg_wipe_mat: ShaderMaterial
 var _epilogue_stage: int = 0
 
 
 func _ready() -> void:
 	AudioManager.play_bgm("space")
-	_shader_mat = ShaderMaterial.new()
-	const REVIVE_SHADER_PATH := "res://shaders/planet_revive.gdshader"
-	if ResourceLoader.exists(REVIVE_SHADER_PATH):
-		var sh := load(REVIVE_SHADER_PATH) as Shader
-		if sh != null:
-			_shader_mat.shader = sh
-	_shader_mat.set_shader_parameter("life_progress", 0.0)
-	planet_mesh.material_override = _shader_mat
-
-	var orb_colors := {
-		"OrbKim": Color(1.0, 0.84, 0.30),
-		"OrbMoc": Color(0.32, 0.94, 0.48),
-		"OrbThuy": Color(0.30, 0.88, 1.0),
-		"OrbHoa": Color(1.0, 0.44, 0.16),
-		"OrbTho": Color(0.95, 0.72, 0.36),
-	}
-	for orb_name in orb_colors.keys():
-		var orb := orbs_ring.get_node_or_null(orb_name) as MeshInstance3D
-		if orb != null:
-			var omat := StandardMaterial3D.new()
-			omat.albedo_color = orb_colors[orb_name]
-			omat.emission_enabled = true
-			omat.emission = orb_colors[orb_name]
-			omat.emission_energy_multiplier = 2.2
-			orb.material_override = omat
-
 	# Hide 3D planet behind the full-screen Ice -> Revived backdrop transformation to avoid redundant mobile GPU draws
 	planet_mesh.visible = false
 	orbs_ring.visible = false
+	set_process(false)
 
 	bg_frozen.visible = true
 	bg_frozen.modulate = Color(1.0, 1.0, 1.0, 1.0)
@@ -79,12 +53,6 @@ func _notification(what: int) -> void:
 		elif _epilogue_stage == 2:
 			epilogue_label.text = tr("UI_ENDING_EPILOGUE_2")
 		_apply_safe_area()
-
-
-func _process(delta: float) -> void:
-	planet_mesh.rotate_y(delta * 0.35)
-	orbs_ring.rotate_y(delta * 1.8)
-	orbs_ring.rotate_z(delta * 0.6)
 
 
 func _run_revive_sequence() -> void:

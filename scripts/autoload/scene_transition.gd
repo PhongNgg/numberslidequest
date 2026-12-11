@@ -23,12 +23,18 @@ func change_scene(path: String) -> void:
 	var tw := create_tween()
 	tw.tween_property(_rect, "color:a", 1.0, 0.20).set_trans(Tween.TRANS_SINE)
 	await tw.finished
+	if not is_inside_tree():
+		_busy = false
+		return
 
 	var switched := false
 	if use_threaded:
 		var status := ResourceLoader.load_threaded_get_status(path)
 		while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			await get_tree().process_frame
+			if not is_inside_tree():
+				_busy = false
+				return
 			status = ResourceLoader.load_threaded_get_status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			var packed := ResourceLoader.load_threaded_get(path) as PackedScene
@@ -39,8 +45,14 @@ func change_scene(path: String) -> void:
 		get_tree().change_scene_to_file(path)
 
 	await get_tree().process_frame
+	if not is_inside_tree():
+		_busy = false
+		return
 	var tw2 := create_tween()
 	tw2.tween_property(_rect, "color:a", 0.0, 0.24).set_trans(Tween.TRANS_SINE)
 	await tw2.finished
+	if not is_inside_tree():
+		_busy = false
+		return
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_busy = false

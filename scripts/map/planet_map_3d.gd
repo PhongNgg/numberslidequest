@@ -65,6 +65,8 @@ func _ready() -> void:
 	_refresh_energy_badge(false)
 	_refresh_map_for_current_mode()
 	await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	_layout_planets()
 	get_viewport().size_changed.connect(_layout_planets)
 	_start_active_glow_animation()

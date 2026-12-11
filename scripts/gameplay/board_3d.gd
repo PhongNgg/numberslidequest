@@ -915,6 +915,9 @@ func _snap_all_tiles_to_solved() -> void:
 
 	_grid = new_grid
 	_empty_pos = Vector2i(grid_size - 1, grid_size - 1)
+	var my_gen := _load_gen
 	AudioManager.play_sfx("revive", 1.15, -3.0)
 	await get_tree().create_timer(0.55 + float(delay_idx) * 0.025).timeout
+	if not is_inside_tree() or my_gen != _load_gen:
+		return
 	_trigger_victory()

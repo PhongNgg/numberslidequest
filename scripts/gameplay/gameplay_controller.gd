@@ -37,7 +37,7 @@ extends Control
 @onready var victory_title: Control = $HUD/VictoryOverlay/Card/VBox/VictoryRibbon/Title
 @onready var victory_stats: Label = $HUD/VictoryOverlay/Card/VBox/StatsLabel
 @onready var key_reward_box: Control = $HUD/VictoryOverlay/Card/VBox/KeyRewardBox
-@onready var key_reward_label: Label = $HUD/VictoryOverlay/Card/VBox/KeyRewardBox/KeyHBox/KeyLabel
+@onready var key_reward_hbox: HBoxContainer = $HUD/VictoryOverlay/Card/VBox/KeyRewardBox/KeyHBox
 @onready var next_btn: Button = $HUD/VictoryOverlay/Card/VBox/NextBtn
 @onready var celebration_fx: Control = $HUD/VictoryOverlay/CelebrationFX
 
@@ -53,6 +53,41 @@ const LOW_MOVES_WARNING_THRESHOLD: int = 5    # Switch move counter to urgent wa
 const NEAR_MISS_MAX_MANHATTAN: int = 8        # Board Manhattan distance threshold considered a Near-Miss
 const REVIVE_SURGE_EXTRA_MOVES: int = 10      # Extra moves granted when spending 1 surge charge
 const MAX_REVIVES_PER_ATTEMPT: int = 2        # Cap revives per attempt so move-limit tension stays meaningful
+const REWARD_ICON_SIZE_PX: float = 68.0       # Uniform icon size inside the gold reward plaque
+const REWARD_CHIP_SEPARATION_PX: int = 10     # Spacing between reward icon and its "+N" count
+const VICTORY_RIBBON_FALLBACK_SIZE: Vector2 = Vector2(620.0, 196.0)
+
+
+class RewardEnergyIcon extends Control:
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.47
+		if r <= 2.0:
+			return
+		draw_circle(c + Vector2(0.0, 2.0), r, Color(0.24, 0.12, 0.02, 0.50))
+		draw_circle(c, r, Color(0.62, 0.40, 0.10, 1.0))
+		draw_circle(c, r * 0.90, Color(0.98, 0.80, 0.30, 1.0))
+		draw_circle(c, r * 0.77, Color(0.42, 0.25, 0.06, 1.0))
+		draw_circle(c, r * 0.71, Color(0.10, 0.48, 0.88, 1.0))
+		draw_circle(c + Vector2(0.0, -r * 0.05), r * 0.55, Color(0.24, 0.78, 1.0, 0.72))
+		draw_arc(c, r * 0.56, deg_to_rad(205.0), deg_to_rad(265.0), 14, Color(1.0, 1.0, 1.0, 0.42), maxf(2.0, r * 0.10), true)
+
+		var bolt := PackedVector2Array([
+			c + Vector2(0.08, -0.54) * r,
+			c + Vector2(-0.30, 0.06) * r,
+			c + Vector2(-0.02, 0.06) * r,
+			c + Vector2(-0.14, 0.56) * r,
+			c + Vector2(0.32, -0.06) * r,
+			c + Vector2(0.04, -0.06) * r,
+		])
+		var outline := PackedVector2Array(bolt)
+		outline.append(bolt[0])
+		draw_polyline(outline, Color(0.24, 0.10, 0.02, 0.95), maxf(2.5, r * 0.13), true)
+		draw_colored_polygon(bolt, Color(1.0, 0.94, 0.46, 1.0))
+		var inner_bolt := PackedVector2Array()
+		for pt in bolt:
+			inner_bolt.append(c + (pt - c) * 0.54)
+		draw_colored_polygon(inner_bolt, Color(1.0, 1.0, 0.92, 0.85))
 
 const MECHANIC_COLOR_DEFAULT: Color = Color(1.0, 0.96, 0.82, 0.96)
 const MECHANIC_COLOR_WARN: Color = Color(1.0, 0.42, 0.28, 1.0)
@@ -95,6 +130,9 @@ var _koro_idle_tex: Texture2D
 var _koro_cheer_tex: Texture2D
 var _sound_on_tex: Texture2D
 var _sound_off_tex: Texture2D
+var _reward_hint_tex: Texture2D
+var _reward_key_tex: Texture2D
+var _reward_seed_tex: Texture2D
 var _bg_cache: Dictionary = {}
 var _ribbon_cache: Dictionary = {}
 var _koro_base_y: float = 0.0
@@ -127,6 +165,9 @@ func _ready() -> void:
 	_koro_cheer_tex = _load_tex_safe("res://assets/textures/02_characters_props/koro_celebrate.webp")
 	_sound_on_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_on.webp")
 	_sound_off_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_off.webp")
+	_reward_hint_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_hint_lightbulb.webp")
+	_reward_key_tex = _load_tex_safe("res://assets/textures/02_characters_props/key_elemental.webp")
+	_reward_seed_tex = _load_tex_safe("res://assets/textures/02_characters_props/seed_of_life.webp")
 	_setup_koro_contact_shadow()
 	_setup_tier_badge()
 	_setup_revive_controls()
@@ -232,7 +273,7 @@ func _setup_revive_controls() -> void:
 	_revive_box = VBoxContainer.new()
 	_revive_box.name = "ReviveActionsBox"
 	_revive_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_revive_box.add_theme_constant_override("separation", 12)
+	_revive_box.add_theme_constant_override("separation", 18)
 	_revive_box.visible = false
 
 	_revive_surge_btn = _create_revive_button(
@@ -853,13 +894,6 @@ func _log_telemetry(event_name: String, extra: Dictionary = {}) -> void:
 	)
 
 
-func _format_star_string(stars: int) -> String:
-	var out := ""
-	for i in range(3):
-		out += "★" if i < stars else "☆"
-	return out
-
-
 func _format_reward_summary(result: Dictionary) -> String:
 	var parts: Array[String] = []
 	var rh := int(result.get("reward_hints", 0))
@@ -869,6 +903,75 @@ func _format_reward_summary(result: Dictionary) -> String:
 	if rs > 0:
 		parts.append("+%d Năng lượng" % rs)
 	return ", ".join(parts)
+
+
+func _populate_victory_reward_box(result: Dictionary, is_ending: bool) -> bool:
+	if key_reward_hbox == null:
+		return false
+	for child in key_reward_hbox.get_children():
+		key_reward_hbox.remove_child(child)
+		child.queue_free()
+
+	var count := 0
+	var awarded_key := bool(result.get("awarded_key", false))
+	var rh := int(result.get("reward_hints", 0))
+	var rs := int(result.get("reward_surges", 0))
+
+	if awarded_key:
+		var key_tex := _reward_seed_tex if (is_ending and _reward_seed_tex != null) else _reward_key_tex
+		_add_reward_chip_texture(key_tex, "+1")
+		count += 1
+	if rh > 0:
+		_add_reward_chip_texture(_reward_hint_tex, "+%d" % rh)
+		count += 1
+	if rs > 0:
+		_add_reward_chip_energy("+%d" % rs)
+		count += 1
+	return count > 0
+
+
+func _add_reward_chip_texture(tex: Texture2D, amount_text: String) -> void:
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(REWARD_ICON_SIZE_PX, REWARD_ICON_SIZE_PX)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.texture = tex
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_append_reward_chip(icon, amount_text)
+
+
+func _add_reward_chip_energy(amount_text: String) -> void:
+	var icon := RewardEnergyIcon.new()
+	icon.custom_minimum_size = Vector2(REWARD_ICON_SIZE_PX, REWARD_ICON_SIZE_PX)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_append_reward_chip(icon, amount_text)
+
+
+func _append_reward_chip(icon_ctrl: Control, amount_text: String) -> void:
+	var chip := HBoxContainer.new()
+	chip.alignment = BoxContainer.ALIGNMENT_CENTER
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_theme_constant_override("separation", REWARD_CHIP_SEPARATION_PX)
+
+	var lbl := Label.new()
+	lbl.text = amount_text
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	lbl.add_theme_font_size_override("font_size", 38)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.98, 0.88, 1.0))
+	lbl.add_theme_color_override("font_outline_color", Color(0.24, 0.12, 0.02, 1.0))
+	lbl.add_theme_constant_override("outline_size", 7)
+	lbl.add_theme_color_override("font_shadow_color", Color(0.14, 0.06, 0.0, 0.72))
+	lbl.add_theme_constant_override("shadow_offset_x", 0)
+	lbl.add_theme_constant_override("shadow_offset_y", 3)
+
+	chip.add_child(icon_ctrl)
+	chip.add_child(lbl)
+	key_reward_hbox.add_child(chip)
 
 
 func _on_board_solved(moves: int) -> void:
@@ -901,14 +1004,13 @@ func _on_board_solved(moves: int) -> void:
 	AudioManager.play_sfx("star", 1.16, -3.0)
 
 	var rew_txt := _format_reward_summary(result)
-	var stars_txt := _format_star_string(int(result.get("stars", 3)))
 	var attempts_n := int(result.get("attempts", _current_attempts))
 
 	# Normal level clear (not chapter finale): Koro leaps off the board rim & blooms big at screen center, then auto-advances!
 	if not is_planet_finished and not is_ending:
 		if not rew_txt.is_empty():
 			mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_DEFAULT)
-			mechanic_label.text = "%s • Thưởng: %s (Lần thử #%d)" % [stars_txt, rew_txt, attempts_n]
+			mechanic_label.text = "Thưởng: %s  •  Lần thử #%d" % [rew_txt, attempts_n]
 		_play_quick_level_celebration_and_advance(accent)
 		return
 
@@ -934,25 +1036,20 @@ func _on_board_solved(moves: int) -> void:
 		victory_title.set("text", "HỒI SINH!")
 	else:
 		victory_title.set("text", "CHIẾN THẮNG!")
-	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, Vector2(636.0, 196.0))
+	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, VICTORY_RIBBON_FALLBACK_SIZE)
 	var best_m := int(result.get("best_moves", moves))
-	var stat_line := "%s  •  %d lượt (Kỷ lục: %d)  •  Lần thử #%d" % [stars_txt, moves, best_m, attempts_n]
-	if not rew_txt.is_empty():
-		stat_line += "\nThưởng: " + rew_txt
 	victory_stats.visible = true
 	victory_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	victory_stats.text = stat_line
+	victory_stats.text = "%d lượt (Kỷ lục: %d)  •  Lần thử #%d" % [moves, best_m, attempts_n]
 
+	var has_rewards := _populate_victory_reward_box(result, is_ending)
+	key_reward_box.visible = has_rewards
 	if is_ending:
 		AudioManager.play_sfx("key", 1.0, -1.0)
-		key_reward_box.visible = true
-		key_reward_label.text = "Nhận " + str(meta["key_name"]) + "!"
 		next_btn.text = "HỒI SINH HÀNH TINH BĂNG ▶"
 		_pending_ending = true
 	else:
 		AudioManager.play_sfx("key", 1.0, -1.0)
-		key_reward_box.visible = true
-		key_reward_label.text = "Nhận " + str(meta["key_name"]) + "!"
 		next_btn.text = "ĐI TỚI HÀNH TINH KẾ TIẾP ▶"
 		_pending_planet_map = true
 
@@ -1053,7 +1150,7 @@ func _play_victory_celebration_overlay(is_planet_clear: bool, is_ending: bool, p
 
 func _fit_victory_title() -> void:
 	ResponsiveUI.apply_adaptive_text_rules(victory_panel, get_viewport())
-	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, Vector2(636.0, 196.0))
+	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, VICTORY_RIBBON_FALLBACK_SIZE)
 
 
 func _on_board_failed() -> void:
@@ -1076,7 +1173,7 @@ func _on_board_failed() -> void:
 		"attempt": _current_attempts,
 	})
 	victory_title.set("text", "SUÝT THẮNG!" if is_near_miss else "HẾT LƯỢT ĐI!")
-	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, Vector2(636.0, 196.0))
+	ResponsiveUI.fit_curved_ribbon_label(victory_ribbon, victory_title, [0.16, 0.26, 0.84, 0.64], 54, 26, 0.20, VICTORY_RIBBON_FALLBACK_SIZE)
 	victory_stats.visible = true
 	victory_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if is_near_miss:

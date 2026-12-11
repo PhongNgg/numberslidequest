@@ -1,4 +1,4 @@
-[gd_scene load_steps=61 format=3]
+[gd_scene load_steps=60 format=3]
 
 [ext_resource type="Script" path="res://scripts/gameplay/gameplay_controller.gd" id="1_ctrl"]
 [ext_resource type="Script" path="res://scripts/gameplay/board_3d.gd" id="2_board"]
@@ -26,7 +26,6 @@
 [ext_resource type="FontFile" path="res://assets/fonts/ChakraPetch-Bold.ttf" id="25_chakra"]
 [ext_resource type="FontFile" path="res://assets/fonts/Exo2-SemiBold.ttf" id="26_exo"]
 [ext_resource type="Script" path="res://scripts/ui/victory_celebration_fx.gd" id="27_celebration_fx"]
-[ext_resource type="Texture2D" path="res://assets/textures/koro_receive_key.webp" id="28_koro_receive_key"]
 
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 0
@@ -229,10 +228,10 @@ corner_radius_bottom_right = 26
 corner_radius_bottom_left = 26
 shadow_color = Color(0.95, 0.72, 0.20, 0.30)
 shadow_size = 12
-content_margin_left = 24.0
-content_margin_top = 14.0
-content_margin_right = 24.0
-content_margin_bottom = 14.0
+content_margin_left = 34.0
+content_margin_top = 20.0
+content_margin_right = 34.0
+content_margin_bottom = 20.0
 
 [node name="Gameplay3D" type="Control"]
 layout_mode = 3
@@ -785,13 +784,13 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 132.0
-offset_top = 156.0
-offset_right = -132.0
-offset_bottom = -138.0
+offset_left = 140.0
+offset_top = 176.0
+offset_right = -140.0
+offset_bottom = -148.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 42
 alignment = 1
 
 [node name="VictoryRibbon" type="TextureRect" parent="HUD/VictoryOverlay/Card/VBox"]
@@ -834,35 +833,17 @@ horizontal_alignment = 1
 
 [node name="KeyRewardBox" type="PanelContainer" parent="HUD/VictoryOverlay/Card/VBox"]
 visible = false
+custom_minimum_size = Vector2(470, 114)
 layout_mode = 2
+size_flags_horizontal = 4
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_reward_plaque")
 
 [node name="KeyHBox" type="HBoxContainer" parent="HUD/VictoryOverlay/Card/VBox/KeyRewardBox"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 34
 alignment = 1
-
-[node name="KeyLabel" type="Label" parent="HUD/VictoryOverlay/Card/VBox/KeyRewardBox/KeyHBox"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(1, 0.98, 0.90, 1)
-theme_override_colors/font_outline_color = Color(0.20, 0.10, 0.02, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 28
-text = "Nhận Chìa Khóa Hành Tinh Kim!"
-horizontal_alignment = 1
-autowrap_mode = 3
-
-[node name="KeyIcon" type="TextureRect" parent="HUD/VictoryOverlay/Card/VBox/KeyRewardBox/KeyHBox"]
-custom_minimum_size = Vector2(124, 124)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-texture = ExtResource("28_koro_receive_key")
-expand_mode = 1
-stretch_mode = 5
 
 [node name="NextBtn" type="Button" parent="HUD/VictoryOverlay/Card/VBox"]
 custom_minimum_size = Vector2(470, 122)

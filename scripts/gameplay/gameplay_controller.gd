@@ -290,7 +290,7 @@ func _setup_revive_controls() -> void:
 	_revive_box.add_child(_revive_surge_btn)
 
 	_revive_ad_btn = _create_revive_button(
-		"🎬 XEM QUẢNG CÁO (+%d LƯỢT)" % AdService.REWARD_REVIVE_MOVES_PER_AD
+		"XEM QUẢNG CÁO (+%d LƯỢT)" % AdService.REWARD_REVIVE_MOVES_PER_AD
 	)
 	_revive_ad_btn.pressed.connect(_on_revive_ad_pressed)
 	_revive_box.add_child(_revive_ad_btn)

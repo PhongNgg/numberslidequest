@@ -279,12 +279,13 @@ func _scan_vram_dir(dir_path: String, issues: Array[String]) -> void:
 					var is_3d := (
 						full.contains("/01_kim/") or full.contains("/02_moc/") or full.contains("/03_thuy/")
 						or full.contains("/04_hoa/") or full.contains("/05_tho/") or full.contains("/06_trai_dat/")
-						or full.contains("/tile_modifiers/")
+						or (full.contains("/tile_modifiers/") and not fn.begins_with("diff_"))
 					)
 					var is_2d_ui := (
 						full.contains("/01_chat_box/") or full.contains("/03_chapter_ribbons/")
 						or full.contains("/04_story_map_victory_ribbons/") or full.contains("/04_ui_ribbons_buttons/")
 						or fn.begins_with("popup_")
+						or (full.contains("/tile_modifiers/") and fn.begins_with("diff_"))
 					)
 					if is_3d:
 						if mode != 2 or not mip:

@@ -14,6 +14,7 @@ extends Control
 @onready var chapter_label: Control = $HUD/SafeMargin/RootVBox/TopRow/HeaderBanner/ChapterLabel
 @onready var key_energy_row: HBoxContainer = $HUD/SafeMargin/RootVBox/KeyEnergyRow
 @onready var key_progress_bar: ProgressBar = $HUD/SafeMargin/RootVBox/KeyEnergyRow/KeyProgressBar
+@onready var difficulty_badge: TextureRect = $HUD/SafeMargin/RootVBox/KeyEnergyRow/KeyProgressBar/DifficultyBadge
 @onready var sound_btn: Button = $HUD/SafeMargin/RootVBox/TopRow/SoundBtn
 @onready var mechanic_label: Label = $HUD/SafeMargin/RootVBox/MechanicHint
 @onready var bottom_dock: PanelContainer = $HUD/SafeMargin/RootVBox/BottomDock
@@ -97,31 +98,17 @@ const PLANET_MOVE_LIMIT_TEXT: Dictionary = {
 	},
 }
 
-const TIER_BADGE_STYLES: Dictionary = {
-	"hard": {
-		"label": "UI_TIER_HARD",
-		"bg": Color(0.76, 0.34, 0.08, 0.94),
-		"border": Color(1.0, 0.82, 0.32, 1.0),
-		"text": Color(1.0, 0.96, 0.84, 1.0),
-	},
-	"super_hard": {
-		"label": "UI_TIER_SUPER_HARD",
-		"bg": Color(0.76, 0.14, 0.18, 0.95),
-		"border": Color(1.0, 0.72, 0.24, 1.0),
-		"text": Color(1.0, 0.96, 0.88, 1.0),
-	},
-	"ultra_hard": {
-		"label": "UI_TIER_ULTRA_HARD",
-		"bg": Color(0.36, 0.10, 0.54, 0.96),
-		"border": Color(1.0, 0.84, 0.30, 1.0),
-		"text": Color(1.0, 0.95, 0.78, 1.0),
-	},
-}
+const DIFF_BADGE_HARD_PATH: String = "res://assets/textures/tile_modifiers/diff_hard.webp"
+const DIFF_BADGE_SUPER_HARD_PATH: String = "res://assets/textures/tile_modifiers/diff_super_hard.webp"
+const DIFF_BADGE_EXTREME_PATH: String = "res://assets/textures/tile_modifiers/diff_extreme.webp"
+const DIFF_BADGE_SUPER_HARD_SCALE: Vector2 = Vector2(1.07, 1.07)
+const DIFF_BADGE_SUPER_HARD_HALF_PERIOD_S: float = 0.60   # 1.2s full breath cycle
+const DIFF_BADGE_EXTREME_SCALE: Vector2 = Vector2(1.10, 1.10)
+const DIFF_BADGE_EXTREME_HALF_PERIOD_S: float = 0.475     # 0.95s full pulse cycle
+const DIFF_BADGE_EXTREME_GLOW_MODULATE: Color = Color(1.20, 1.15, 1.26, 1.0)
 
 var _koro_metrics: KoroSpriteMetrics = null
 var _hud_layout_retries: int = 0
-var _tier_badge: PanelContainer = null
-var _tier_badge_label: Label = null
 var _revive_box: VBoxContainer = null
 var _revive_ad_btn: Button = null
 var _revive_surge_btn: Button = null
@@ -141,6 +128,9 @@ var _reward_key_tex: Texture2D
 var _reward_seed_tex: Texture2D
 var _reward_energy_tex: Texture2D
 var _blue_pill_tex: Texture2D
+var _diff_hard_tex: Texture2D
+var _diff_super_hard_tex: Texture2D
+var _diff_extreme_tex: Texture2D
 var _bg_cache: Dictionary = {}
 var _ribbon_cache: Dictionary = {}
 var _koro_base_y: float = 0.0
@@ -150,6 +140,7 @@ var _koro_layout_initialized: bool = false
 var _koro_tween: Tween
 var _koro_jump_tween: Tween
 var _mechanic_warn_tween: Tween
+var _difficulty_badge_tween: Tween
 var _layout_dirty: bool = false
 var _pending_ending: bool = false
 var _pending_planet_map: bool = false
@@ -179,8 +170,10 @@ func _ready() -> void:
 	_reward_seed_tex = _load_tex_safe("res://assets/textures/02_characters_props/seed_of_life.webp")
 	_reward_energy_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/icon_energy.webp")
 	_blue_pill_tex = _load_tex_safe(BLUE_PILL_BTN_PATH)
+	_diff_hard_tex = _load_tex_safe(DIFF_BADGE_HARD_PATH)
+	_diff_super_hard_tex = _load_tex_safe(DIFF_BADGE_SUPER_HARD_PATH)
+	_diff_extreme_tex = _load_tex_safe(DIFF_BADGE_EXTREME_PATH)
 	_setup_koro_contact_shadow()
-	_setup_tier_badge()
 	_setup_revive_controls()
 
 	_on_viewport_resized()
@@ -212,7 +205,6 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
 		var meta := GameState.get_planet_meta(GameState.current_planet_id)
 		chapter_label.set("text", str(meta["name"]).to_upper())
-		_update_tier_badge(_current_tier)
 		if _revive_ad_btn != null:
 			_revive_ad_btn.text = tr("UI_REVIVE_WATCH_AD") % AdService.REWARD_REVIVE_MOVES_PER_AD
 		if _revive_surge_moves_label != null:
@@ -222,6 +214,7 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	_set_mechanic_warn_blink(false)
+	_stop_difficulty_badge_tween()
 	if AdService != null:
 		if AdService.rewarded_ad_completed.is_connected(_on_ad_reward_received):
 			AdService.rewarded_ad_completed.disconnect(_on_ad_reward_received)
@@ -233,59 +226,81 @@ func _exit_tree() -> void:
 			AdService.rewarded_ad_dismissed.disconnect(_on_ad_dismissed)
 
 
-func _setup_tier_badge() -> void:
-	if key_energy_row == null:
-		return
-	var root_vbox := key_energy_row.get_parent()
-	if root_vbox == null:
-		return
-	_tier_badge = PanelContainer.new()
-	_tier_badge.name = "DifficultyTierBadge"
-	_tier_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_tier_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tier_badge.visible = false
-
-	_tier_badge_label = Label.new()
-	_tier_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tier_badge_label.add_theme_font_size_override("font_size", 24)
-	_tier_badge_label.add_theme_constant_override("outline_size", 5)
-	_tier_badge_label.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.02, 0.95))
-	_tier_badge.add_child(_tier_badge_label)
-
-	root_vbox.add_child(_tier_badge)
-	var key_idx := key_energy_row.get_index()
-	root_vbox.move_child(_tier_badge, key_idx + 1)
+func _stop_difficulty_badge_tween() -> void:
+	if _difficulty_badge_tween != null and _difficulty_badge_tween.is_valid():
+		_difficulty_badge_tween.kill()
+	_difficulty_badge_tween = null
+	if difficulty_badge != null:
+		difficulty_badge.scale = Vector2.ONE
+		difficulty_badge.modulate = Color.WHITE
 
 
-func _update_tier_badge(tier: String) -> void:
+func _update_difficulty_badge(tier: String) -> void:
 	_current_tier = tier
-	if _tier_badge == null or _tier_badge_label == null:
+	_stop_difficulty_badge_tween()
+	if difficulty_badge == null:
 		return
-	if not TIER_BADGE_STYLES.has(tier):
-		_tier_badge.visible = false
-		return
-	var cfg: Dictionary = TIER_BADGE_STYLES[tier]
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = cfg["bg"]
-	sb.border_color = cfg["border"]
-	sb.border_width_left = 3
-	sb.border_width_top = 3
-	sb.border_width_right = 3
-	sb.border_width_bottom = 4
-	sb.corner_radius_top_left = 18
-	sb.corner_radius_top_right = 18
-	sb.corner_radius_bottom_right = 18
-	sb.corner_radius_bottom_left = 18
-	sb.content_margin_left = 22.0
-	sb.content_margin_top = 5.0
-	sb.content_margin_right = 22.0
-	sb.content_margin_bottom = 5.0
-	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 6
-	_tier_badge.add_theme_stylebox_override("panel", sb)
-	_tier_badge_label.text = tr(str(cfg["label"]))
-	_tier_badge_label.add_theme_color_override("font_color", cfg["text"])
-	_tier_badge.visible = true
+	if difficulty_badge.size.x > 0.0 and difficulty_badge.size.y > 0.0:
+		difficulty_badge.pivot_offset = difficulty_badge.size * 0.5
+	match tier:
+		"hard":
+			if _diff_hard_tex == null:
+				difficulty_badge.visible = false
+				return
+			difficulty_badge.texture = _diff_hard_tex
+			difficulty_badge.visible = true
+		"super_hard":
+			if _diff_super_hard_tex == null:
+				difficulty_badge.visible = false
+				return
+			difficulty_badge.texture = _diff_super_hard_tex
+			difficulty_badge.visible = true
+			_difficulty_badge_tween = create_tween().set_loops()
+			_difficulty_badge_tween.tween_property(
+				difficulty_badge,
+				"scale",
+				DIFF_BADGE_SUPER_HARD_SCALE,
+				DIFF_BADGE_SUPER_HARD_HALF_PERIOD_S
+			).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_difficulty_badge_tween.tween_property(
+				difficulty_badge,
+				"scale",
+				Vector2.ONE,
+				DIFF_BADGE_SUPER_HARD_HALF_PERIOD_S
+			).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		"ultra_hard", "extreme", "boss":
+			if _diff_extreme_tex == null:
+				difficulty_badge.visible = false
+				return
+			difficulty_badge.texture = _diff_extreme_tex
+			difficulty_badge.visible = true
+			_difficulty_badge_tween = create_tween().set_loops()
+			_difficulty_badge_tween.tween_property(
+				difficulty_badge,
+				"scale",
+				DIFF_BADGE_EXTREME_SCALE,
+				DIFF_BADGE_EXTREME_HALF_PERIOD_S
+			).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_difficulty_badge_tween.parallel().tween_property(
+				difficulty_badge,
+				"modulate",
+				DIFF_BADGE_EXTREME_GLOW_MODULATE,
+				DIFF_BADGE_EXTREME_HALF_PERIOD_S
+			).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_difficulty_badge_tween.tween_property(
+				difficulty_badge,
+				"scale",
+				Vector2.ONE,
+				DIFF_BADGE_EXTREME_HALF_PERIOD_S
+			).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_difficulty_badge_tween.parallel().tween_property(
+				difficulty_badge,
+				"modulate",
+				Color.WHITE,
+				DIFF_BADGE_EXTREME_HALF_PERIOD_S
+			).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_:
+			difficulty_badge.visible = false
 
 
 func _setup_revive_controls() -> void:
@@ -521,8 +536,6 @@ func _get_hud_vertical_bounds(vp_size: Vector2) -> Dictionary:
 	var dock_ready := bottom_dock != null and bottom_dock.size.y > 0.0
 	if key_ready and dock_ready:
 		var live_key_bottom := key_energy_row.get_global_rect().end.y
-		if _tier_badge != null and _tier_badge.visible and _tier_badge.size.y > 0.0:
-			live_key_bottom = maxf(live_key_bottom, _tier_badge.get_global_rect().end.y)
 		var live_dock_top := bottom_dock.get_global_rect().position.y
 		if live_key_bottom > top_pad and live_dock_top > live_key_bottom and live_dock_top <= vp_size.y:
 			return {
@@ -779,7 +792,7 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 		bg_rect.texture = _bg_cache[bg_path]
 
 	var lvl_data := GameState.get_level_data(planet_id, level_num)
-	_update_tier_badge(str(lvl_data.get("tier", "normal")))
+	_update_difficulty_badge(str(lvl_data.get("tier", "normal")))
 	_current_attempts = GameState.record_level_attempt(planet_id, level_num, false)
 	_log_telemetry("level_start", {
 		"attempt": _current_attempts,

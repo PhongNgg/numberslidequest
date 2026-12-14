@@ -34,7 +34,7 @@ const CHAPTER_KEY_REWARDS: Dictionary = {
 }
 
 const DEFAULT_HINTS: int = 5
-const DEFAULT_AUTO_SOLVES: int = 999  # TEMP: high balance for playtesting levels (restore to 2 before release)
+const DEFAULT_AUTO_SOLVES: int = 2
 
 const STAR_3_PAR_RATIO: float = 1.15
 const STAR_2_PAR_RATIO: float = 1.60
@@ -413,7 +413,7 @@ func load_save() -> void:
 			migrated["completed_levels"] = comp
 		migrated["surge_charges"] = maxi(0, int(parsed.get("surge_charges", 0)))
 		migrated["hints_remaining"] = maxi(0, int(parsed.get("hints_remaining", DEFAULT_HINTS)))
-		migrated["auto_solves_remaining"] = maxi(DEFAULT_AUTO_SOLVES, int(parsed.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
+		migrated["auto_solves_remaining"] = maxi(0, int(parsed.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
 		progress["easy"] = migrated
 		progress["hard"] = _make_default_mode_progress()
 		progress["seen_intro"] = bool(parsed.get("seen_intro", false))
@@ -466,9 +466,8 @@ func load_save() -> void:
 			easy_mp["auto_solves_remaining"] = DEFAULT_AUTO_SOLVES
 		if not hard_mp.has("auto_solves_remaining"):
 			hard_mp["auto_solves_remaining"] = DEFAULT_AUTO_SOLVES
-	# TEMP: ensure existing saves in both modes also receive 999 playtest charges on launch
-	easy_mp["auto_solves_remaining"] = maxi(DEFAULT_AUTO_SOLVES, int(easy_mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
-	hard_mp["auto_solves_remaining"] = maxi(DEFAULT_AUTO_SOLVES, int(hard_mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
+	easy_mp["auto_solves_remaining"] = maxi(0, int(easy_mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
+	hard_mp["auto_solves_remaining"] = maxi(0, int(hard_mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
 	progress.erase("auto_solves_remaining")
 
 

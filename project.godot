@@ -37,6 +37,10 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/admob/plugin.cfg")
+
 [gui]
 
 theme/default_font_multichannel_signed_distance_field=true
@@ -49,7 +53,6 @@ pointing/emulate_touch_from_mouse=true
 [internationalization]
 
 locale/translations=PackedStringArray("res://assets/locales/translations.en.translation", "res://assets/locales/translations.vi.translation")
-locale/fallback="en"
 
 [rendering]
 

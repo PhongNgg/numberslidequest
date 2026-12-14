@@ -36,6 +36,7 @@ extends Control
 @onready var ad_hint_title: Label = $HUD/AdHintOverlay/Card/VBox/Title
 @onready var ad_hint_desc: Label = $HUD/AdHintOverlay/Card/VBox/Desc
 @onready var ad_hint_watch_btn: Button = $HUD/AdHintOverlay/Card/VBox/WatchAdBtn
+@onready var ad_hint_close_btn: Button = $HUD/AdHintOverlay/Card/CloseXBtn
 @onready var victory_panel: ColorRect = $HUD/VictoryOverlay
 @onready var victory_card: Panel = $HUD/VictoryOverlay/Card
 @onready var victory_ribbon: TextureRect = $HUD/VictoryOverlay/Card/VBox/VictoryRibbon
@@ -1502,16 +1503,18 @@ func _on_revive_surge_pressed() -> void:
 
 
 func _on_revive_ad_pressed() -> void:
-	if ResponsiveUI.is_modal_closing(victory_panel):
+	if ResponsiveUI.is_modal_closing(victory_panel) or AdService.is_ad_in_progress():
 		return
 	if _revives_used >= MAX_REVIVES_PER_ATTEMPT:
 		return
 	if _revive_ad_btn != null:
 		_revive_ad_btn.disabled = true
+		_revive_ad_btn.text = tr("UI_AD_LOADING")
 	AdService.request_rewarded_revive()
 
 
 func _on_ad_revive_received(extra_moves: int) -> void:
+	_restore_ad_modal_buttons()
 	_revives_used += 1
 	_is_fail_modal = false
 	ResponsiveUI.hide_modal_immediate(victory_panel, victory_card)
@@ -1519,6 +1522,17 @@ func _on_ad_revive_received(extra_moves: int) -> void:
 		_revive_box.visible = false
 	_log_telemetry("ad_revive_used", {"extra_moves": extra_moves, "revives_used": _revives_used})
 	board.grant_extra_moves(extra_moves)
+
+
+func _restore_ad_modal_buttons() -> void:
+	if ad_hint_watch_btn != null:
+		ad_hint_watch_btn.disabled = false
+		ad_hint_watch_btn.text = tr("UI_AD_AUTO_SOLVE_BTN") if _ad_modal_mode == "auto_solve" else tr("UI_AD_HINT_BTN")
+	if ad_hint_close_btn != null:
+		ad_hint_close_btn.disabled = false
+	if _revive_ad_btn != null:
+		_revive_ad_btn.disabled = false
+		_revive_ad_btn.text = tr("UI_REVIVE_WATCH_AD") % AdService.REWARD_REVIVE_MOVES_PER_AD
 
 
 func _open_ad_modal(mode: String) -> void:
@@ -1537,6 +1551,10 @@ func _open_ad_modal(mode: String) -> void:
 			ad_hint_desc.text = tr("UI_AD_HINT_DESC")
 		if ad_hint_watch_btn != null:
 			ad_hint_watch_btn.text = tr("UI_AD_HINT_BTN")
+	if ad_hint_watch_btn != null:
+		ad_hint_watch_btn.disabled = false
+	if ad_hint_close_btn != null:
+		ad_hint_close_btn.disabled = false
 	ResponsiveUI.animate_modal_open(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control, true)
 
 
@@ -1608,8 +1626,13 @@ func start_auto_solve() -> void:
 
 
 func _on_watch_ad_btn_pressed() -> void:
-	if ResponsiveUI.is_modal_closing(ad_hint_overlay):
+	if ResponsiveUI.is_modal_closing(ad_hint_overlay) or AdService.is_ad_in_progress():
 		return
+	if ad_hint_watch_btn != null:
+		ad_hint_watch_btn.disabled = true
+		ad_hint_watch_btn.text = tr("UI_AD_LOADING")
+	if ad_hint_close_btn != null:
+		ad_hint_close_btn.disabled = true
 	if _ad_modal_mode == "auto_solve":
 		AdService.request_rewarded_auto_solve()
 	else:
@@ -1617,21 +1640,25 @@ func _on_watch_ad_btn_pressed() -> void:
 
 
 func _on_ad_reward_received(reward_hints: int) -> void:
+	_restore_ad_modal_buttons()
 	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 	_refresh_hint_button()
+	_log_telemetry("ad_hint_used", {"reward_hints": reward_hints})
 	mechanic_label.text = tr("UI_AD_HINTS_GRANTED") % reward_hints
 
 
 func _on_ad_auto_solve_received(reward_auto_solves: int) -> void:
+	_restore_ad_modal_buttons()
 	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 	_refresh_auto_solve_button()
+	_log_telemetry("ad_auto_solve_used", {"reward_auto_solves": reward_auto_solves})
 	mechanic_label.text = tr("UI_AD_AUTO_SOLVE_GRANTED") % reward_auto_solves
 
 
 func _on_ad_failed(reason: String) -> void:
+	_restore_ad_modal_buttons()
 	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
-	if _revive_ad_btn != null:
-		_revive_ad_btn.disabled = false
+	_log_telemetry("ad_failed", {"reason": reason, "mode": _ad_modal_mode})
 	var msg := tr("UI_AD_TIMEOUT") if reason == "timeout" else tr("UI_AD_LOAD_FAILED")
 	if _is_fail_modal and victory_panel.visible:
 		victory_stats.text = msg
@@ -1640,9 +1667,9 @@ func _on_ad_failed(reason: String) -> void:
 
 
 func _on_ad_dismissed() -> void:
+	_restore_ad_modal_buttons()
 	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
-	if _revive_ad_btn != null:
-		_revive_ad_btn.disabled = false
+	_log_telemetry("ad_dismissed", {"mode": _ad_modal_mode})
 	if _is_fail_modal and victory_panel.visible:
 		victory_stats.text = tr("UI_AD_DISMISSED_REVIVE")
 	elif _ad_modal_mode == "auto_solve":
@@ -1652,6 +1679,8 @@ func _on_ad_dismissed() -> void:
 
 
 func _on_close_ad_modal_pressed() -> void:
+	if AdService.is_ad_in_progress():
+		return
 	ResponsiveUI.animate_modal_close(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 
 
@@ -1664,7 +1693,7 @@ func _on_close_guide_pressed() -> void:
 
 
 func _on_reset_pressed() -> void:
-	if is_auto_solving or not board.input_enabled:
+	if AdService.is_ad_in_progress() or is_auto_solving or not board.input_enabled:
 		return
 	if _show_hud_guide_if_first_time("hud_reset"):
 		return
@@ -1674,6 +1703,8 @@ func _on_reset_pressed() -> void:
 
 
 func _on_map_pressed() -> void:
+	if AdService.is_ad_in_progress():
+		return
 	_advance_gen += 1
 	is_auto_solving = false
 	board.is_auto_solving = false
@@ -1683,6 +1714,8 @@ func _on_map_pressed() -> void:
 
 
 func _on_next_btn_pressed() -> void:
+	if AdService.is_ad_in_progress():
+		return
 	celebration_fx.stop_and_hide()
 	if _pending_ending:
 		SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")

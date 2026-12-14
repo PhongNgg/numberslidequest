@@ -13,6 +13,7 @@ var _progress_arr: Array = []
 
 
 func _ready() -> void:
+	AdService.hide_banner()
 	var seen_intro := bool(GameState.progress.get("seen_intro", false))
 	_target_scene = MAP_SCENE if seen_intro else INTRO_SCENE
 	loading_bar.value = _display_pct

@@ -246,6 +246,40 @@ func _run_tests() -> void:
 	_assert(not mock_audio.paused, "Case 10: audio resumed after force_show_interstitial dismiss")
 	_assert(not ad_svc.is_ad_in_progress(), "Case 10: is_ad_in_progress false after force dismiss")
 
+	# --- Case 11: Double dismiss guard during 0.6s grace window ---
+	var dismiss_before_c11: int = dismiss_count[0]
+	ad_svc.request_rewarded_hints()
+	ad_svc.on_sdk_ad_showed()
+	ad_svc.on_sdk_ad_dismissed()
+	ad_svc.on_sdk_ad_dismissed()
+	await create_timer(0.7).timeout
+	_assert_eq(dismiss_count[0], dismiss_before_c11 + 1, "Case 11: double dismiss in grace window emits rewarded_ad_dismissed only once")
+	_assert(not ad_svc.is_ad_in_progress(), "Case 11: ad_in_progress reset after grace dismiss")
+
+	# --- Case 12: Timeout guards (Rewarded after showed & Interstitial show timeout) ---
+	var hints_before_c12: int = hints_signals.size()
+	var fails_before_c12: int = fail_signals.size()
+	ad_svc.request_rewarded_hints()
+	ad_svc.on_sdk_ad_showed()
+	ad_svc._on_load_timeout()
+	_assert_eq(fail_signals.size(), fails_before_c12, "Case 12a: _on_load_timeout after showed is no-op")
+	_assert(ad_svc.is_ad_in_progress(), "Case 12a: rewarded stays in progress after no-op timeout")
+	ad_svc.on_sdk_reward_earned()
+	ad_svc.on_sdk_ad_dismissed()
+	_assert_eq(hints_signals.size(), hints_before_c12 + 1, "Case 12a: rewarded still grants reward after no-op timeout")
+
+	var inter_events_before_c12: int = inter_closed_events.size()
+	var timeout_cb_calls: Array[int] = [0]
+	ad_svc.force_show_interstitial(func() -> void: timeout_cb_calls[0] += 1)
+	_assert(ad_svc.is_interstitial_showing(), "Case 12b: interstitial showing before timeout")
+	_assert(mock_audio.paused, "Case 12b: audio paused while waiting for interstitial show")
+	ad_svc._on_interstitial_show_timeout()
+	_assert_eq(timeout_cb_calls[0], 1, "Case 12b: interstitial show timeout invokes callback once")
+	_assert(not mock_audio.paused, "Case 12b: audio resumed on interstitial show timeout")
+	_assert(not ad_svc.is_ad_in_progress(), "Case 12b: is_ad_in_progress false after interstitial show timeout")
+	_assert_eq(inter_closed_events.size(), inter_events_before_c12 + 1, "Case 12b: interstitial_ad_closed emitted once")
+	_assert(not inter_closed_events[inter_closed_events.size() - 1], "Case 12b: interstitial_ad_closed(false) on show timeout")
+
 	# Cleanup
 	ad_svc.free()
 	mock_gs.free()

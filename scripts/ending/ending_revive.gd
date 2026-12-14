@@ -22,6 +22,7 @@ var _epilogue_stage: int = 0
 
 
 func _ready() -> void:
+	AdService.hide_banner()
 	AudioManager.play_bgm("space")
 	# Hide 3D planet behind the full-screen Ice -> Revived backdrop transformation to avoid redundant mobile GPU draws
 	planet_mesh.visible = false

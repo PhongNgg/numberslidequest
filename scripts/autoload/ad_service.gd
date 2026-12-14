@@ -44,6 +44,8 @@ const INTERSTITIAL_COOLDOWN_SEC: float = 120.0
 
 const DEV_SIM_AD_DELAY_SEC: float = 0.35
 const DEV_SIM_INTERSTITIAL_DELAY_SEC: float = 0.6
+const UMP_TIMEOUT_SEC: float = 5.0
+const INTERSTITIAL_SHOW_TIMEOUT_SEC: float = 5.0
 const AD_LOAD_TIMEOUT_SEC: float = 12.0
 const DISMISS_GRACE_SEC: float = 0.6
 const RETRY_BACKOFF_SECS: Array[float] = [3.0, 6.0, 15.0, 30.0]
@@ -57,6 +59,7 @@ var _force_manual_sdk_mode: bool = false
 var _audio_manager_override: Node = null
 var _game_state_override: Node = null
 var _mobile_ads_init_started: bool = false
+var _ump_in_progress: bool = false
 var _is_initialized: bool = false
 var _is_loading: bool = false
 var _retry_attempt: int = 0
@@ -64,6 +67,7 @@ var _retry_attempt: int = 0
 var _ad_in_progress: bool = false
 var _ad_showing: bool = false
 var _show_when_loaded: bool = false
+var _show_requested: bool = false
 var _reward_earned_pending: bool = false
 var _awaiting_dismiss_grace: bool = false
 var _audio_paused_by_ad: bool = false
@@ -77,7 +81,9 @@ var _load_timeout_timer: Timer
 var _retry_timer: Timer
 var _dismiss_grace_timer: Timer
 var _interstitial_retry_timer: Timer
+var _interstitial_show_timeout_timer: Timer
 var _banner_retry_timer: Timer
+var _ump_timeout_timer: Timer
 
 # Banner state & Poing references (stored as members to prevent GC)
 var _ad_view: AdView
@@ -93,6 +99,7 @@ var _interstitial_load_cb: InterstitialAdLoadCallback
 var _interstitial_content_cb: FullScreenContentCallback
 var _interstitial_loading: bool = false
 var _interstitial_showing: bool = false
+var _interstitial_showed: bool = false
 var _interstitial_retry_attempt: int = 0
 var _pending_interstitial_cb: Callable = Callable()
 var _watched_rewarded_this_level: bool = false
@@ -146,6 +153,18 @@ func _ready() -> void:
 	_banner_retry_timer.timeout.connect(_on_banner_retry_timeout)
 	add_child(_banner_retry_timer)
 
+	_ump_timeout_timer = Timer.new()
+	_ump_timeout_timer.one_shot = true
+	_ump_timeout_timer.wait_time = UMP_TIMEOUT_SEC
+	_ump_timeout_timer.timeout.connect(_on_ump_timeout)
+	add_child(_ump_timeout_timer)
+
+	_interstitial_show_timeout_timer = Timer.new()
+	_interstitial_show_timeout_timer.one_shot = true
+	_interstitial_show_timeout_timer.wait_time = INTERSTITIAL_SHOW_TIMEOUT_SEC
+	_interstitial_show_timeout_timer.timeout.connect(_on_interstitial_show_timeout)
+	add_child(_interstitial_show_timeout_timer)
+
 	if _is_android_runtime:
 		_setup_sdk_listeners()
 		_request_ump_consent()
@@ -166,8 +185,12 @@ func _exit_tree() -> void:
 		_dismiss_grace_timer.stop()
 	if _interstitial_retry_timer != null:
 		_interstitial_retry_timer.stop()
+	if _interstitial_show_timeout_timer != null:
+		_interstitial_show_timeout_timer.stop()
 	if _banner_retry_timer != null:
 		_banner_retry_timer.stop()
+	if _ump_timeout_timer != null:
+		_ump_timeout_timer.stop()
 	if _ad_view != null:
 		_ad_view.destroy()
 		_ad_view = null
@@ -259,16 +282,18 @@ func open_ad_inspector() -> void:
 
 
 func show_banner() -> void:
+	var prev_h := get_banner_safe_height()
+	var was_visible := _banner_visible
 	_banner_visible = true
-	banner_height_changed.emit(get_banner_safe_height())
+	var new_h := get_banner_safe_height()
+	if new_h != prev_h:
+		banner_height_changed.emit(new_h)
 	if _is_android_runtime:
 		if _is_initialized:
 			if _ad_view == null:
 				_create_and_load_banner()
-			else:
+			elif not (was_visible and _banner_loaded):
 				_ad_view.show()
-		elif not _mobile_ads_init_started:
-			_initialize_mobile_ads()
 		_emit_debug_event("Banner show requested")
 	else:
 		if _mock_banner_layer != null:
@@ -278,10 +303,13 @@ func show_banner() -> void:
 
 
 func hide_banner() -> void:
+	var prev_h := get_banner_safe_height()
 	_banner_visible = false
 	if _banner_retry_timer != null:
 		_banner_retry_timer.stop()
-	banner_height_changed.emit(0)
+	var new_h := get_banner_safe_height()
+	if new_h != prev_h:
+		banner_height_changed.emit(new_h)
 	if _ad_view != null:
 		_ad_view.hide()
 	if _mock_banner_layer != null:
@@ -416,14 +444,18 @@ func _setup_sdk_listeners() -> void:
 	_banner_listener.on_ad_loaded = func() -> void:
 		call_deferred("_on_sdk_banner_loaded")
 	_banner_listener.on_ad_failed_to_load = func(err: LoadAdError) -> void:
-		var msg := err.message if err != null else "banner_load_failed"
+		var msg := ("code=%d msg=%s" % [err.code, err.message]) if err != null else "banner_load_failed"
+		if OS.is_debug_build():
+			push_warning("AdService Banner load failed: %s" % msg)
 		call_deferred("_on_sdk_banner_failed", msg)
 
 	_interstitial_load_cb = InterstitialAdLoadCallback.new()
 	_interstitial_load_cb.on_ad_loaded = func(ad: InterstitialAd) -> void:
 		call_deferred("_on_sdk_interstitial_loaded", ad)
 	_interstitial_load_cb.on_ad_failed_to_load = func(err: LoadAdError) -> void:
-		var msg := err.message if err != null else "interstitial_load_failed"
+		var msg := ("code=%d msg=%s" % [err.code, err.message]) if err != null else "interstitial_load_failed"
+		if OS.is_debug_build():
+			push_warning("AdService Interstitial load failed: %s" % msg)
 		call_deferred("_on_sdk_interstitial_failed_to_load", msg)
 
 	_interstitial_content_cb = FullScreenContentCallback.new()
@@ -438,7 +470,9 @@ func _setup_sdk_listeners() -> void:
 	_load_callback.on_ad_loaded = func(ad: RewardedAd) -> void:
 		call_deferred("_on_sdk_ad_loaded", ad)
 	_load_callback.on_ad_failed_to_load = func(err: LoadAdError) -> void:
-		var msg := err.message if err != null else "ad_load_failed"
+		var msg := ("code=%d msg=%s" % [err.code, err.message]) if err != null else "ad_load_failed"
+		if OS.is_debug_build():
+			push_warning("AdService Rewarded load failed: %s" % msg)
 		call_deferred("_on_sdk_ad_failed_to_load", msg)
 
 	_content_callback = FullScreenContentCallback.new()
@@ -542,9 +576,12 @@ func _show_mock_interstitial_overlay(visible_flag: bool) -> void:
 
 
 func _request_ump_consent() -> void:
-	if UserMessagingPlatform.consent_information == null:
+	if not Engine.has_singleton("PoingGodotAdMobConsentInformation") or not Engine.has_singleton("PoingGodotAdMobUserMessagingPlatform"):
 		_initialize_mobile_ads()
 		return
+	_ump_in_progress = true
+	if _ump_timeout_timer != null:
+		_ump_timeout_timer.start(UMP_TIMEOUT_SEC)
 	var request := ConsentRequestParameters.new()
 	UserMessagingPlatform.consent_information.update(
 		request,
@@ -553,35 +590,51 @@ func _request_ump_consent() -> void:
 	)
 
 
+func _finish_ump_and_init() -> void:
+	_ump_in_progress = false
+	if _ump_timeout_timer != null:
+		_ump_timeout_timer.stop()
+	_initialize_mobile_ads()
+
+
+func _on_ump_timeout() -> void:
+	if not is_inside_tree() or not _ump_in_progress:
+		return
+	_emit_debug_event("UMP timeout -> init SDK")
+	_finish_ump_and_init()
+
+
 func _on_ump_update_success() -> void:
 	if UserMessagingPlatform.consent_information.get_is_consent_form_available():
 		UserMessagingPlatform.load_consent_form(_on_ump_form_loaded, _on_ump_form_failed)
 	else:
-		_initialize_mobile_ads()
+		_finish_ump_and_init()
 
 
 func _on_ump_update_failure(_error: FormError) -> void:
-	_initialize_mobile_ads()
+	_finish_ump_and_init()
 
 
 func _on_ump_form_loaded(form: ConsentForm) -> void:
 	_consent_form = form
 	var status := UserMessagingPlatform.consent_information.get_consent_status()
 	if status == ConsentInformation.ConsentStatus.REQUIRED:
+		if _ump_timeout_timer != null:
+			_ump_timeout_timer.stop()
 		form.show(_on_ump_form_dismissed)
 	else:
 		_consent_form = null
-		_initialize_mobile_ads()
+		_finish_ump_and_init()
 
 
 func _on_ump_form_failed(_error: FormError) -> void:
 	_consent_form = null
-	_initialize_mobile_ads()
+	_finish_ump_and_init()
 
 
 func _on_ump_form_dismissed(_error: FormError) -> void:
 	_consent_form = null
-	_initialize_mobile_ads()
+	_finish_ump_and_init()
 
 
 func _initialize_mobile_ads() -> void:
@@ -689,17 +742,22 @@ func _on_interstitial_retry_timeout() -> void:
 
 func _show_interstitial_internal(on_closed: Callable) -> void:
 	_interstitial_showing = true
+	_interstitial_showed = false
 	_pending_interstitial_cb = on_closed
 	_interstitial_gen += 1
 	var my_gen := _interstitial_gen
 	_set_ad_audio_paused(true)
 
 	if _force_manual_sdk_mode:
+		if _interstitial_show_timeout_timer != null:
+			_interstitial_show_timeout_timer.start(INTERSTITIAL_SHOW_TIMEOUT_SEC)
 		_emit_debug_event("Interstitial showing (manual)")
 		return
 
 	if _is_android_runtime:
 		if _interstitial_ad != null:
+			if _interstitial_show_timeout_timer != null:
+				_interstitial_show_timeout_timer.start(INTERSTITIAL_SHOW_TIMEOUT_SEC)
 			_interstitial_ad.show()
 		else:
 			on_sdk_interstitial_failed("not_loaded")
@@ -710,6 +768,11 @@ func _show_interstitial_internal(on_closed: Callable) -> void:
 		return
 
 	on_sdk_interstitial_failed("sdk_unavailable")
+
+
+func _on_interstitial_show_timeout() -> void:
+	if is_inside_tree() and _interstitial_showing and not _interstitial_showed:
+		on_sdk_interstitial_failed("show_timeout")
 
 
 func _simulate_interstitial_ad(gen: int) -> void:
@@ -725,6 +788,9 @@ func _simulate_interstitial_ad(gen: int) -> void:
 func on_sdk_interstitial_showed() -> void:
 	if not _interstitial_showing:
 		return
+	_interstitial_showed = true
+	if _interstitial_show_timeout_timer != null:
+		_interstitial_show_timeout_timer.stop()
 	_emit_debug_event("Interstitial showed")
 
 
@@ -732,6 +798,9 @@ func on_sdk_interstitial_dismissed() -> void:
 	if not _interstitial_showing:
 		return
 	_interstitial_showing = false
+	_interstitial_showed = false
+	if _interstitial_show_timeout_timer != null:
+		_interstitial_show_timeout_timer.stop()
 	_show_mock_interstitial_overlay(false)
 	reset_interstitial_timer()
 	if _interstitial_ad != null:
@@ -750,6 +819,9 @@ func on_sdk_interstitial_failed(reason: String = "ad_show_failed") -> void:
 	if not _interstitial_showing:
 		return
 	_interstitial_showing = false
+	_interstitial_showed = false
+	if _interstitial_show_timeout_timer != null:
+		_interstitial_show_timeout_timer.stop()
 	_show_mock_interstitial_overlay(false)
 	if _interstitial_ad != null:
 		_interstitial_ad.destroy()
@@ -795,8 +867,16 @@ func _on_sdk_ad_loaded(ad: RewardedAd) -> void:
 	_loaded_unit_id = _loading_unit_id
 	_emit_debug_event("Rewarded loaded")
 	if _ad_in_progress and _show_when_loaded:
-		_show_when_loaded = false
-		_rewarded_ad.show(_reward_listener)
+		var target_unit_id := _resolve_rewarded_unit_id(_active_reward_kind)
+		if _loaded_unit_id == target_unit_id:
+			_show_when_loaded = false
+			_show_requested = true
+			_rewarded_ad.show(_reward_listener)
+		else:
+			_rewarded_ad.destroy()
+			_rewarded_ad = null
+			_loaded_unit_id = ""
+			_preload_rewarded(_active_reward_kind)
 
 
 func _on_sdk_ad_failed_to_load(reason: String) -> void:
@@ -824,6 +904,7 @@ func _start_rewarded_ad(kind: AdRewardKind) -> void:
 	_ad_in_progress = true
 	_ad_showing = false
 	_show_when_loaded = false
+	_show_requested = false
 	_reward_earned_pending = false
 	_awaiting_dismiss_grace = false
 	_active_reward_kind = kind
@@ -846,6 +927,7 @@ func _start_rewarded_ad(kind: AdRewardKind) -> void:
 		if _load_timeout_timer != null:
 			_load_timeout_timer.start(AD_LOAD_TIMEOUT_SEC)
 		if _rewarded_ad != null and _loaded_unit_id == target_unit_id:
+			_show_requested = true
 			_rewarded_ad.show(_reward_listener)
 		else:
 			if _rewarded_ad != null:
@@ -853,7 +935,7 @@ func _start_rewarded_ad(kind: AdRewardKind) -> void:
 				_rewarded_ad = null
 				_loaded_unit_id = ""
 			_show_when_loaded = true
-			if not _mobile_ads_init_started:
+			if not _mobile_ads_init_started and not _ump_in_progress:
 				_initialize_mobile_ads()
 			else:
 				_preload_rewarded(kind)
@@ -922,7 +1004,7 @@ func on_sdk_ad_failed(reason: String = "ad_load_failed") -> void:
 	_ad_showing = false
 	_show_when_loaded = false
 	_awaiting_dismiss_grace = false
-	if reason == "ad_show_failed" and _rewarded_ad != null:
+	if (reason == "ad_show_failed" or _show_requested) and _rewarded_ad != null:
 		_rewarded_ad.destroy()
 		_rewarded_ad = null
 		_loaded_unit_id = ""
@@ -932,7 +1014,7 @@ func on_sdk_ad_failed(reason: String = "ad_load_failed") -> void:
 
 
 func on_sdk_ad_dismissed() -> void:
-	if not _ad_in_progress:
+	if not _ad_in_progress or _awaiting_dismiss_grace:
 		return
 	_ad_showing = false
 	_show_when_loaded = false
@@ -976,6 +1058,7 @@ func _finish_ad(granted: bool, fail_reason: String = "") -> void:
 	_ad_in_progress = false
 	_ad_showing = false
 	_show_when_loaded = false
+	_show_requested = false
 	_reward_earned_pending = false
 	_awaiting_dismiss_grace = false
 	if _load_timeout_timer != null:

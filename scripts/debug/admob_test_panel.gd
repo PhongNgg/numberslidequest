@@ -53,6 +53,9 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if _refresh_timer != null:
 		_refresh_timer.stop()
+	var vp := get_viewport()
+	if vp != null and vp.size_changed.is_connected(_position_controls):
+		vp.size_changed.disconnect(_position_controls)
 	if _ad_service != null and is_instance_valid(_ad_service) and _ad_service.has_signal("debug_ad_event"):
 		if _ad_service.is_connected("debug_ad_event", _on_debug_ad_event):
 			_ad_service.disconnect("debug_ad_event", _on_debug_ad_event)
@@ -142,14 +145,22 @@ func _build_ui() -> void:
 	var btn_force_inter := _make_action_btn("Show Interstitial (Force)", Color(0.32, 0.20, 0.50, 0.95))
 	btn_force_inter.pressed.connect(func() -> void:
 		if _ad_service != null:
-			_ad_service.call("force_show_interstitial", func() -> void: _refresh_status())
-			_refresh_status()
+			_ad_service.call("force_show_interstitial", func() -> void:
+				if is_inside_tree():
+					_refresh_status()
+			)
+			if is_inside_tree():
+				_refresh_status()
 	)
 	var btn_try_inter := _make_action_btn("Try Interstitial (Rules)", Color(0.22, 0.24, 0.40, 0.95))
 	btn_try_inter.pressed.connect(func() -> void:
 		if _ad_service != null:
-			_ad_service.call("try_show_interstitial", 10, func() -> void: _refresh_status())
-			_refresh_status()
+			_ad_service.call("try_show_interstitial", 10, func() -> void:
+				if is_inside_tree():
+					_refresh_status()
+			)
+			if is_inside_tree():
+				_refresh_status()
 	)
 	inter_row.add_child(btn_force_inter)
 	inter_row.add_child(btn_try_inter)
@@ -163,23 +174,26 @@ func _build_ui() -> void:
 	var rew_row := HBoxContainer.new()
 	rew_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(rew_row)
-	var btn_rew_hints := _make_action_btn("Rewarded: +3 Hints", Color(0.14, 0.38, 0.24, 0.95))
+	var btn_rew_hints := _make_action_btn("+3 Hints", Color(0.14, 0.38, 0.24, 0.95))
 	btn_rew_hints.pressed.connect(func() -> void:
 		if _ad_service != null:
 			_ad_service.call("request_rewarded_hints")
-			_refresh_status()
+			if is_inside_tree():
+				_refresh_status()
 	)
-	var btn_rew_revive := _make_action_btn("Rewarded: +8 Revive", Color(0.14, 0.36, 0.34, 0.95))
+	var btn_rew_revive := _make_action_btn("+8 Revive", Color(0.14, 0.36, 0.34, 0.95))
 	btn_rew_revive.pressed.connect(func() -> void:
 		if _ad_service != null:
 			_ad_service.call("request_rewarded_revive")
-			_refresh_status()
+			if is_inside_tree():
+				_refresh_status()
 	)
-	var btn_rew_auto := _make_action_btn("Rewarded: +1 Auto-Solve", Color(0.38, 0.30, 0.12, 0.95))
+	var btn_rew_auto := _make_action_btn("+1 Auto", Color(0.38, 0.30, 0.12, 0.95))
 	btn_rew_auto.pressed.connect(func() -> void:
 		if _ad_service != null:
 			_ad_service.call("request_rewarded_auto_solve")
-			_refresh_status()
+			if is_inside_tree():
+				_refresh_status()
 	)
 	rew_row.add_child(btn_rew_hints)
 	rew_row.add_child(btn_rew_revive)

@@ -25,6 +25,7 @@ var _last_visible_chars: int = 0
 
 
 func _ready() -> void:
+	AdService.hide_banner()
 	if bool(GameState.progress.get("seen_intro", false)):
 		get_tree().call_deferred("change_scene_to_file", "res://scenes/map/planet_map_3d.tscn")
 		return

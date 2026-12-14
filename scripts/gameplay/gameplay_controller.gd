@@ -796,7 +796,6 @@ func _adjust_camera_for_large_board(hud_bounds: Dictionary = {}) -> void:
 func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 	_advance_gen += 1
 	AdService.on_level_started()
-	AdService.show_banner()
 	is_auto_solving = false
 	cached_hint_path.clear()
 	_set_action_buttons_disabled(false)
@@ -1495,7 +1494,7 @@ func _on_board_failed() -> void:
 
 
 func _on_revive_surge_pressed() -> void:
-	if ResponsiveUI.is_modal_closing(victory_panel):
+	if ResponsiveUI.is_modal_closing(victory_panel) or AdService.is_ad_in_progress():
 		return
 	if _revives_used >= MAX_REVIVES_PER_ATTEMPT:
 		return
@@ -1520,6 +1519,10 @@ func _on_revive_ad_pressed() -> void:
 	if _revive_ad_btn != null:
 		_revive_ad_btn.disabled = true
 		_revive_ad_btn.text = tr("UI_AD_LOADING")
+	if _revive_surge_btn != null:
+		_revive_surge_btn.disabled = true
+	if next_btn != null:
+		next_btn.disabled = true
 	AdService.request_rewarded_revive()
 
 
@@ -1543,6 +1546,10 @@ func _restore_ad_modal_buttons() -> void:
 	if _revive_ad_btn != null:
 		_revive_ad_btn.disabled = false
 		_revive_ad_btn.text = tr("UI_REVIVE_WATCH_AD") % AdService.REWARD_REVIVE_MOVES_PER_AD
+	if _revive_surge_btn != null:
+		_revive_surge_btn.disabled = false
+	if next_btn != null:
+		next_btn.disabled = false
 
 
 func _open_ad_modal(mode: String) -> void:
@@ -1668,7 +1675,8 @@ func _on_ad_auto_solve_received(reward_auto_solves: int) -> void:
 func _on_ad_failed(reason: String) -> void:
 	_restore_ad_modal_buttons()
 	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
-	_log_telemetry("ad_failed", {"reason": reason, "mode": _ad_modal_mode})
+	var ad_mode := "revive" if (_is_fail_modal and victory_panel.visible) else _ad_modal_mode
+	_log_telemetry("ad_failed", {"reason": reason, "mode": ad_mode})
 	var msg := tr("UI_AD_TIMEOUT") if reason == "timeout" else tr("UI_AD_LOAD_FAILED")
 	if _is_fail_modal and victory_panel.visible:
 		victory_stats.text = msg
@@ -1679,7 +1687,8 @@ func _on_ad_failed(reason: String) -> void:
 func _on_ad_dismissed() -> void:
 	_restore_ad_modal_buttons()
 	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
-	_log_telemetry("ad_dismissed", {"mode": _ad_modal_mode})
+	var ad_mode := "revive" if (_is_fail_modal and victory_panel.visible) else _ad_modal_mode
+	_log_telemetry("ad_dismissed", {"mode": ad_mode})
 	if _is_fail_modal and victory_panel.visible:
 		victory_stats.text = tr("UI_AD_DISMISSED_REVIVE")
 	elif _ad_modal_mode == "auto_solve":

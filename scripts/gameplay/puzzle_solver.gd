@@ -49,6 +49,37 @@ static func find_best_next_tile(
 	return path[0]
 
 
+static func _build_tier2_path(
+	board_vals: PackedInt32Array,
+	grid_size: int,
+	empty_pos: Vector2i,
+	lock_vals: PackedInt32Array,
+	init_mask: int,
+	heavy_int: Dictionary,
+	player_move_history: Array,
+	initial_solution_path: Array
+) -> Array[Vector2i]:
+	if initial_solution_path.is_empty():
+		return []
+	var combined: Array[Vector2i] = []
+	# player_move_history stores each single-step move's old_empty (the tile pos to slide back!)
+	for i in range(player_move_history.size() - 1, -1, -1):
+		var entry = player_move_history[i]
+		if entry is Vector2i:
+			combined.append(entry)
+		elif entry is Dictionary and entry.has("old_empty"):
+			combined.append(entry["old_empty"] as Vector2i)
+	for raw_step in initial_solution_path:
+		var sp := _parse_step(raw_step, grid_size)
+		if sp.x >= 0:
+			combined.append(sp)
+
+	var simplified := _simplify_path(board_vals, grid_size, empty_pos, lock_vals, init_mask, combined)
+	if _verify_path(board_vals, grid_size, empty_pos, lock_vals, init_mask, heavy_int, simplified):
+		return simplified
+	return []
+
+
 static func find_full_solution_path(
 	board_vals: PackedInt32Array,
 	grid_size: int,
@@ -65,6 +96,24 @@ static func find_full_solution_path(
 	var init_mask := _compute_initial_lock_mask(board_vals, grid_size, lock_vals)
 	var heavy_int := _normalize_heavy_axes(heavy_axes)
 
+	# --- TIER 2: Guaranteed Fallback (reverse history + initial_solution_path, ~0.1ms) ---
+	var tier2 := _build_tier2_path(
+		board_vals,
+		grid_size,
+		empty_pos,
+		lock_vals,
+		init_mask,
+		heavy_int,
+		player_move_history,
+		initial_solution_path
+	)
+
+	# Fast short-circuit for 4x4 & 5x5 to avoid main-thread spikes and suboptimal detours
+	if grid_size >= 4 and player_move_history.is_empty() and not tier2.is_empty():
+		return tier2
+	if grid_size >= 5 and not tier2.is_empty() and tier2.size() <= initial_solution_path.size():
+		return tier2
+
 	# --- TIER 1: Direct Solve ---
 	var tier1: Array[Vector2i] = []
 	if grid_size == 3:
@@ -76,34 +125,23 @@ static func find_full_solution_path(
 	else:
 		tier1 = _layer_by_layer_solve(board_vals, grid_size, empty_pos, lock_vals, init_mask, heavy_int)
 
+	var tier1_valid: Array[Vector2i] = []
 	if not tier1.is_empty():
 		var cleaned := _simplify_path(board_vals, grid_size, empty_pos, lock_vals, init_mask, tier1)
 		if _verify_path(board_vals, grid_size, empty_pos, lock_vals, init_mask, heavy_int, cleaned):
-			return cleaned
+			tier1_valid = cleaned
 
-	# --- TIER 2: Guaranteed Fallback (reverse history + initial_solution_path) ---
-	if not initial_solution_path.is_empty():
-		var combined: Array[Vector2i] = []
-		# player_move_history stores each single-step move's old_empty (the tile pos to slide back!)
-		for i in range(player_move_history.size() - 1, -1, -1):
-			var entry = player_move_history[i]
-			if entry is Vector2i:
-				combined.append(entry)
-			elif entry is Dictionary and entry.has("old_empty"):
-				combined.append(entry["old_empty"] as Vector2i)
-		for raw_step in initial_solution_path:
-			var sp := _parse_step(raw_step, grid_size)
-			if sp.x >= 0:
-				combined.append(sp)
+	if not tier1_valid.is_empty() and (tier2.is_empty() or tier1_valid.size() < tier2.size()):
+		return tier1_valid
+	if not tier2.is_empty():
+		return tier2
 
-		var simplified := _simplify_path(board_vals, grid_size, empty_pos, lock_vals, init_mask, combined)
-		if _verify_path(board_vals, grid_size, empty_pos, lock_vals, init_mask, heavy_int, simplified):
-			return simplified
-
-	# Last-resort deeper Weighted A* if no initial_solution_path was supplied
+	# Last-resort deeper Weighted A* when both Tier-1 and Tier-2 are empty
 	var deep := _astar_solve(board_vals, grid_size, empty_pos, lock_vals, init_mask, heavy_int, 2.2, 6000)
 	if not deep.is_empty():
-		return _simplify_path(board_vals, grid_size, empty_pos, lock_vals, init_mask, deep)
+		var deep_cleaned := _simplify_path(board_vals, grid_size, empty_pos, lock_vals, init_mask, deep)
+		if _verify_path(board_vals, grid_size, empty_pos, lock_vals, init_mask, heavy_int, deep_cleaned):
+			return deep_cleaned
 
 	return []
 

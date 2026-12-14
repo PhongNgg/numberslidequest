@@ -366,6 +366,14 @@ func set_hint_highlight(active: bool) -> void:
 		update_correct_feedback(false)
 
 
+func has_active_motion() -> bool:
+	return (
+		(_move_tween != null and _move_tween.is_running())
+		or (_hop_tween != null and _hop_tween.is_running())
+		or (_rot_tween != null and _rot_tween.is_running())
+	)
+
+
 func _kill_motion_tweens() -> void:
 	if _move_tween != null and _move_tween.is_running():
 		_move_tween.kill()
@@ -408,10 +416,15 @@ func play_drop_in(target_world_pos: Vector3, delay: float) -> void:
 	tw.tween_property(self, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func play_victory_ripple(delay: float) -> void:
+func play_victory_ripple(delay: float, rest_world_pos: Vector3 = Vector3.INF) -> void:
 	_kill_motion_tweens()
+	if rest_world_pos.is_finite():
+		position = rest_world_pos
+	rotation_degrees = Vector3.ZERO
+	update_correct_feedback(false)
 	var base_y := position.y
 	var tw := create_tween()
+	_hop_tween = tw
 	tw.tween_interval(delay)
 	tw.tween_callback(func():
 		if _mesh_instance != null:

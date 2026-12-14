@@ -1661,7 +1661,6 @@ func _on_ad_reward_received(reward_hints: int) -> void:
 	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 	_refresh_hint_button()
 	_log_telemetry("ad_hint_used", {"reward_hints": reward_hints})
-	mechanic_label.text = tr("UI_AD_HINTS_GRANTED") % reward_hints
 
 
 func _on_ad_auto_solve_received(reward_auto_solves: int) -> void:
@@ -1669,7 +1668,6 @@ func _on_ad_auto_solve_received(reward_auto_solves: int) -> void:
 	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 	_refresh_auto_solve_button()
 	_log_telemetry("ad_auto_solve_used", {"reward_auto_solves": reward_auto_solves})
-	mechanic_label.text = tr("UI_AD_AUTO_SOLVE_GRANTED") % reward_auto_solves
 
 
 func _on_ad_failed(reason: String) -> void:

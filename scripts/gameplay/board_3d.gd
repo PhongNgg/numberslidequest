@@ -624,12 +624,15 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 	move_made.emit(moves_count, remaining)
 	player_slid.emit(tile_pos, chain.size())
 
+	var slide_dur := 0.075 if is_ice_planet else 0.095
+	var finish_wait := slide_dur * 1.12 + 0.02
+
 	if _check_solved():
 		input_enabled = false
-		_trigger_victory()
+		_trigger_victory(finish_wait)
 	elif (not is_auto_solving) and move_limit > 0 and moves_count >= move_limit:
 		input_enabled = false
-		board_failed_limit.emit()
+		_emit_limit_failed_after_slide(finish_wait)
 
 	return true
 
@@ -698,8 +701,31 @@ func _check_solved() -> bool:
 	return _grid[grid_size * grid_size - 1] == null
 
 
-func _trigger_victory() -> void:
+func _emit_limit_failed_after_slide(wait_sec: float) -> void:
 	var my_gen := _load_gen
+	if wait_sec > 0.0 and is_inside_tree():
+		await get_tree().create_timer(wait_sec).timeout
+	if is_inside_tree() and my_gen == _load_gen:
+		board_failed_limit.emit()
+
+
+func _has_any_active_tile_motion() -> bool:
+	for item in _grid:
+		if item is Tile3D and (item as Tile3D).has_active_motion():
+			return true
+	return false
+
+
+func _trigger_victory(wait_for_slide_sec: float = 0.0) -> void:
+	var my_gen := _load_gen
+	var settle_wait := wait_for_slide_sec
+	if settle_wait <= 0.0 and _has_any_active_tile_motion():
+		settle_wait = 0.04
+	if settle_wait > 0.0 and is_inside_tree():
+		await get_tree().create_timer(settle_wait).timeout
+	if not is_inside_tree() or my_gen != _load_gen:
+		return
+
 	AudioManager.play_sfx("win", 1.0, -2.0)
 	_particles.position = Vector3(0, 0.5, 0)
 	_particles.restart()
@@ -709,7 +735,7 @@ func _trigger_victory() -> void:
 		for gx in range(grid_size):
 			var t: Tile3D = _grid[gy * grid_size + gx]
 			if t != null:
-				t.play_victory_ripple(float(gx + gy) * 0.045)
+				t.play_victory_ripple(float(gx + gy) * 0.045, grid_to_world(Vector2i(gx, gy)))
 
 	await get_tree().create_timer(0.55 + float(grid_size) * 0.08).timeout
 	if is_inside_tree() and my_gen == _load_gen:
@@ -808,7 +834,7 @@ func execute_auto_slide_step(tile_pos: Vector2i, slide_duration: float, pitch_sc
 func finish_auto_solve_victory() -> void:
 	if _check_solved():
 		input_enabled = false
-		_trigger_victory()
+		_trigger_victory(0.04)
 
 
 func show_smart_hint() -> bool:

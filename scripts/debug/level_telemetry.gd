@@ -10,7 +10,7 @@ const DEFAULT_LOG_PATH: String = "user://level_telemetry.jsonl"
 const TEST_LOG_PATH: String = "user://test_telemetry.jsonl"
 const MAX_LOG_BYTES: int = 262144  # 256 KB rolling cap on mobile storage
 
-static var enabled: bool = true
+static var enabled: bool = OS.is_debug_build()
 
 
 static func resolve_log_path(is_test_save: bool = false) -> String:
@@ -29,7 +29,6 @@ static func log_event(
 	if not enabled or event_name.is_empty():
 		return
 	var target_path := log_path if not log_path.is_empty() else DEFAULT_LOG_PATH
-	_rotate_if_oversized(target_path)
 
 	var payload: Dictionary = {
 		"ts": Time.get_unix_time_from_system(),
@@ -47,6 +46,12 @@ static func log_event(
 		file = FileAccess.open(target_path, FileAccess.WRITE)
 	if file == null:
 		return
+	if file.get_length() >= MAX_LOG_BYTES:
+		file.close()
+		_rotate_if_oversized(target_path)
+		file = FileAccess.open(target_path, FileAccess.READ_WRITE)
+		if file == null:
+			return
 	file.seek_end()
 	file.store_line(JSON.stringify(payload))
 	file.close()

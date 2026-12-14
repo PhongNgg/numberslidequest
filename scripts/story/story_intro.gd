@@ -18,6 +18,8 @@ const STORY_LINE_KEYS: Array[String] = [
 
 var _line_idx: int = 0
 var _type_tween: Tween
+var _koro_float_tween: Tween
+var _hint_fade_tween: Tween
 var _is_typing: bool = false
 var _last_visible_chars: int = 0
 
@@ -29,15 +31,11 @@ func _ready() -> void:
 	GameState.progress["seen_intro"] = true
 	GameState.save_game()
 	AudioManager.play_bgm("space")
-	# Gentle Ken Burns motion on background
+	# Gentle Ken Burns motion on background (centered pivot)
+	bg_rect.pivot_offset = bg_rect.size * 0.5
 	var bg_tw := create_tween().set_loops()
-	bg_tw.tween_property(bg_rect, "scale", Vector2(1.06, 1.06), 7.0).set_trans(Tween.TRANS_SINE)
-	bg_tw.tween_property(bg_rect, "scale", Vector2(1.0, 1.0), 7.0).set_trans(Tween.TRANS_SINE)
-
-	# Koro gentle breathing float
-	var k_tw := create_tween().set_loops()
-	k_tw.tween_property(koro_rect, "position:y", koro_rect.position.y - 14.0, 1.4).set_trans(Tween.TRANS_SINE)
-	k_tw.tween_property(koro_rect, "position:y", koro_rect.position.y, 1.4).set_trans(Tween.TRANS_SINE)
+	bg_tw.tween_property(bg_rect, "scale", Vector2(1.06, 1.06), 7.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bg_tw.tween_property(bg_rect, "scale", Vector2(1.0, 1.0), 7.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 	_apply_safe_area()
 	get_viewport().size_changed.connect(_apply_safe_area)
@@ -52,6 +50,8 @@ func _notification(what: int) -> void:
 
 
 func _play_line(idx: int) -> void:
+	if _hint_fade_tween != null and _hint_fade_tween.is_running():
+		_hint_fade_tween.kill()
 	_line_idx = idx
 	story_label.text = tr(STORY_LINE_KEYS[idx])
 	story_label.visible_ratio = 0.0
@@ -69,7 +69,12 @@ func _play_line(idx: int) -> void:
 	_type_tween.finished.connect(func():
 		_is_typing = false
 		set_process(false)
+		continue_hint.modulate.a = 0.0
 		continue_hint.visible = true
+		if _hint_fade_tween != null and _hint_fade_tween.is_running():
+			_hint_fade_tween.kill()
+		_hint_fade_tween = create_tween()
+		_hint_fade_tween.tween_property(continue_hint, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	)
 
 
@@ -82,17 +87,28 @@ func _process(_delta: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed):
+	# Project has emulate_touch_from_mouse=true; only handle InputEventScreenTouch when enabled to prevent double-advance on tap/click
+	if event is InputEventScreenTouch and event.pressed:
+		accept_event()
+		_advance()
+	elif not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false)) \
+			and event is InputEventMouseButton \
+			and event.button_index == MOUSE_BUTTON_LEFT \
+			and event.pressed:
+		accept_event()
 		_advance()
 
 
 func _advance() -> void:
+	if _hint_fade_tween != null and _hint_fade_tween.is_running():
+		_hint_fade_tween.kill()
 	if _is_typing:
 		if _type_tween and _type_tween.is_running():
 			_type_tween.kill()
 		story_label.visible_ratio = 1.0
 		_is_typing = false
 		set_process(false)
+		continue_hint.modulate.a = 1.0
 		continue_hint.visible = true
 		return
 
@@ -117,6 +133,7 @@ func _apply_safe_area() -> void:
 	if vp == null:
 		return
 	var vp_size := vp.get_visible_rect().size
+	bg_rect.pivot_offset = vp_size * 0.5
 	var safe := DisplayServer.get_display_safe_area()
 	var win_size := DisplayServer.window_get_size()
 	if win_size.y > 0:
@@ -132,12 +149,27 @@ func _apply_safe_area() -> void:
 		story_ribbon.offset_right = ribbon_half_w
 		dialogue_panel.offset_left = side_pad
 		dialogue_panel.offset_right = -side_pad
-		dialogue_panel.offset_bottom = -(132.0 + bottom_inset)
-		dialogue_panel.offset_top = -(542.0 + bottom_inset)
+		dialogue_panel.offset_bottom = -(140.0 + bottom_inset)
+		dialogue_panel.offset_top = -(550.0 + bottom_inset)
 		skip_btn.offset_right = -side_pad
 		skip_btn.offset_left = -(side_pad + 300.0)
-		skip_btn.offset_bottom = -(40.0 + bottom_inset)
-		skip_btn.offset_top = -(114.0 + bottom_inset)
+		skip_btn.offset_bottom = -(36.0 + bottom_inset)
+		skip_btn.offset_top = -(124.0 + bottom_inset)
+
+		# Anchor Koro cleanly behind DialoguePanel across all phone/tablet aspect ratios (9:16, 20:9, 21:9, 4:3)
+		var dlg_top_y := vp_size.y - (550.0 + bottom_inset)
+		var koro_h := 680.0
+		var koro_bottom_y := dlg_top_y + 82.0
+		var koro_top_y := maxf(top_pad + 190.0, koro_bottom_y - koro_h)
+		koro_rect.anchor_top = 0.0
+		koro_rect.anchor_bottom = 0.0
+		koro_rect.offset_top = koro_top_y
+		koro_rect.offset_bottom = koro_top_y + koro_h
+		if _koro_float_tween != null and _koro_float_tween.is_running():
+			_koro_float_tween.kill()
+		_koro_float_tween = create_tween().set_loops()
+		_koro_float_tween.tween_property(koro_rect, "position:y", koro_top_y - 14.0, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_koro_float_tween.tween_property(koro_rect, "position:y", koro_top_y, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	ResponsiveUI.apply_adaptive_text_rules(self, get_viewport())
 	ResponsiveUI.fit_label_in_ribbon(
 		story_ribbon,

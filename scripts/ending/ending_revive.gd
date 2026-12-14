@@ -69,7 +69,7 @@ func _run_revive_sequence() -> void:
 	intro_tw.tween_property(seed_rect, "scale", Vector2(1.26, 1.26), 1.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if bg_frozen != null:
 		intro_tw.tween_property(bg_frozen, "scale", Vector2(1.01, 1.01), 1.9).set_trans(Tween.TRANS_SINE)
-	await intro_tw.finished
+	await get_tree().create_timer(1.9).timeout
 	if not is_inside_tree():
 		return
 
@@ -114,9 +114,14 @@ func _run_revive_sequence() -> void:
 			AudioManager.play_sfx("star", 1.32, -1.0)
 	)
 
-	await wipe_tw.finished
+	await get_tree().create_timer(BG_WIPE_DURATION_S).timeout
 	if not is_inside_tree():
 		return
+	if bg_frozen != null:
+		bg_frozen.visible = false
+	if bg_revived != null:
+		bg_revived.material = null
+	_bg_wipe_mat = null
 	if seed_rect != null:
 		seed_rect.visible = false
 
@@ -125,10 +130,17 @@ func _run_revive_sequence() -> void:
 	epilogue_label.visible_ratio = 0.0
 	var tw3 := create_tween()
 	tw3.tween_property(epilogue_label, "visible_ratio", 1.0, 2.0)
-	await tw3.finished
+	await get_tree().create_timer(2.0).timeout
 	if not is_inside_tree():
 		return
 	finish_btn.visible = true
+	var btn_sz := finish_btn.size if finish_btn.size.x > 0.0 else finish_btn.get_combined_minimum_size()
+	finish_btn.pivot_offset = btn_sz * 0.5
+	finish_btn.scale = Vector2(0.86, 0.86)
+	finish_btn.modulate.a = 0.0
+	var btn_tw := create_tween().set_parallel(true)
+	btn_tw.tween_property(finish_btn, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	btn_tw.tween_property(finish_btn, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _on_finish_btn_pressed() -> void:
@@ -138,14 +150,12 @@ func _on_finish_btn_pressed() -> void:
 func _apply_safe_area() -> void:
 	var vp_size := get_viewport().get_visible_rect().size
 	var aspect := vp_size.x / maxf(1.0, vp_size.y)
+	if bg_frozen != null:
+		bg_frozen.pivot_offset = vp_size * 0.5
+	if bg_revived != null:
+		bg_revived.pivot_offset = vp_size * 0.5
 	if _bg_wipe_mat != null:
 		_bg_wipe_mat.set_shader_parameter("aspect_ratio", aspect)
-		if seed_rect != null and vp_size.x > 10.0 and vp_size.y > 10.0:
-			var seed_center := seed_rect.get_global_rect().get_center()
-			_bg_wipe_mat.set_shader_parameter("origin", Vector2(
-				clampf(seed_center.x / vp_size.x, 0.1, 0.9),
-				clampf(seed_center.y / vp_size.y, 0.1, 0.9)
-			))
 	var tan_half_v := tan(deg_to_rad(camera.fov * 0.5))
 	# Keep reviving 3D planet + orbiting orbs (radius ~2.6) fully inside viewport on all ratios
 	var dist_z := maxf(9.2, (2.65 / 0.86) / maxf(0.05, tan_half_v * aspect))
@@ -170,6 +180,34 @@ func _apply_safe_area() -> void:
 		banner_panel.offset_right = -side_pad
 		banner_panel.offset_bottom = -(64.0 + bottom_inset)
 		banner_panel.offset_top = -(340.0 + bottom_inset)
+
+		# Position Koro directly above BannerPanel and SeedOrb centered in the upper stage across all aspect ratios
+		var banner_top_y := vp_size.y - (340.0 + bottom_inset)
+		var ribbon_bottom_y := top_pad + 216.0
+		var koro_h := 560.0
+		var koro_top_y := maxf(ribbon_bottom_y + 220.0, banner_top_y - koro_h + 30.0)
+		koro_rect.anchor_top = 0.0
+		koro_rect.anchor_bottom = 0.0
+		koro_rect.offset_top = koro_top_y
+		koro_rect.offset_bottom = koro_top_y + koro_h
+
+		var seed_h := 240.0
+		var seed_center_y := lerpf(ribbon_bottom_y, koro_top_y, 0.52)
+		seed_rect.anchor_top = 0.0
+		seed_rect.anchor_bottom = 0.0
+		seed_rect.offset_top = seed_center_y - seed_h * 0.5
+		seed_rect.offset_bottom = seed_center_y + seed_h * 0.5
+		if _bg_wipe_mat != null and vp_size.x > 10.0 and vp_size.y > 10.0:
+			_bg_wipe_mat.set_shader_parameter("origin", Vector2(
+				0.5,
+				clampf(seed_center_y / vp_size.y, 0.1, 0.9)
+			))
+	elif _bg_wipe_mat != null and seed_rect != null and vp_size.x > 10.0 and vp_size.y > 10.0:
+		var seed_center := seed_rect.get_global_rect().get_center()
+		_bg_wipe_mat.set_shader_parameter("origin", Vector2(
+			clampf(seed_center.x / vp_size.x, 0.1, 0.9),
+			clampf(seed_center.y / vp_size.y, 0.1, 0.9)
+		))
 	ResponsiveUI.apply_adaptive_text_rules($UI, get_viewport())
 	ResponsiveUI.fit_label_in_ribbon(
 		ending_ribbon,

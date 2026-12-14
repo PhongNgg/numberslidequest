@@ -23,6 +23,15 @@ const AD_TIMEOUT_SEC: float = 45.0
 var _ad_in_progress: bool = false
 var _ad_gen: int = 0
 var _active_reward_kind: AdRewardKind = AdRewardKind.HINTS
+var _timeout_timer: Timer
+
+
+func _ready() -> void:
+	_timeout_timer = Timer.new()
+	_timeout_timer.one_shot = true
+	_timeout_timer.wait_time = AD_TIMEOUT_SEC
+	_timeout_timer.timeout.connect(_on_ad_timeout)
+	add_child(_timeout_timer)
 
 
 func request_rewarded_hints() -> void:
@@ -46,13 +55,13 @@ func _start_rewarded_ad(kind: AdRewardKind) -> void:
 	var my_gen := _ad_gen
 	# Pause game audio while fullscreen ad plays (Android audio focus safety)
 	AudioManager.set_ad_audio_paused(true)
-	_watch_ad_timeout(my_gen)
+	if _timeout_timer != null:
+		_timeout_timer.start(AD_TIMEOUT_SEC)
 	_simulate_rewarded_ad(my_gen)
 
 
-func _watch_ad_timeout(gen: int) -> void:
-	await get_tree().create_timer(AD_TIMEOUT_SEC).timeout
-	if not is_inside_tree() or not _ad_in_progress or gen != _ad_gen:
+func _on_ad_timeout() -> void:
+	if not is_inside_tree() or not _ad_in_progress:
 		return
 	on_sdk_ad_failed("timeout")
 
@@ -81,6 +90,8 @@ func _finish_ad(granted: bool, fail_reason: String = "") -> void:
 	if not _ad_in_progress:
 		return
 	_ad_in_progress = false
+	if _timeout_timer != null:
+		_timeout_timer.stop()
 	AudioManager.set_ad_audio_paused(false)
 	if granted:
 		if _active_reward_kind == AdRewardKind.REVIVE_MOVES:

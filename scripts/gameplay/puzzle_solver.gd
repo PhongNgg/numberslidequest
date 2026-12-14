@@ -127,19 +127,21 @@ static func _astar_solve(
 		return []
 
 	# Node storage in parallel arrays to keep allocations lean
-	var node_boards: Array[PackedInt32Array] = [start_board]
+	var start_key := _state_key(start_board, start_mask)
+	var node_boards: Array[PackedInt32Array] = [start_board.duplicate()]
 	var node_empties: Array[Vector2i] = [start_empty]
 	var node_masks: PackedInt32Array = PackedInt32Array([start_mask])
 	var node_g: PackedInt32Array = PackedInt32Array([0])
 	var node_parents: PackedInt32Array = PackedInt32Array([-1])
 	var node_moves: Array[Vector2i] = [Vector2i(-1, -1)]
+	var node_keys: PackedStringArray = PackedStringArray([start_key])
 
 	# Binary min-heap of [f_score, h_score, node_id]
 	var heap: Array = []
 	_heap_push(heap, [int(round(start_h * weight)), start_h, 0])
 
 	var visited: Dictionary = {}
-	visited[_state_key(start_board, start_mask)] = 0
+	visited[start_key] = 0
 
 	var expansions := 0
 	var num_locks := lock_vals.size()
@@ -148,13 +150,12 @@ static func _astar_solve(
 		var top: Array = _heap_pop(heap)
 		var nid: int = top[2]
 		var g: int = node_g[nid]
+		if int(visited.get(node_keys[nid], 999999)) < g:
+			continue
+
 		var b: PackedInt32Array = node_boards[nid]
 		var epos: Vector2i = node_empties[nid]
 		var mask: int = node_masks[nid]
-
-		var ckey := _state_key(b, mask)
-		if int(visited.get(ckey, 999999)) < g:
-			continue
 
 		expansions += 1
 		var eidx := epos.y * size + epos.x
@@ -174,21 +175,26 @@ static func _astar_solve(
 				if (ax == 1 and d.y != 0) or (ax == 2 and d.x != 0):
 					continue
 
-			var nb := b.duplicate()
-			nb[eidx] = val
-			nb[nidx] = 0
+			b[eidx] = val
+			b[nidx] = 0
 
 			var nmask := mask
 			if nmask != 0:
 				for k in range(num_locks):
-					if (nmask & (1 << k)) != 0 and _is_lock_req_met(nb, size, lock_vals[k]):
+					if (nmask & (1 << k)) != 0 and _is_lock_req_met(b, size, lock_vals[k]):
 						nmask &= ~(1 << k)
 
 			var ng := g + 1
-			var nkey := _state_key(nb, nmask)
+			var nkey := _state_key(b, nmask)
 			if visited.has(nkey) and int(visited[nkey]) <= ng:
+				b[eidx] = 0
+				b[nidx] = val
 				continue
 			visited[nkey] = ng
+
+			var nb := b.duplicate()
+			b[eidx] = 0
+			b[nidx] = val
 
 			var nh := _heuristic_full(nb, size)
 			var child_id := node_boards.size()
@@ -198,6 +204,7 @@ static func _astar_solve(
 			node_g.append(ng)
 			node_parents.append(nid)
 			node_moves.append(np)
+			node_keys.append(nkey)
 
 			if nh == 0:
 				return _reconstruct_path(node_parents, node_moves, child_id)
@@ -365,18 +372,20 @@ static func _subgoal_astar(
 
 	var start_h := _heuristic_full(start_board, size) if require_full_solved else _heuristic_subgoal(start_board, size, start_empty, target_vals)
 
-	var node_boards: Array[PackedInt32Array] = [start_board]
+	var start_key := _state_key(start_board, start_mask)
+	var node_boards: Array[PackedInt32Array] = [start_board.duplicate()]
 	var node_empties: Array[Vector2i] = [start_empty]
 	var node_masks: PackedInt32Array = PackedInt32Array([start_mask])
 	var node_g: PackedInt32Array = PackedInt32Array([0])
 	var node_parents: PackedInt32Array = PackedInt32Array([-1])
 	var node_moves: Array[Vector2i] = [Vector2i(-1, -1)]
+	var node_keys: PackedStringArray = PackedStringArray([start_key])
 
 	var heap: Array = []
 	_heap_push(heap, [int(round(start_h * weight)), start_h, 0])
 
 	var visited: Dictionary = {}
-	visited[_state_key(start_board, start_mask)] = 0
+	visited[start_key] = 0
 	var expansions := 0
 	var num_locks := lock_vals.size()
 
@@ -384,12 +393,12 @@ static func _subgoal_astar(
 		var top: Array = _heap_pop(heap)
 		var nid: int = top[2]
 		var g: int = node_g[nid]
+		if int(visited.get(node_keys[nid], 999999)) < g:
+			continue
+
 		var b: PackedInt32Array = node_boards[nid]
 		var epos: Vector2i = node_empties[nid]
 		var mask: int = node_masks[nid]
-
-		if int(visited.get(_state_key(b, mask), 999999)) < g:
-			continue
 
 		expansions += 1
 		var eidx := epos.y * size + epos.x
@@ -411,21 +420,26 @@ static func _subgoal_astar(
 				if (ax == 1 and d.y != 0) or (ax == 2 and d.x != 0):
 					continue
 
-			var nb := b.duplicate()
-			nb[eidx] = val
-			nb[nidx] = 0
+			b[eidx] = val
+			b[nidx] = 0
 
 			var nmask := mask
 			if nmask != 0:
 				for k in range(num_locks):
-					if (nmask & (1 << k)) != 0 and _is_lock_req_met(nb, size, lock_vals[k]):
+					if (nmask & (1 << k)) != 0 and _is_lock_req_met(b, size, lock_vals[k]):
 						nmask &= ~(1 << k)
 
 			var ng := g + 1
-			var nkey := _state_key(nb, nmask)
+			var nkey := _state_key(b, nmask)
 			if visited.has(nkey) and int(visited[nkey]) <= ng:
+				b[eidx] = 0
+				b[nidx] = val
 				continue
 			visited[nkey] = ng
+
+			var nb := b.duplicate()
+			b[eidx] = 0
+			b[nidx] = val
 
 			var done := _is_solved(nb) if require_full_solved else _targets_satisfied(nb, target_vals)
 			var child_id := node_boards.size()
@@ -435,6 +449,7 @@ static func _subgoal_astar(
 			node_g.append(ng)
 			node_parents.append(nid)
 			node_moves.append(np)
+			node_keys.append(nkey)
 
 			if done:
 				return _reconstruct_path(node_parents, node_moves, child_id)
@@ -767,9 +782,12 @@ static func _parse_step(raw_step: Variant, size: int) -> Vector2i:
 
 
 static func _state_key(b: PackedInt32Array, mask: int) -> String:
-	var out := ""
-	for i in range(b.size()):
-		out += char(b[i] + 49) # -1 -> 48 ('0'), 0 -> 49 ('1'), 1..25 -> 50..74
+	var n := b.size()
+	var buf := PackedByteArray()
+	buf.resize(n)
+	for i in range(n):
+		buf[i] = b[i] + 49 # -1 -> 48 ('0'), 0 -> 49 ('1'), 1..25 -> 50..74
+	var out := buf.get_string_from_ascii()
 	if mask != 0:
 		out += "|" + str(mask)
 	return out

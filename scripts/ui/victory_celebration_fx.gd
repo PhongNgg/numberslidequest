@@ -84,7 +84,25 @@ var _orb_radius_scale: float = 1.0
 var _orb_angle_accum: float = 0.0
 var _orb_orbit_alpha: float = 0.0
 
-var _particles: Array[Dictionary] = []
+const MAX_PARTICLES: int = 140
+
+var _p_pos := PackedVector2Array()
+var _p_vel := PackedVector2Array()
+var _p_gravity := PackedFloat32Array()
+var _p_drag := PackedFloat32Array()
+var _p_size := PackedFloat32Array()
+var _p_rot := PackedFloat32Array()
+var _p_vrot := PackedFloat32Array()
+var _p_t := PackedFloat32Array()
+var _p_life := PackedFloat32Array()
+var _p_color := PackedColorArray()
+var _p_kind := PackedInt32Array()
+var _p_count: int = 0
+
+var _tri_pts := PackedVector2Array()
+var _tri_cols := PackedColorArray()
+var _tri_indices := PackedInt32Array()
+
 var _rings: Array[Dictionary] = []
 var _hero_tweens: Array[Tween] = []
 var _rng := RandomNumberGenerator.new()
@@ -97,17 +115,11 @@ func _ready() -> void:
 	_rng.randomize()
 
 	_koro_tex = load(KORO_CHEER_PATH) as Texture2D if ResourceLoader.exists(KORO_CHEER_PATH) else null
-	_koro_receive_key_tex = load(KORO_RECEIVE_KEY_PATH) as Texture2D if ResourceLoader.exists(KORO_RECEIVE_KEY_PATH) else _koro_tex
-	_koro_seed_of_life_tex = load(KORO_SEED_OF_LIFE_PATH) as Texture2D if ResourceLoader.exists(KORO_SEED_OF_LIFE_PATH) else null
 	_key_tex = load(KEY_ICON_PATH) as Texture2D if ResourceLoader.exists(KEY_ICON_PATH) else null
-	_seed_tex = load(SEED_ICON_PATH) as Texture2D if ResourceLoader.exists(SEED_ICON_PATH) else null
 	_hint_tex = load(HINT_ICON_PATH) as Texture2D if ResourceLoader.exists(HINT_ICON_PATH) else null
 	_energy_tex = load(ENERGY_ICON_PATH) as Texture2D if ResourceLoader.exists(ENERGY_ICON_PATH) else null
 	_auto_solve_tex = load(AUTO_SOLVE_ICON_PATH) as Texture2D if ResourceLoader.exists(AUTO_SOLVE_ICON_PATH) else null
 	_five_planet_texs.clear()
-	for p_path in FIVE_PLANET_PATHS:
-		var p_tex := load(p_path) as Texture2D if ResourceLoader.exists(p_path) else null
-		_five_planet_texs.append(p_tex)
 
 	_hero_layer = Control.new()
 	_hero_layer.name = "HeroShowcase"
@@ -124,8 +136,6 @@ func _ready() -> void:
 	_orbit_planet_rects.clear()
 	for i in range(FIVE_PLANET_PATHS.size()):
 		var op := _make_sprite_rect("OrbitPlanet_%d" % i, Vector2(160.0, 160.0))
-		if i < _five_planet_texs.size():
-			op.texture = _five_planet_texs[i]
 		_hero_layer.add_child(op)
 		_orbit_planet_rects.append(op)
 
@@ -226,9 +236,9 @@ func play_level_clear_jump(start_screen_pos: Vector2, start_scale: float, accent
 		var final_pos := _hero_center - koro_pivot
 		var bob := create_tween().set_loops()
 		bob.tween_property(_koro_rect, "position:y", final_pos.y - 16.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		bob.parallel().tween_property(_koro_rect, "rotation_degrees", 4.5, 0.42).set_trans(Tween.TRANS_SINE)
+		bob.parallel().tween_property(_koro_rect, "rotation_degrees", 4.5, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		bob.tween_property(_koro_rect, "position:y", final_pos.y + 4.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		bob.parallel().tween_property(_koro_rect, "rotation_degrees", -4.5, 0.42).set_trans(Tween.TRANS_SINE)
+		bob.parallel().tween_property(_koro_rect, "rotation_degrees", -4.5, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_hero_tweens.append(bob)
 	)
 
@@ -256,7 +266,7 @@ func play_level_clear(card_node: Control, accent: Color) -> void:
 	var pop_tw := create_tween().set_parallel(true)
 	pop_tw.tween_property(_koro_rect, "position", final_pos, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	pop_tw.tween_property(_koro_rect, "scale", Vector2.ONE, 0.44).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	pop_tw.tween_property(_koro_rect, "modulate:a", 1.0, 0.20)
+	pop_tw.tween_property(_koro_rect, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_hero_tweens.append(pop_tw)
 
 	pop_tw.finished.connect(func():
@@ -264,9 +274,9 @@ func play_level_clear(card_node: Control, accent: Color) -> void:
 			return
 		var bob := create_tween().set_loops()
 		bob.tween_property(_koro_rect, "position:y", final_pos.y - 14.0, 0.52).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		bob.parallel().tween_property(_koro_rect, "rotation_degrees", 4.5, 0.52).set_trans(Tween.TRANS_SINE)
+		bob.parallel().tween_property(_koro_rect, "rotation_degrees", 4.5, 0.52).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		bob.tween_property(_koro_rect, "position:y", final_pos.y + 4.0, 0.52).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		bob.parallel().tween_property(_koro_rect, "rotation_degrees", -4.5, 0.52).set_trans(Tween.TRANS_SINE)
+		bob.parallel().tween_property(_koro_rect, "rotation_degrees", -4.5, 0.52).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_hero_tweens.append(bob)
 	)
 
@@ -277,10 +287,41 @@ func play_level_clear(card_node: Control, accent: Color) -> void:
 	_spawn_confetti_burst(_hero_center + Vector2(190.0, -40.0), 14, 360.0, 0.88)
 
 
+func _ensure_koro_receive_key_tex() -> Texture2D:
+	if _koro_receive_key_tex == null:
+		_koro_receive_key_tex = load(KORO_RECEIVE_KEY_PATH) as Texture2D if ResourceLoader.exists(KORO_RECEIVE_KEY_PATH) else _koro_tex
+	return _koro_receive_key_tex
+
+
+func _ensure_koro_seed_of_life_tex() -> Texture2D:
+	if _koro_seed_of_life_tex == null:
+		_koro_seed_of_life_tex = load(KORO_SEED_OF_LIFE_PATH) as Texture2D if ResourceLoader.exists(KORO_SEED_OF_LIFE_PATH) else null
+	return _koro_seed_of_life_tex
+
+
+func _ensure_seed_tex() -> Texture2D:
+	if _seed_tex == null:
+		_seed_tex = load(SEED_ICON_PATH) as Texture2D if ResourceLoader.exists(SEED_ICON_PATH) else null
+	return _seed_tex
+
+
+func _ensure_five_planet_texs() -> void:
+	if not _five_planet_texs.is_empty():
+		return
+	for p_path in FIVE_PLANET_PATHS:
+		var p_tex := load(p_path) as Texture2D if ResourceLoader.exists(p_path) else null
+		_five_planet_texs.append(p_tex)
+
+
 func play_planet_clear(card_node: Control, planet_tex: Texture2D, accent: Color, is_ending: bool = false, reward_items: Array[Dictionary] = [], on_reward_arrived: Callable = Callable()) -> void:
 	_prepare_common(card_node, accent, true, is_ending)
 	_ray_strength = 1.0
 
+	if is_ending:
+		_ensure_koro_seed_of_life_tex()
+		_ensure_seed_tex()
+	else:
+		_ensure_koro_receive_key_tex()
 	var use_combined_hero := (_koro_seed_of_life_tex != null) if is_ending else (_koro_receive_key_tex != null)
 	var vp_w := maxf(get_viewport_rect().size.x, 720.0)
 
@@ -411,10 +452,17 @@ func play_seed_of_life_climax(
 	_koro_rect.visible = false
 	_key_rect.visible = false
 
+	# Lazy-load ending climax textures only when needed
+	_ensure_five_planet_texs()
+	_ensure_seed_tex()
+	_ensure_koro_seed_of_life_tex()
+
 	# Prepare the 5 actual Wu Xing planet sprites for slow cosmic orbit
 	var orbit_planet_sz := minf(164.0, vp_w * 0.155)
 	for i in range(_orbit_planet_rects.size()):
 		var op := _orbit_planet_rects[i]
+		if i < _five_planet_texs.size():
+			op.texture = _five_planet_texs[i]
 		op.size = Vector2(orbit_planet_sz, orbit_planet_sz)
 		op.pivot_offset = op.size * 0.5
 		op.scale = Vector2(0.76, 0.76)
@@ -657,7 +705,7 @@ func spawn_koro_reward_burst(reward_items: Array[Dictionary], origin_pos: Vector
 			0.0, 1.0, REWARD_BURST_POP_DUR_S
 		).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.parallel().tween_property(badge, "scale", Vector2(1.16, 1.16), REWARD_BURST_POP_DUR_S * 0.70).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(badge, "modulate:a", 1.0, REWARD_BURST_POP_DUR_S * 0.35)
+		tw.parallel().tween_property(badge, "modulate:a", 1.0, REWARD_BURST_POP_DUR_S * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 		# Settle bounce & hold so player clearly sees "+N"
 		tw.tween_property(badge, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -678,7 +726,7 @@ func spawn_koro_reward_burst(reward_items: Array[Dictionary], origin_pos: Vector
 			0.0, 1.0, REWARD_BURST_FLY_DUR_S
 		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.parallel().tween_property(badge, "scale", Vector2(0.56, 0.56), REWARD_BURST_FLY_DUR_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.parallel().tween_property(badge, "modulate:a", 0.15, REWARD_BURST_FLY_DUR_S * 0.35).set_delay(REWARD_BURST_FLY_DUR_S * 0.65)
+		tw.parallel().tween_property(badge, "modulate:a", 0.15, REWARD_BURST_FLY_DUR_S * 0.35).set_delay(REWARD_BURST_FLY_DUR_S * 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 		tw.tween_callback(func():
 			if is_instance_valid(badge):
@@ -787,16 +835,24 @@ func stop_and_hide() -> void:
 	visible = false
 	_clear_tweens()
 	_clear_reward_fx()
-	_particles.clear()
+	_clear_particles()
 	_rings.clear()
 	if _flash_rect != null:
 		_flash_rect.visible = false
 		_flash_rect.color.a = 0.0
 	_planet_rect.visible = false
+	_planet_rect.texture = null
 	_key_rect.visible = false
+	_key_rect.texture = _key_tex
 	_koro_rect.visible = false
+	_koro_rect.texture = _koro_tex
 	for op in _orbit_planet_rects:
 		op.visible = false
+		op.texture = null
+	_five_planet_texs.clear()
+	_koro_seed_of_life_tex = null
+	_koro_receive_key_tex = null
+	_seed_tex = null
 	set_process(false)
 	queue_redraw()
 
@@ -813,7 +869,7 @@ func sync_to_card(card_node: Control) -> void:
 func _prepare_common(card_node: Control, accent: Color, planet_mode: bool, ending_mode: bool) -> void:
 	_clear_tweens()
 	_clear_reward_fx()
-	_particles.clear()
+	_clear_particles()
 	_rings.clear()
 
 	_target_card = card_node
@@ -896,7 +952,57 @@ func _spawn_ring(origin: Vector2, r_start: float, r_end: float, col: Color, dur:
 	})
 
 
+func _clear_particles() -> void:
+	_p_count = 0
+	_p_pos.resize(0)
+	_p_vel.resize(0)
+	_p_gravity.resize(0)
+	_p_drag.resize(0)
+	_p_size.resize(0)
+	_p_rot.resize(0)
+	_p_vrot.resize(0)
+	_p_t.resize(0)
+	_p_life.resize(0)
+	_p_color.resize(0)
+	_p_kind.resize(0)
+
+
+func _resize_particle_arrays(n: int) -> void:
+	_p_pos.resize(n)
+	_p_vel.resize(n)
+	_p_gravity.resize(n)
+	_p_drag.resize(n)
+	_p_size.resize(n)
+	_p_rot.resize(n)
+	_p_vrot.resize(n)
+	_p_t.resize(n)
+	_p_life.resize(n)
+	_p_color.resize(n)
+	_p_kind.resize(n)
+
+
+func _swap_remove_particle(i: int) -> void:
+	var last := _p_count - 1
+	if i != last:
+		_p_pos[i] = _p_pos[last]
+		_p_vel[i] = _p_vel[last]
+		_p_gravity[i] = _p_gravity[last]
+		_p_drag[i] = _p_drag[last]
+		_p_size[i] = _p_size[last]
+		_p_rot[i] = _p_rot[last]
+		_p_vrot[i] = _p_vrot[last]
+		_p_t[i] = _p_t[last]
+		_p_life[i] = _p_life[last]
+		_p_color[i] = _p_color[last]
+		_p_kind[i] = _p_kind[last]
+	_p_count = last
+
+
 func _spawn_confetti_burst(origin: Vector2, count: int, speed_max: float, scale_mult: float) -> void:
+	var to_add := mini(count, MAX_PARTICLES - _p_count)
+	if to_add <= 0:
+		return
+
 	var palette: Array[Color] = [
 		_accent_color,
 		Color(1.0, 0.90, 0.42, 1.0),
@@ -907,24 +1013,27 @@ func _spawn_confetti_burst(origin: Vector2, count: int, speed_max: float, scale_
 	if _is_planet_mode:
 		palette.append(Color(1.0, 0.58, 0.24, 1.0))
 		palette.append(Color(0.54, 1.0, 0.64, 1.0))
+	var pal_size := palette.size()
 
-	for _i in range(count):
+	var start_idx := _p_count
+	_p_count += to_add
+	_resize_particle_arrays(_p_count)
+
+	for k in range(to_add):
+		var idx := start_idx + k
 		var angle := _rng.randf_range(-PI * 0.95, -PI * 0.05) if _rng.randf() < 0.72 else _rng.randf_range(0.0, TAU)
 		var spd := _rng.randf_range(speed_max * 0.30, speed_max)
-		var kind := _rng.randi_range(0, 2) # 0 = 4-point star, 1 = crystal diamond, 2 = confetti ribbon
-		_particles.append({
-			"pos": origin + Vector2(_rng.randf_range(-24.0, 24.0), _rng.randf_range(-16.0, 16.0)),
-			"vel": Vector2(cos(angle) * spd, sin(angle) * spd - _rng.randf_range(40.0, 140.0)),
-			"gravity": _rng.randf_range(340.0, 560.0),
-			"drag": _rng.randf_range(0.965, 0.985),
-			"size": _rng.randf_range(9.0, 20.0) * scale_mult,
-			"rot": _rng.randf_range(0.0, TAU),
-			"vrot": _rng.randf_range(-7.5, 7.5),
-			"t": 0.0,
-			"life": _rng.randf_range(1.15, 2.35),
-			"color": palette[_rng.randi() % palette.size()],
-			"kind": kind,
-		})
+		_p_pos[idx] = origin + Vector2(_rng.randf_range(-24.0, 24.0), _rng.randf_range(-16.0, 16.0))
+		_p_vel[idx] = Vector2(cos(angle) * spd, sin(angle) * spd - _rng.randf_range(40.0, 140.0))
+		_p_gravity[idx] = _rng.randf_range(340.0, 560.0)
+		_p_drag[idx] = _rng.randf_range(0.965, 0.985)
+		_p_size[idx] = _rng.randf_range(9.0, 20.0) * scale_mult
+		_p_rot[idx] = _rng.randf_range(0.0, TAU)
+		_p_vrot[idx] = _rng.randf_range(-7.5, 7.5)
+		_p_t[idx] = 0.0
+		_p_life[idx] = _rng.randf_range(1.15, 2.35)
+		_p_color[idx] = palette[_rng.randi() % pal_size]
+		_p_kind[idx] = _rng.randi_range(0, 2) # 0 = 4-point star, 1 = crystal diamond, 2 = confetti ribbon
 
 
 func _process(delta: float) -> void:
@@ -957,19 +1066,24 @@ func _process(delta: float) -> void:
 		if float(r["t"]) >= float(r["dur"]):
 			_rings.remove_at(i)
 
-	# Update particles
-	for i in range(_particles.size() - 1, -1, -1):
-		var p: Dictionary = _particles[i]
-		p["t"] = float(p["t"]) + delta
-		if float(p["t"]) >= float(p["life"]):
-			_particles.remove_at(i)
+	# Update particles (SoA + swap-remove, zero per-frame allocations)
+	var dt60 := delta * 60.0
+	var i := _p_count - 1
+	while i >= 0:
+		var nt := _p_t[i] + delta
+		if nt >= _p_life[i]:
+			_swap_remove_particle(i)
+			i -= 1
 			continue
-		var vel: Vector2 = p["vel"]
-		vel *= pow(float(p["drag"]), delta * 60.0)
-		vel.y += float(p["gravity"]) * delta
-		p["vel"] = vel
-		p["pos"] = Vector2(p["pos"]) + vel * delta
-		p["rot"] = float(p["rot"]) + float(p["vrot"]) * delta
+		_p_t[i] = nt
+		var vel := _p_vel[i] * pow(_p_drag[i], dt60)
+		vel.y += _p_gravity[i] * delta
+		_p_vel[i] = vel
+		_p_pos[i] += vel * delta
+		_p_rot[i] += _p_vrot[i] * delta
+		i -= 1
+	if _p_count != _p_pos.size():
+		_resize_particle_arrays(_p_count)
 
 	# Update overlay flash bloom above hero sprites
 	if _flash_rect != null:
@@ -999,16 +1113,31 @@ func _draw() -> void:
 	var half_wedge := (TAU / float(ray_count)) * 0.24
 
 	if _ray_strength > 0.01:
+		var v_need := ray_count * 4
+		var i_need := ray_count * 6
+		_tri_pts.resize(v_need)
+		_tri_cols.resize(v_need)
+		_tri_indices.resize(i_need)
+		var step_a := TAU / float(ray_count)
 		for i in range(ray_count):
-			var a := base_rot + float(i) * (TAU / float(ray_count))
-			var p0 := _hero_center + Vector2(cos(a - half_wedge), sin(a - half_wedge)) * ray_inner
-			var p1 := _hero_center + Vector2(cos(a + half_wedge), sin(a + half_wedge)) * ray_inner
-			var p2 := _hero_center + Vector2(cos(a + half_wedge * 1.45), sin(a + half_wedge * 1.45)) * ray_outer
-			var p3 := _hero_center + Vector2(cos(a - half_wedge * 1.45), sin(a - half_wedge * 1.45)) * ray_outer
-			draw_polygon(
-				PackedVector2Array([p0, p1, p2, p3]),
-				PackedColorArray([ray_col, ray_col, ray_tip, ray_tip])
-			)
+			var a := base_rot + float(i) * step_a
+			var v0 := i * 4
+			var idx0 := i * 6
+			_tri_pts[v0] = _hero_center + Vector2(cos(a - half_wedge), sin(a - half_wedge)) * ray_inner
+			_tri_pts[v0 + 1] = _hero_center + Vector2(cos(a + half_wedge), sin(a + half_wedge)) * ray_inner
+			_tri_pts[v0 + 2] = _hero_center + Vector2(cos(a + half_wedge * 1.45), sin(a + half_wedge * 1.45)) * ray_outer
+			_tri_pts[v0 + 3] = _hero_center + Vector2(cos(a - half_wedge * 1.45), sin(a - half_wedge * 1.45)) * ray_outer
+			_tri_cols[v0] = ray_col
+			_tri_cols[v0 + 1] = ray_col
+			_tri_cols[v0 + 2] = ray_tip
+			_tri_cols[v0 + 3] = ray_tip
+			_tri_indices[idx0] = v0
+			_tri_indices[idx0 + 1] = v0 + 1
+			_tri_indices[idx0 + 2] = v0 + 2
+			_tri_indices[idx0 + 3] = v0
+			_tri_indices[idx0 + 4] = v0 + 2
+			_tri_indices[idx0 + 5] = v0 + 3
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _tri_indices, _tri_pts, _tri_cols)
 
 		# Soft radiant halo disk
 		var halo_r := (190.0 + _ray_strength * 44.0) if _is_seed_climax else (142.0 if _is_ending_mode else (124.0 if _is_planet_mode else 96.0))
@@ -1036,61 +1165,92 @@ func _draw() -> void:
 		col.a = (1.0 - k) * 0.85
 		draw_arc(Vector2(r["pos"]), rad, 0.0, TAU, 48, col, maxf(1.5, float(r["width"]) * (1.0 - k * 0.6)), true)
 
-	# 3. Confetti, crystal shards, and 4-point stars
-	for p in _particles:
-		var k := clampf(float(p["t"]) / maxf(0.001, float(p["life"])), 0.0, 1.0)
-		var alpha := 1.0 - smoothstep(0.65, 1.0, k)
-		var col: Color = p["color"]
-		col.a = alpha
-		var pos: Vector2 = p["pos"]
-		var sz: float = float(p["size"]) * (1.0 - k * 0.25)
-		var rot: float = float(p["rot"])
-		var kind: int = int(p["kind"])
+	# 3. Confetti, crystal shards, and 4-point stars (batched into 1 triangle array)
+	if _p_count > 0:
+		var total_v := 0
+		var total_idx := 0
+		for i in range(_p_count):
+			if _p_kind[i] == 0:
+				total_v += 9
+				total_idx += 24
+			else:
+				total_v += 4
+				total_idx += 6
+		_tri_pts.resize(total_v)
+		_tri_cols.resize(total_v)
+		_tri_indices.resize(total_idx)
 
-		if kind == 0:
-			_draw_four_point_star(pos, sz, rot, col)
-		elif kind == 1:
-			_draw_diamond(pos, sz * 0.85, rot, col)
-		else:
-			_draw_confetti_strip(pos, sz, rot, col, float(p["t"]))
+		var vc := 0
+		var ic := 0
+		for i in range(_p_count):
+			var pt := _p_t[i]
+			var k := clampf(pt / maxf(0.001, _p_life[i]), 0.0, 1.0)
+			var col := _p_color[i]
+			col.a = 1.0 - smoothstep(0.65, 1.0, k)
+			var pos := _p_pos[i]
+			var sz := _p_size[i] * (1.0 - k * 0.25)
+			var rot := _p_rot[i]
+			var kind := _p_kind[i]
 
-
-func _draw_four_point_star(center: Vector2, radius: float, rot: float, col: Color) -> void:
-	var pts := PackedVector2Array()
-	pts.resize(8)
-	var inner := radius * 0.30
-	for i in range(8):
-		var a := rot + float(i) * (PI * 0.25)
-		var r := radius if (i % 2 == 0) else inner
-		pts[i] = center + Vector2(cos(a) * r, sin(a) * r)
-	draw_colored_polygon(pts, col)
-
-
-func _draw_diamond(center: Vector2, radius: float, rot: float, col: Color) -> void:
-	var c := cos(rot)
-	var s := sin(rot)
-	var rx := radius * 0.55
-	var ry := radius
-	var pts := PackedVector2Array([
-		center + Vector2(-s * ry, c * ry),
-		center + Vector2(c * rx, s * rx),
-		center + Vector2(s * ry, -c * ry),
-		center + Vector2(-c * rx, -s * rx),
-	])
-	draw_colored_polygon(pts, col)
-
-
-func _draw_confetti_strip(center: Vector2, sz: float, rot: float, col: Color, t: float) -> void:
-	var flutter := 0.35 + 0.65 * absf(cos(t * 9.0 + rot))
-	var w := sz * 0.95
-	var h := sz * 0.42 * flutter
-	var c := cos(rot)
-	var s := sin(rot)
-	var hw := Vector2(c, s) * (w * 0.5)
-	var hh := Vector2(-s, c) * (h * 0.5)
-	draw_colored_polygon(PackedVector2Array([
-		center - hw - hh,
-		center + hw - hh,
-		center + hw + hh,
-		center - hw + hh,
-	]), col)
+			if kind == 0:
+				var inner := sz * 0.30
+				_tri_pts[vc] = pos
+				_tri_cols[vc] = col
+				var ring_v := vc + 1
+				for j in range(8):
+					var a := rot + float(j) * (PI * 0.25)
+					var rad := sz if (j % 2 == 0) else inner
+					_tri_pts[ring_v + j] = pos + Vector2(cos(a) * rad, sin(a) * rad)
+					_tri_cols[ring_v + j] = col
+					_tri_indices[ic] = vc
+					_tri_indices[ic + 1] = ring_v + j
+					_tri_indices[ic + 2] = ring_v + ((j + 1) & 7)
+					ic += 3
+				vc += 9
+			elif kind == 1:
+				var radius := sz * 0.85
+				var c := cos(rot)
+				var s := sin(rot)
+				var rx := radius * 0.55
+				var ry := radius
+				_tri_pts[vc] = pos + Vector2(-s * ry, c * ry)
+				_tri_pts[vc + 1] = pos + Vector2(c * rx, s * rx)
+				_tri_pts[vc + 2] = pos + Vector2(s * ry, -c * ry)
+				_tri_pts[vc + 3] = pos + Vector2(-c * rx, -s * rx)
+				_tri_cols[vc] = col
+				_tri_cols[vc + 1] = col
+				_tri_cols[vc + 2] = col
+				_tri_cols[vc + 3] = col
+				_tri_indices[ic] = vc
+				_tri_indices[ic + 1] = vc + 1
+				_tri_indices[ic + 2] = vc + 2
+				_tri_indices[ic + 3] = vc
+				_tri_indices[ic + 4] = vc + 2
+				_tri_indices[ic + 5] = vc + 3
+				vc += 4
+				ic += 6
+			else:
+				var flutter := 0.35 + 0.65 * absf(cos(pt * 9.0 + rot))
+				var w := sz * 0.95
+				var h := sz * 0.42 * flutter
+				var c := cos(rot)
+				var s := sin(rot)
+				var hw := Vector2(c, s) * (w * 0.5)
+				var hh := Vector2(-s, c) * (h * 0.5)
+				_tri_pts[vc] = pos - hw - hh
+				_tri_pts[vc + 1] = pos + hw - hh
+				_tri_pts[vc + 2] = pos + hw + hh
+				_tri_pts[vc + 3] = pos - hw + hh
+				_tri_cols[vc] = col
+				_tri_cols[vc + 1] = col
+				_tri_cols[vc + 2] = col
+				_tri_cols[vc + 3] = col
+				_tri_indices[ic] = vc
+				_tri_indices[ic + 1] = vc + 1
+				_tri_indices[ic + 2] = vc + 2
+				_tri_indices[ic + 3] = vc
+				_tri_indices[ic + 4] = vc + 2
+				_tri_indices[ic + 5] = vc + 3
+				vc += 4
+				ic += 6
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _tri_indices, _tri_pts, _tri_cols)

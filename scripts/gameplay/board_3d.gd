@@ -10,6 +10,7 @@ signal board_layout_changed()
 
 const BOARD_WORLD_SPAN: float = 6.1
 const FRAME_METRICS_DIR: String = "res://data/frame_metrics/"
+const MAX_UNDO_STACK_SIZE: int = 200
 
 var grid_size: int = 4
 var tile_size: float = 1.5
@@ -42,7 +43,9 @@ var _player_move_history: Array[Vector2i] = []
 var _initial_solution_path: Array = []
 var undo_charges: int = -1  # -1 = unlimited, 3 = limited on Fire/Gaia move-limit stages
 var _load_gen: int = 0
+var _frame_planet_id: String = ""
 var _target_beacon: MeshInstance3D = null
+var _target_beacon_mat: StandardMaterial3D = null
 var _target_beacon_tween: Tween = null
 
 
@@ -125,7 +128,8 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 		if not is_inside_tree() or my_gen != _load_gen:
 			return
 
-	_clear_board()
+	var need_frame_rebuild := (planet_id != _frame_planet_id) or (_frame_root.get_child_count() == 0)
+	_clear_board(need_frame_rebuild)
 
 	grid_size = int(level_data.get("size", 4))
 	tile_size = BOARD_WORLD_SPAN / float(grid_size)
@@ -149,16 +153,18 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 		locked_set[lv_int] = true
 	var heavy_axes: Dictionary = mods.get("heavy_axes", {})
 
-	_build_board_frame()
+	if need_frame_rebuild:
+		_build_board_frame()
+		_frame_planet_id = planet_id
 	board_layout_changed.emit()
 
 	var raw_board: Array = level_data.get("board", [])
 	_grid.resize(grid_size * grid_size)
 	var palette: Array = _planet_meta.get("tile_palette", [Color(0.8, 0.7, 0.4)])
 	var tile_tex_paths: Array = _planet_meta.get("tile_textures", [])
-	var locked_tex := _load_tex(str(_planet_meta.get("locked_texture", "res://assets/textures/01_kim/tile_kim_locked.webp")))
-	var obstacle_tex := _load_tex(str(_planet_meta.get("obstacle_texture", "res://assets/textures/02_moc/tile_moc_stump_obstacle.webp")))
-	var heavy_tex := _load_tex(str(_planet_meta.get("heavy_texture", "res://assets/textures/05_tho/tile_tho_heavy_rune.webp")))
+	var heavy_tex: Texture2D = null
+	if not heavy_axes.is_empty():
+		heavy_tex = _load_tex(str(_planet_meta.get("heavy_texture", "res://assets/textures/05_tho/tile_tho_heavy_rune.webp")))
 	var num_col: Color = _planet_meta.get("number_color", Color(1.0, 0.98, 0.90))
 	var num_outline: Color = _planet_meta.get("number_outline", Color(0.14, 0.08, 0.03, 0.98))
 	var accent: Color = _planet_meta.get("accent", Color(1, 0.9, 0.4))
@@ -186,8 +192,10 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 			var is_obs := (val == -1)
 			var is_lck := locked_set.has(val)
 			var chosen_tex: Texture2D = base_tex
-			if is_obs and base_tex == null and obstacle_tex != null:
-				chosen_tex = obstacle_tex
+			if is_obs and base_tex == null:
+				var obs_tex := _load_tex(str(_planet_meta.get("obstacle_texture", "res://assets/textures/02_moc/tile_moc_stump_obstacle.webp")))
+				if obs_tex != null:
+					chosen_tex = obs_tex
 			elif ax != "" and heavy_tex != null:
 				chosen_tex = heavy_tex
 			tile.setup(
@@ -223,16 +231,19 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 	input_enabled = true
 
 
-func _clear_board() -> void:
+func _clear_board(rebuild_frame: bool = true) -> void:
 	if _target_beacon_tween and _target_beacon_tween.is_running():
 		_target_beacon_tween.kill()
 	if _target_beacon != null and is_instance_valid(_target_beacon):
-		_target_beacon.queue_free()
-	_target_beacon = null
+		_target_beacon.visible = false
 	for c in _tiles_root.get_children():
+		_tiles_root.remove_child(c)
 		c.queue_free()
-	for c in _frame_root.get_children():
-		c.queue_free()
+	if rebuild_frame:
+		for c in _frame_root.get_children():
+			_frame_root.remove_child(c)
+			c.queue_free()
+		_frame_planet_id = ""
 	_grid.clear()
 
 
@@ -491,35 +502,36 @@ func _flash_target_slot_beacon(target_gpos: Vector2i) -> void:
 		return
 	if _target_beacon_tween and _target_beacon_tween.is_running():
 		_target_beacon_tween.kill()
-	if _target_beacon != null and is_instance_valid(_target_beacon):
-		_target_beacon.queue_free()
-		_target_beacon = null
 
-	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(tile_size * 0.96, tile_size * 0.96)
-	mi.mesh = pm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1.0, 0.86, 0.20, 0.58)
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mi.material_override = mat
+	if _target_beacon == null or not is_instance_valid(_target_beacon):
+		var mi := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(1.0, 1.0)
+		mi.mesh = pm
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mi.material_override = mat
+		add_child(mi)
+		_target_beacon = mi
+		_target_beacon_mat = mat
+
 	var wpos := grid_to_world(target_gpos)
-	mi.position = Vector3(wpos.x, wpos.y + tile_size * 0.195, wpos.z)
-	_frame_root.add_child(mi)
-	_target_beacon = mi
+	var beacon_span := tile_size * 0.96
+	_target_beacon.scale = Vector3(beacon_span, 1.0, beacon_span)
+	_target_beacon.position = Vector3(wpos.x, wpos.y + tile_size * 0.195, wpos.z)
+	_target_beacon_mat.albedo_color = Color(1.0, 0.86, 0.20, 0.58)
+	_target_beacon.visible = true
 
 	_target_beacon_tween = create_tween()
-	_target_beacon_tween.tween_property(mat, "albedo_color:a", 0.16, 0.24).set_trans(Tween.TRANS_SINE)
-	_target_beacon_tween.tween_property(mat, "albedo_color:a", 0.62, 0.24).set_trans(Tween.TRANS_SINE)
-	_target_beacon_tween.tween_property(mat, "albedo_color:a", 0.16, 0.24).set_trans(Tween.TRANS_SINE)
-	_target_beacon_tween.tween_property(mat, "albedo_color:a", 0.0, 0.32).set_trans(Tween.TRANS_QUAD)
+	_target_beacon_tween.tween_property(_target_beacon_mat, "albedo_color:a", 0.16, 0.24).set_trans(Tween.TRANS_SINE)
+	_target_beacon_tween.tween_property(_target_beacon_mat, "albedo_color:a", 0.62, 0.24).set_trans(Tween.TRANS_SINE)
+	_target_beacon_tween.tween_property(_target_beacon_mat, "albedo_color:a", 0.16, 0.24).set_trans(Tween.TRANS_SINE)
+	_target_beacon_tween.tween_property(_target_beacon_mat, "albedo_color:a", 0.0, 0.32).set_trans(Tween.TRANS_QUAD)
 	_target_beacon_tween.tween_callback(func():
-		if is_instance_valid(mi):
-			mi.queue_free()
-		if _target_beacon == mi:
-			_target_beacon = null
+		if _target_beacon != null and is_instance_valid(_target_beacon):
+			_target_beacon.visible = false
 	)
 
 
@@ -598,6 +610,8 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 		step_empty = chain[i]
 
 	_undo_stack.append({"from": tile_pos, "old_empty": _empty_pos, "step": step, "hist_len": chain.size()})
+	if _undo_stack.size() > MAX_UNDO_STACK_SIZE:
+		_undo_stack.pop_front()
 	_empty_pos = tile_pos
 	moves_count += 1
 	AudioManager.play_slide(is_ice_planet)
@@ -775,17 +789,19 @@ func execute_auto_slide_step(tile_pos: Vector2i, slide_duration: float, pitch_sc
 	_empty_pos = tile_pos
 	moves_count += 1
 
-	var tw := tile.slide_to(grid_to_world(old_empty), d, is_ice_planet, slide_duration)
+	var my_gen := _load_gen
+	tile.slide_to(grid_to_world(old_empty), d, is_ice_planet, slide_duration)
 	AudioManager.play_sfx("slide_1", pitch_scale, -2.5)
 	_check_metal_unlocks()
 
 	var remaining := -1 if move_limit < 0 else maxi(0, move_limit - moves_count)
 	move_made.emit(moves_count, remaining)
 
-	if tw != null:
-		await tw.finished
-	if is_inside_tree():
-		clear_hint_highlight()
+	if slide_duration > 0.0 and is_inside_tree():
+		await get_tree().create_timer(slide_duration).timeout
+	if not is_inside_tree() or my_gen != _load_gen:
+		return false
+	clear_hint_highlight()
 	return true
 
 
@@ -869,10 +885,11 @@ func activate_key_surge(planet_id: String) -> bool:
 				t.melt_heavy_axis(Color(1.0, 0.55, 0.18))
 
 	# For Moc / Thuy / Hoa / Tho: execute rapid animated auto-slides using guaranteed path
+	var my_gen := _load_gen
 	var auto_steps := 6 if planet_id in ["moc", "thuy"] else 5
 	await _run_auto_slides(auto_steps, 0.11)
 
-	if not is_inside_tree():
+	if not is_inside_tree() or my_gen != _load_gen:
 		return false
 	if _check_solved():
 		_trigger_victory()
@@ -882,13 +899,16 @@ func activate_key_surge(planet_id: String) -> bool:
 
 
 func _run_auto_slides(steps: int, step_delay: float) -> void:
+	var my_gen := _load_gen
 	var path := compute_solution_path()
 	var count := mini(steps, path.size())
 	for s in range(count):
-		if not is_inside_tree() or _check_solved():
-			break
+		if not is_inside_tree() or my_gen != _load_gen or _check_solved():
+			return
 		var pitch := clampf(0.96 + float(s) * 0.04, 0.96, 1.45)
 		await execute_auto_slide_step(path[s], step_delay, pitch)
+		if not is_inside_tree() or my_gen != _load_gen:
+			return
 
 
 func _snap_all_tiles_to_solved() -> void:
@@ -897,6 +917,11 @@ func _snap_all_tiles_to_solved() -> void:
 	for i in range(new_grid.size()):
 		new_grid[i] = null
 
+	var movable_count := 0
+	for t in _grid:
+		if t is Tile3D and not (t as Tile3D).is_obstacle:
+			movable_count += 1
+	var stagger_step := minf(0.025, 0.36 / maxf(1.0, float(movable_count)))
 	var delay_idx := 0
 	for t in _grid:
 		if t is Tile3D:
@@ -910,14 +935,14 @@ func _snap_all_tiles_to_solved() -> void:
 				tile.heavy_axis = ""
 				tile.grid_pos = target_pos
 				new_grid[target_idx] = tile
-				tile.fly_to_solved_slot(grid_to_world(target_pos), float(delay_idx) * 0.025)
+				tile.fly_to_solved_slot(grid_to_world(target_pos), float(delay_idx) * stagger_step)
 				delay_idx += 1
 
 	_grid = new_grid
 	_empty_pos = Vector2i(grid_size - 1, grid_size - 1)
 	var my_gen := _load_gen
 	AudioManager.play_sfx("revive", 1.15, -3.0)
-	await get_tree().create_timer(0.55 + float(delay_idx) * 0.025).timeout
+	await get_tree().create_timer(0.55 + float(delay_idx) * stagger_step).timeout
 	if not is_inside_tree() or my_gen != _load_gen:
 		return
 	_trigger_victory()

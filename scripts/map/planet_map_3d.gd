@@ -71,9 +71,12 @@ func _ready() -> void:
 	_layout_planets()
 	get_viewport().size_changed.connect(_layout_planets)
 	_start_active_glow_animation()
-	# Preload the alternate mode backdrop in the background so switching modes is instant
-	var alt_path := BG_MAP_NORMAL_PATH if GameState.get_difficulty() == GameState.DIFFICULTY_HARD else BG_MAP_CHALLENGE_PATH
-	ResourceLoader.load_threaded_request(alt_path)
+	# Preload the alternate mode backdrop in the background only if not yet loaded
+	var is_hard := (GameState.get_difficulty() == GameState.DIFFICULTY_HARD)
+	if is_hard and _bg_normal_tex == null:
+		ResourceLoader.load_threaded_request(BG_MAP_NORMAL_PATH)
+	elif not is_hard and _bg_challenge_tex == null:
+		ResourceLoader.load_threaded_request(BG_MAP_CHALLENGE_PATH)
 
 
 func _refresh_map_for_current_mode() -> void:
@@ -86,6 +89,8 @@ func _refresh_map_for_current_mode() -> void:
 	for pid in _planet_nodes.keys():
 		var old_holder: Control = _planet_nodes[pid]
 		if is_instance_valid(old_holder):
+			if old_holder.get_parent() != null:
+				old_holder.get_parent().remove_child(old_holder)
 			old_holder.queue_free()
 	_planet_nodes.clear()
 
@@ -364,10 +369,19 @@ func _travel_and_enter(pid: String) -> void:
 	if _planet_nodes.has(pid):
 		var target_node: Control = _planet_nodes[pid]
 		var center := target_node.position + Vector2(target_node.size.x * 0.5, target_node.size.y * 0.42)
+		var p0 := koro_marker.position
+		var p2 := center + Vector2(68, -64)
+		var dist := p0.distance_to(p2)
+		var arc_h := clampf(dist * 0.22, 42.0, 130.0)
+		var p1 := p0.lerp(p2, 0.5) + Vector2(0.0, -arc_h)
 		var tw := create_tween().set_parallel(true)
-		tw.tween_property(koro_marker, "position", center + Vector2(68, -64), 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_method(func(t: float):
+			var u := 1.0 - t
+			koro_marker.position = (u * u) * p0 + (2.0 * u * t) * p1 + (t * t) * p2,
+			0.0, 1.0, 0.45
+		).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_property(aura_glow, "position", center - aura_glow.size * 0.5, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		await tw.finished
+		await get_tree().create_timer(0.45).timeout
 		if not is_inside_tree():
 			return
 
@@ -392,17 +406,19 @@ func _on_new_game_btn_pressed() -> void:
 		return
 	AudioManager.play_sfx("snap", 1.0, -4.0)
 	_refresh_new_game_confirm_text()
-	new_game_overlay.visible = true
+	ResponsiveUI.animate_modal_open(new_game_overlay, new_game_overlay.get_node_or_null("Card") as Control, false)
 
 
 func _on_new_game_cancel_pressed() -> void:
 	if new_game_overlay != null:
-		new_game_overlay.visible = false
+		ResponsiveUI.animate_modal_close(new_game_overlay, new_game_overlay.get_node_or_null("Card") as Control)
 
 
 func _on_new_game_confirm_pressed() -> void:
+	if ResponsiveUI.is_modal_closing(new_game_overlay):
+		return
 	if new_game_overlay != null:
-		new_game_overlay.visible = false
+		ResponsiveUI.hide_modal_immediate(new_game_overlay, new_game_overlay.get_node_or_null("Card") as Control)
 	GameState.reset_current_mode_progress()
 	_refresh_energy_badge(false)
 	_refresh_map_for_current_mode()

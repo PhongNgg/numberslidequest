@@ -250,7 +250,10 @@ const PLANET_META: Dictionary = {
 }
 
 var levels_db: Dictionary = {}
+var _levels_db_by_mode: Dictionary = {}
 var _levels_loaded_mode: String = ""
+var _planet_meta_cache: Dictionary = {}
+var _planet_meta_cache_locale: String = ""
 var current_difficulty: String = DIFFICULTY_EASY
 var current_planet_id: String = "kim"
 var current_level_num: int = 1
@@ -327,6 +330,12 @@ func apply_system_locale() -> String:
 func _ensure_levels_loaded() -> void:
 	if _levels_loaded_mode == current_difficulty and not levels_db.is_empty():
 		return
+	if _levels_db_by_mode.has(current_difficulty):
+		var cached: Dictionary = _levels_db_by_mode[current_difficulty]
+		if not cached.is_empty():
+			levels_db = cached
+			_levels_loaded_mode = current_difficulty
+			return
 	_load_levels_db(current_difficulty)
 
 
@@ -339,6 +348,7 @@ func _load_levels_db(mode: String) -> void:
 		return
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(parsed) == TYPE_DICTIONARY:
+		_levels_db_by_mode[mode] = parsed
 		levels_db = parsed
 		_levels_loaded_mode = mode
 	else:
@@ -358,8 +368,12 @@ func set_difficulty(mode: String) -> void:
 	progress["difficulty"] = target
 	if not progress.has(target) or typeof(progress[target]) != TYPE_DICTIONARY:
 		progress[target] = _make_default_mode_progress()
-	_levels_loaded_mode = ""
-	levels_db = {}
+	if _levels_db_by_mode.has(target):
+		levels_db = _levels_db_by_mode[target]
+		_levels_loaded_mode = target
+	else:
+		_levels_loaded_mode = ""
+		levels_db = {}
 	save_game()
 
 
@@ -459,10 +473,31 @@ func load_save() -> void:
 
 
 func save_game() -> void:
-	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(progress, "\t"))
-		f.close()
+	var serialized := JSON.stringify(progress, "\t")
+	var tmp_path := save_path + ".tmp"
+	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
+	if f == null:
+		f = FileAccess.open(save_path, FileAccess.WRITE)
+		if f:
+			f.store_string(serialized)
+			f.close()
+		return
+	f.store_string(serialized)
+	f.flush()
+	f.close()
+	var abs_tmp := ProjectSettings.globalize_path(tmp_path)
+	var abs_dst := ProjectSettings.globalize_path(save_path)
+	var err := DirAccess.rename_absolute(abs_tmp, abs_dst)
+	if err != OK:
+		if FileAccess.file_exists(save_path):
+			DirAccess.remove_absolute(abs_dst)
+			err = DirAccess.rename_absolute(abs_tmp, abs_dst)
+		if err != OK:
+			var df := FileAccess.open(save_path, FileAccess.WRITE)
+			if df:
+				df.store_string(serialized)
+				df.close()
+			DirAccess.remove_absolute(abs_tmp)
 
 
 func reset_current_mode_progress(mode: String = "") -> void:
@@ -477,11 +512,19 @@ func reset_current_mode_progress(mode: String = "") -> void:
 
 
 func get_planet_meta(planet_id: String) -> Dictionary:
-	var base: Dictionary = PLANET_META.get(planet_id, PLANET_META["kim"])
+	var locale := TranslationServer.get_locale()
+	if locale != _planet_meta_cache_locale:
+		_planet_meta_cache.clear()
+		_planet_meta_cache_locale = locale
+	var key := planet_id if PLANET_META.has(planet_id) else "kim"
+	if _planet_meta_cache.has(key):
+		return _planet_meta_cache[key]
+	var base: Dictionary = PLANET_META[key]
 	var localized: Dictionary = base.duplicate()
 	for field in ["name", "subtitle", "mechanic_desc", "guide_title", "guide_body", "key_name"]:
 		if localized.has(field):
 			localized[field] = tr(str(localized[field]))
+	_planet_meta_cache[key] = localized
 	return localized
 
 

@@ -21,7 +21,7 @@ func change_scene(path: String) -> void:
 	# Start threaded background load immediately while screen fades to dark
 	var use_threaded := (ResourceLoader.load_threaded_request(path) == OK)
 	var tw := create_tween()
-	tw.tween_property(_rect, "color:a", 1.0, 0.20).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_rect, "color:a", 1.0, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await tw.finished
 	if not is_inside_tree():
 		_busy = false
@@ -49,7 +49,7 @@ func change_scene(path: String) -> void:
 		_busy = false
 		return
 	var tw2 := create_tween()
-	tw2.tween_property(_rect, "color:a", 0.0, 0.24).set_trans(Tween.TRANS_SINE)
+	tw2.tween_property(_rect, "color:a", 0.0, 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await tw2.finished
 	if not is_inside_tree():
 		_busy = false

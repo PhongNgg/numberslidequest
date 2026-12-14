@@ -12,6 +12,7 @@ const ENDING_SCENE := "res://scenes/ending/ending_revive.tscn"
 const LEAK_CYCLES: int = 5
 const STRESS_FRAMES: int = 90
 const MAX_RAM_DELTA_MB: float = 8.0
+const MAX_VRAM_DELTA_MB: float = 8.0
 const MIN_AVG_FPS: float = 52.0
 const MAX_DRAW_CALLS: int = 200
 
@@ -71,7 +72,7 @@ func _prepare_scene_state(scene_path: String) -> void:
 		GameState.current_planet_id = "tho"
 		GameState.current_level_num = 1
 		var seen: Array = GameState.progress.get("seen_guides", [])
-		for k in ["tho", "easy_tho", "hard_tho", "kim", "easy_kim"]:
+		for k in ["tho", "tho_easy", "tho_hard", "kim", "kim_easy", "kim_hard"]:
 			if not seen.has(k):
 				seen.append(k)
 		GameState.progress["seen_guides"] = seen
@@ -96,31 +97,35 @@ func _run_all_tests() -> void:
 	await _wait_frames(10)
 
 	var base_ram_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / (1024.0 * 1024.0)
+	var base_vram_mb := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / (1024.0 * 1024.0)
 	var base_orphans := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
-	_log("[BASE] RAM=%.2f MB | Orphans=%d" % [base_ram_mb, base_orphans])
+	_log("[BASE] RAM=%.2f MB | VRAM=%.2f MB | Orphans=%d" % [base_ram_mb, base_vram_mb, base_orphans])
 
 	# 1) Test 1 — Memory Leak & Orphan Nodes (5 cycles)
 	_log("\n--- Test 1: Memory Leak & Orphan Nodes (%d cycles) ---" % LEAK_CYCLES)
 	for i in range(LEAK_CYCLES):
 		await _cycle_main_scenes()
 		var cur_ram := Performance.get_monitor(Performance.MEMORY_STATIC) / (1024.0 * 1024.0)
+		var cur_vram := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / (1024.0 * 1024.0)
 		var cur_orphans := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
-		_log("  Cycle %d/%d: RAM=%.2f MB (d=%+.2f) | Orphans=%d (d=%+d)" % [
-			i + 1, LEAK_CYCLES, cur_ram, cur_ram - base_ram_mb, cur_orphans, cur_orphans - base_orphans
+		_log("  Cycle %d/%d: RAM=%.2f MB (d=%+.2f) | VRAM=%.2f MB (d=%+.2f) | Orphans=%d (d=%+d)" % [
+			i + 1, LEAK_CYCLES, cur_ram, cur_ram - base_ram_mb, cur_vram, cur_vram - base_vram_mb, cur_orphans, cur_orphans - base_orphans
 		])
 
 	await _wait_frames(8)
 	var end_ram_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / (1024.0 * 1024.0)
+	var end_vram_mb := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / (1024.0 * 1024.0)
 	var end_orphans := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var ram_delta := end_ram_mb - base_ram_mb
+	var vram_delta := end_vram_mb - base_vram_mb
 	var orphan_delta := end_orphans - base_orphans
 	if orphan_delta > 0:
 		print_orphan_nodes()
-	var test1_ok := (orphan_delta == 0 and ram_delta <= MAX_RAM_DELTA_MB)
+	var test1_ok := (orphan_delta == 0 and ram_delta <= MAX_RAM_DELTA_MB and vram_delta <= MAX_VRAM_DELTA_MB)
 	if not test1_ok:
 		_all_passed = false
-	_log("[%s] Test 1: orphan_delta=%d (expect 0), ram_delta=%.2f MB (limit <= %.1f MB)" % [
-		"PASS" if test1_ok else "FAIL", orphan_delta, ram_delta, MAX_RAM_DELTA_MB
+	_log("[%s] Test 1: orphan_delta=%d (expect 0), ram_delta=%.2f MB (<= %.1f MB), vram_delta=%.2f MB (<= %.1f MB)" % [
+		"PASS" if test1_ok else "FAIL", orphan_delta, ram_delta, MAX_RAM_DELTA_MB, vram_delta, MAX_VRAM_DELTA_MB
 	])
 
 	var is_headless := (DisplayServer.get_name() == "headless")
@@ -189,6 +194,21 @@ func _run_all_tests() -> void:
 	for detail in vram_res["issues"]:
 		_log("  - " + str(detail))
 
+	# 5) Test 5 — Multi-planet Board3D.load_level, VictoryCelebrationFX & 5x5 PuzzleSolver Stress
+	_log("\n--- Test 5: Board3D Reload, VictoryCelebrationFX & 5x5 PuzzleSolver ---")
+	var stress_res := await _run_board_fx_solver_stress()
+	var test5_ok: bool = bool(stress_res["ok"])
+	if not test5_ok:
+		_all_passed = false
+	_log("[%s] Test 5: planets=%d | fx_ok=%s | solver_5x5=%.2f ms (moves=%d) | orphan_delta=%d" % [
+		"PASS" if test5_ok else "FAIL",
+		int(stress_res["planets_loaded"]),
+		str(stress_res["fx_ok"]),
+		float(stress_res["solver_ms"]),
+		int(stress_res["solver_moves"]),
+		int(stress_res["orphan_delta"])
+	])
+
 	# Clean up temporary test save file (real player save was never touched)
 	if FileAccess.file_exists(GameState.TEST_SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.TEST_SAVE_PATH))
@@ -200,6 +220,95 @@ func _run_all_tests() -> void:
 	if _auto_quit:
 		await _wait_frames(2)
 		get_tree().quit(0 if _all_passed else 1)
+
+
+func _run_board_fx_solver_stress() -> Dictionary:
+	var pre_orphans := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var seen: Array = GameState.progress.get("seen_guides", [])
+	for pid in GameState.PLANET_ORDER:
+		for suffix in ["", "_easy", "_hard"]:
+			var gk := "%s%s" % [pid, suffix]
+			if not seen.has(gk):
+				seen.append(gk)
+	GameState.progress["seen_guides"] = seen
+
+	_prepare_scene_state(GAMEPLAY_SCENE)
+	var gp_node := _load_into_host(GAMEPLAY_SCENE)
+	await _wait_frames(4)
+
+	var planets_loaded := 0
+	var fx_ok := false
+	if gp_node != null:
+		var board := gp_node.get_node_or_null("ViewportContainer/SubViewport/World3D/Board3D")
+		if board != null and board.has_method("load_level"):
+			for pid in GameState.PLANET_ORDER:
+				var lvl_data := GameState.get_level_data(pid, 1)
+				board.call("load_level", pid, lvl_data, false)
+				planets_loaded += 1
+				await _wait_frames(2)
+
+		var fx := gp_node.get_node_or_null("HUD/VictoryOverlay/CelebrationFX")
+		if fx != null and fx.has_method("play_level_clear_jump"):
+			var reward_items: Array[Dictionary] = [
+				{"kind": "hint", "amount": 1, "target_pos": Vector2(400.0, 1400.0)}
+			]
+			fx.call("play_level_clear_jump", Vector2(540.0, 480.0), 1.0, Color(1.0, 0.85, 0.35), reward_items)
+			await _wait_frames(10)
+			if fx.has_method("stop_and_hide"):
+				fx.call("stop_and_hide")
+			fx_ok = true
+
+	await _clear_host()
+
+	# Measure 5x5 PuzzleSolver.find_full_solution_path()
+	var solver_ms := 0.0
+	var solver_moves := 0
+	var sample_lvl: Dictionary = {}
+	for pid in ["tho", "thuy", "hoa", "trai_dat"]:
+		var lvls := GameState.get_planet_levels(pid)
+		for lvl in lvls:
+			if int(lvl.get("size", 0)) == 5:
+				sample_lvl = lvl
+				break
+		if not sample_lvl.is_empty():
+			break
+
+	if not sample_lvl.is_empty():
+		var raw_board: Array = sample_lvl.get("board", [])
+		var board_arr := PackedInt32Array()
+		board_arr.resize(raw_board.size())
+		var empty_pos := Vector2i(4, 4)
+		for i in range(raw_board.size()):
+			var v := int(raw_board[i])
+			board_arr[i] = v
+			if v == 0:
+				empty_pos = Vector2i(i % 5, i / 5)
+		var mods: Dictionary = sample_lvl.get("modifiers", {})
+		var locked_set: Dictionary = {}
+		for lv in mods.get("locked_values", []):
+			locked_set[int(lv)] = true
+		var heavy_axes: Dictionary = {}
+		var raw_heavy: Dictionary = mods.get("heavy_axes", {})
+		for hk in raw_heavy.keys():
+			heavy_axes[int(hk)] = str(raw_heavy[hk])
+		var t0 := Time.get_ticks_usec()
+		var sol := PuzzleSolver.find_full_solution_path(board_arr, 5, empty_pos, locked_set, heavy_axes)
+		solver_ms = float(Time.get_ticks_usec() - t0) / 1000.0
+		solver_moves = sol.size()
+
+	await _wait_frames(4)
+	var post_orphans := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var orphan_delta := post_orphans - pre_orphans
+	if orphan_delta > 0:
+		print_orphan_nodes()
+	return {
+		"ok": planets_loaded == GameState.PLANET_ORDER.size() and fx_ok and solver_moves > 0 and orphan_delta == 0,
+		"planets_loaded": planets_loaded,
+		"fx_ok": fx_ok,
+		"solver_ms": solver_ms,
+		"solver_moves": solver_moves,
+		"orphan_delta": orphan_delta,
+	}
 
 
 func _measure_frames(frame_count: int, step_cb: Callable) -> Dictionary:
@@ -294,7 +403,8 @@ func _scan_vram_dir(dir_path: String, issues: Array[String]) -> void:
 						var tex := load(full) as Texture2D
 						if tex != null:
 							var sz := tex.get_size()
-							var is_large := (sz.x >= 1024.0 or sz.y >= 1024.0)
+							var raw_vram_bytes := sz.x * sz.y * 4.0
+							var is_large := (sz.x >= 1024.0 or sz.y >= 1024.0 or (sz.x >= 768.0 and sz.y >= 768.0) or raw_vram_bytes > 1572864.0)
 							if is_large and mode != 2:
 								issues.append("LARGE_UNCOMP: %s (%dx%d, mode=%d)" % [full, int(sz.x), int(sz.y), mode])
 							elif is_2d_ui and is_large and not high_q:

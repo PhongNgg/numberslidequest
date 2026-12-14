@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyy7svni2o2cy"
-path="res://.godot/imported/koro_idle.webp-0278a428839dba96d59f8bed1505c114.ctex"
+path.bptc="res://.godot/imported/koro_idle.webp-0278a428839dba96d59f8bed1505c114.bptc.ctex"
+path.astc="res://.godot/imported/koro_idle.webp-0278a428839dba96d59f8bed1505c114.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/02_characters_props/koro_idle.webp"
-dest_files=["res://.godot/imported/koro_idle.webp-0278a428839dba96d59f8bed1505c114.ctex"]
+dest_files=["res://.godot/imported/koro_idle.webp-0278a428839dba96d59f8bed1505c114.bptc.ctex", "res://.godot/imported/koro_idle.webp-0278a428839dba96d59f8bed1505c114.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

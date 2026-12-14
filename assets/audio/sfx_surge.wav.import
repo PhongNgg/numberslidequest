@@ -13,7 +13,7 @@ dest_files=["res://.godot/imported/sfx_surge.wav-bdfa717a5948234e8b52ff9acc65f23
 [params]
 
 force/8_bit=false
-force/mono=false
+force/mono=true
 force/max_rate=false
 force/max_rate_hz=44100
 edit/trim=false

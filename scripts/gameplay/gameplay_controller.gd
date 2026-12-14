@@ -134,6 +134,10 @@ var _koro_idle_tex: Texture2D
 var _koro_cheer_tex: Texture2D
 var _sound_on_tex: Texture2D
 var _sound_off_tex: Texture2D
+var _sound_on_normal_sb: StyleBoxTexture
+var _sound_on_pressed_sb: StyleBoxTexture
+var _sound_off_normal_sb: StyleBoxTexture
+var _sound_off_pressed_sb: StyleBoxTexture
 var _reward_hint_tex: Texture2D
 var _reward_key_tex: Texture2D
 var _reward_seed_tex: Texture2D
@@ -177,15 +181,23 @@ func _ready() -> void:
 	_koro_cheer_tex = _load_tex_safe("res://assets/textures/02_characters_props/koro_celebrate.webp")
 	_sound_on_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_on.webp")
 	_sound_off_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_off.webp")
+	if _sound_on_tex != null:
+		_sound_on_normal_sb = StyleBoxTexture.new()
+		_sound_on_normal_sb.texture = _sound_on_tex
+		_sound_on_pressed_sb = StyleBoxTexture.new()
+		_sound_on_pressed_sb.texture = _sound_on_tex
+		_sound_on_pressed_sb.modulate_color = Color(0.84, 0.78, 0.68, 1.0)
+	if _sound_off_tex != null:
+		_sound_off_normal_sb = StyleBoxTexture.new()
+		_sound_off_normal_sb.texture = _sound_off_tex
+		_sound_off_pressed_sb = StyleBoxTexture.new()
+		_sound_off_pressed_sb.texture = _sound_off_tex
+		_sound_off_pressed_sb.modulate_color = Color(0.84, 0.78, 0.68, 1.0)
 	_reward_hint_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_hint_lightbulb.webp")
 	_reward_key_tex = _load_tex_safe("res://assets/textures/02_characters_props/key_elemental.webp")
-	_reward_seed_tex = _load_tex_safe("res://assets/textures/02_characters_props/seed_of_life.webp")
 	_reward_energy_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/icon_energy.webp")
 	_reward_auto_solve_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_auto_solve.webp")
 	_blue_pill_tex = _load_tex_safe(BLUE_PILL_BTN_PATH)
-	_diff_hard_tex = _load_tex_safe(DIFF_BADGE_HARD_PATH)
-	_diff_super_hard_tex = _load_tex_safe(DIFF_BADGE_SUPER_HARD_PATH)
-	_diff_extreme_tex = _load_tex_safe(DIFF_BADGE_EXTREME_PATH)
 	_setup_koro_contact_shadow()
 	_setup_revive_controls()
 
@@ -261,11 +273,15 @@ func _update_difficulty_badge(tier: String) -> void:
 	match tier:
 		"hard":
 			if _diff_hard_tex == null:
+				_diff_hard_tex = _load_tex_safe(DIFF_BADGE_HARD_PATH)
+			if _diff_hard_tex == null:
 				difficulty_badge.visible = false
 				return
 			difficulty_badge.texture = _diff_hard_tex
 			difficulty_badge.visible = true
 		"super_hard":
+			if _diff_super_hard_tex == null:
+				_diff_super_hard_tex = _load_tex_safe(DIFF_BADGE_SUPER_HARD_PATH)
 			if _diff_super_hard_tex == null:
 				difficulty_badge.visible = false
 				return
@@ -285,6 +301,8 @@ func _update_difficulty_badge(tier: String) -> void:
 				DIFF_BADGE_SUPER_HARD_HALF_PERIOD_S
 			).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		"ultra_hard", "extreme", "boss":
+			if _diff_extreme_tex == null:
+				_diff_extreme_tex = _load_tex_safe(DIFF_BADGE_EXTREME_PATH)
 			if _diff_extreme_tex == null:
 				difficulty_badge.visible = false
 				return
@@ -516,10 +534,15 @@ func _resize_bottom_hud_buttons(vp: Viewport) -> void:
 		return
 	var vp_w := vp.get_visible_rect().size.x
 	var side_pad := float(safe_margin.get_theme_constant("margin_left")) + float(safe_margin.get_theme_constant("margin_right"))
-	var avail_w := maxf(480.0, vp_w - side_pad - 20.0)
+	var dock_pad := 52.0
+	if bottom_dock != null:
+		var dock_sb := bottom_dock.get_theme_stylebox("panel")
+		if dock_sb != null:
+			dock_pad = dock_sb.get_margin(SIDE_LEFT) + dock_sb.get_margin(SIDE_RIGHT) + 8.0
+	var avail_w := maxf(480.0, vp_w - side_pad - dock_pad)
 	var sep := clampi(int(round(avail_w * 0.012)), 8, 16)
 	bottom_bar.add_theme_constant_override("separation", sep)
-	var btn_sz := clampf(floor((avail_w - float(sep * 4)) / 5.0), 116.0, 188.0)
+	var btn_sz := clampf(floor((avail_w - float(sep * 4)) / 5.0), 116.0, 180.0)
 	for b in [guide_btn, hint_btn, auto_solve_btn, undo_btn, reset_btn]:
 		if b != null:
 			b.custom_minimum_size = Vector2(btn_sz, btn_sz)
@@ -768,10 +791,10 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 	_set_action_buttons_disabled(false)
 	GameState.current_planet_id = planet_id
 	GameState.current_level_num = level_num
-	victory_panel.visible = false
+	ResponsiveUI.hide_modal_immediate(victory_panel, victory_card)
 	victory_card.visible = true
 	celebration_fx.stop_and_hide()
-	ad_hint_overlay.visible = false
+	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 	if _revive_box != null:
 		_revive_box.visible = false
 	_revives_used = 0
@@ -856,16 +879,26 @@ func _apply_planet_hud_theme(meta: Dictionary) -> void:
 	_fit_chapter_label_to_ribbon()
 	call_deferred("_fit_chapter_label_to_ribbon")
 
-	var fill_sb := key_progress_bar.get_theme_stylebox("fill")
-	if fill_sb is StyleBoxFlat:
-		var dup_fill := fill_sb.duplicate() as StyleBoxFlat
-		dup_fill.bg_color = accent
-		key_progress_bar.add_theme_stylebox_override("fill", dup_fill)
-	var dock_sb := bottom_dock.get_theme_stylebox("panel")
-	if dock_sb is StyleBoxFlat:
-		var dup_dock := dock_sb.duplicate() as StyleBoxFlat
-		dup_dock.border_color = Color(accent.r, accent.g, accent.b, 0.82)
-		bottom_dock.add_theme_stylebox_override("panel", dup_dock)
+	if key_progress_bar.has_theme_stylebox_override("fill"):
+		var cur_fill := key_progress_bar.get_theme_stylebox("fill")
+		if cur_fill is StyleBoxFlat:
+			(cur_fill as StyleBoxFlat).bg_color = accent
+	else:
+		var fill_sb := key_progress_bar.get_theme_stylebox("fill")
+		if fill_sb is StyleBoxFlat:
+			var dup_fill := fill_sb.duplicate() as StyleBoxFlat
+			dup_fill.bg_color = accent
+			key_progress_bar.add_theme_stylebox_override("fill", dup_fill)
+	if bottom_dock.has_theme_stylebox_override("panel"):
+		var cur_dock := bottom_dock.get_theme_stylebox("panel")
+		if cur_dock is StyleBoxFlat:
+			(cur_dock as StyleBoxFlat).border_color = Color(accent.r, accent.g, accent.b, 0.82)
+	else:
+		var dock_sb := bottom_dock.get_theme_stylebox("panel")
+		if dock_sb is StyleBoxFlat:
+			var dup_dock := dock_sb.duplicate() as StyleBoxFlat
+			dup_dock.border_color = Color(accent.r, accent.g, accent.b, 0.82)
+			bottom_dock.add_theme_stylebox_override("panel", dup_dock)
 
 
 func _fit_chapter_label_to_ribbon() -> void:
@@ -931,7 +964,7 @@ func _open_guide(planet_id: String) -> void:
 	guide_title.text = str(guide.get("title", tr("GUIDE_DEFAULT_TITLE")))
 	guide_body.text = str(guide.get("body", ""))
 	close_guide_btn.text = tr("UI_GUIDE_START_BTN")
-	guide_overlay.visible = true
+	ResponsiveUI.animate_modal_open(guide_overlay, guide_overlay.get_node_or_null("Card") as Control, true)
 	GameState.mark_guide_seen(_get_chapter_guide_key(planet_id))
 
 
@@ -944,7 +977,7 @@ func _show_hud_guide_if_first_time(guide_key: String) -> bool:
 	guide_title.text = tr(str(info["title"]))
 	guide_body.text = tr(str(info["body"]))
 	close_guide_btn.text = tr("UI_GUIDE_OK_BTN")
-	guide_overlay.visible = true
+	ResponsiveUI.animate_modal_open(guide_overlay, guide_overlay.get_node_or_null("Card") as Control, true)
 	GameState.mark_guide_seen(guide_key)
 	return true
 
@@ -1057,6 +1090,8 @@ func _populate_victory_reward_box(result: Dictionary, is_ending: bool) -> bool:
 	var rh := int(result.get("reward_hints", 0))
 	var rs := int(result.get("reward_surges", 0))
 	var ra := int(result.get("reward_auto_solves", 0))
+	if is_ending and _reward_seed_tex == null:
+		_reward_seed_tex = _load_tex_safe("res://assets/textures/02_characters_props/seed_of_life.webp")
 	var key_tex := _reward_seed_tex if (is_ending and _reward_seed_tex != null) else _reward_key_tex
 
 	var total_chips := (1 if awarded_key else 0) + (1 if rh > 0 else 0) + (1 if rs > 0 else 0) + (1 if ra > 0 else 0)
@@ -1203,11 +1238,11 @@ func _on_board_solved(moves: int) -> void:
 	_koro_jump_tween.tween_property(koro_sprite, "position:y", _koro_base_y - 54.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if koro_shadow != null:
 		_koro_jump_tween.parallel().tween_property(koro_shadow, "scale", Vector2(0.68, 0.68), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		_koro_jump_tween.parallel().tween_property(koro_shadow, "modulate:a", 0.45, 0.22)
+		_koro_jump_tween.parallel().tween_property(koro_shadow, "modulate:a", 0.45, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_koro_jump_tween.tween_property(koro_sprite, "position:y", _koro_base_y, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	if koro_shadow != null:
 		_koro_jump_tween.parallel().tween_property(koro_shadow, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		_koro_jump_tween.parallel().tween_property(koro_shadow, "modulate:a", 1.0, 0.28)
+		_koro_jump_tween.parallel().tween_property(koro_shadow, "modulate:a", 1.0, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	_koro_jump_tween.finished.connect(_request_layout)
 
 	if is_ending:
@@ -1239,7 +1274,7 @@ func _on_board_solved(moves: int) -> void:
 	victory_card.pivot_offset = victory_card.size * 0.5
 	victory_card.scale = Vector2(0.86, 0.86)
 	var popup_tw := create_tween().set_parallel(true)
-	popup_tw.tween_property(victory_panel, "modulate:a", 1.0, 0.24)
+	popup_tw.tween_property(victory_panel, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	popup_tw.tween_property(victory_card, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	var planet_sprite_path: String = str(meta.get("planet_sprite", ""))
@@ -1317,7 +1352,7 @@ func _play_quick_level_celebration_and_advance(accent: Color, reward_hints: int 
 	victory_panel.color = Color(0.02, 0.04, 0.09, 0.42)
 	victory_panel.modulate.a = 0.0
 	victory_panel.visible = true
-	create_tween().tween_property(victory_panel, "modulate:a", 1.0, 0.22)
+	create_tween().tween_property(victory_panel, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 	var reward_items := _build_koro_reward_burst_items(reward_hints, reward_surges, false)
 	var on_arrived := func(kind: String, amt: int): _on_koro_reward_arrived(kind, amt, false)
@@ -1330,8 +1365,8 @@ func _play_quick_level_celebration_and_advance(accent: Color, reward_hints: int 
 
 	_refresh_hint_button()
 	var fade_tw := create_tween()
-	fade_tw.tween_property(victory_panel, "modulate:a", 0.0, 0.22)
-	await fade_tw.finished
+	fade_tw.tween_property(victory_panel, "modulate:a", 0.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	await get_tree().create_timer(0.18).timeout
 	if not is_inside_tree() or my_gen != _advance_gen:
 		return
 
@@ -1444,11 +1479,13 @@ func _on_board_failed() -> void:
 				_revive_ad_btn.visible = true
 				_revive_ad_btn.disabled = false
 	next_btn.text = tr("UI_TRY_AGAIN")
-	victory_panel.visible = true
+	ResponsiveUI.animate_modal_open(victory_panel, victory_card, false)
 	call_deferred("_fit_victory_title")
 
 
 func _on_revive_surge_pressed() -> void:
+	if ResponsiveUI.is_modal_closing(victory_panel):
+		return
 	if _revives_used >= MAX_REVIVES_PER_ATTEMPT:
 		return
 	if not GameState.consume_surge_charge(REVIVE_SURGE_COST):
@@ -1457,7 +1494,7 @@ func _on_revive_surge_pressed() -> void:
 		return
 	_revives_used += 1
 	_is_fail_modal = false
-	victory_panel.visible = false
+	ResponsiveUI.hide_modal_immediate(victory_panel, victory_card)
 	if _revive_box != null:
 		_revive_box.visible = false
 	_log_telemetry("surge_revive_used", {"cost": REVIVE_SURGE_COST, "extra_moves": REVIVE_SURGE_EXTRA_MOVES, "revives_used": _revives_used})
@@ -1465,6 +1502,8 @@ func _on_revive_surge_pressed() -> void:
 
 
 func _on_revive_ad_pressed() -> void:
+	if ResponsiveUI.is_modal_closing(victory_panel):
+		return
 	if _revives_used >= MAX_REVIVES_PER_ATTEMPT:
 		return
 	if _revive_ad_btn != null:
@@ -1475,7 +1514,7 @@ func _on_revive_ad_pressed() -> void:
 func _on_ad_revive_received(extra_moves: int) -> void:
 	_revives_used += 1
 	_is_fail_modal = false
-	victory_panel.visible = false
+	ResponsiveUI.hide_modal_immediate(victory_panel, victory_card)
 	if _revive_box != null:
 		_revive_box.visible = false
 	_log_telemetry("ad_revive_used", {"extra_moves": extra_moves, "revives_used": _revives_used})
@@ -1498,7 +1537,7 @@ func _open_ad_modal(mode: String) -> void:
 			ad_hint_desc.text = tr("UI_AD_HINT_DESC")
 		if ad_hint_watch_btn != null:
 			ad_hint_watch_btn.text = tr("UI_AD_HINT_BTN")
-	ad_hint_overlay.visible = true
+	ResponsiveUI.animate_modal_open(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control, true)
 
 
 func _on_hint_pressed() -> void:
@@ -1569,6 +1608,8 @@ func start_auto_solve() -> void:
 
 
 func _on_watch_ad_btn_pressed() -> void:
+	if ResponsiveUI.is_modal_closing(ad_hint_overlay):
+		return
 	if _ad_modal_mode == "auto_solve":
 		AdService.request_rewarded_auto_solve()
 	else:
@@ -1576,19 +1617,19 @@ func _on_watch_ad_btn_pressed() -> void:
 
 
 func _on_ad_reward_received(reward_hints: int) -> void:
-	ad_hint_overlay.visible = false
+	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 	_refresh_hint_button()
 	mechanic_label.text = tr("UI_AD_HINTS_GRANTED") % reward_hints
 
 
 func _on_ad_auto_solve_received(reward_auto_solves: int) -> void:
-	ad_hint_overlay.visible = false
+	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 	_refresh_auto_solve_button()
 	mechanic_label.text = tr("UI_AD_AUTO_SOLVE_GRANTED") % reward_auto_solves
 
 
 func _on_ad_failed(reason: String) -> void:
-	ad_hint_overlay.visible = false
+	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 	if _revive_ad_btn != null:
 		_revive_ad_btn.disabled = false
 	var msg := tr("UI_AD_TIMEOUT") if reason == "timeout" else tr("UI_AD_LOAD_FAILED")
@@ -1599,7 +1640,7 @@ func _on_ad_failed(reason: String) -> void:
 
 
 func _on_ad_dismissed() -> void:
-	ad_hint_overlay.visible = false
+	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 	if _revive_ad_btn != null:
 		_revive_ad_btn.disabled = false
 	if _is_fail_modal and victory_panel.visible:
@@ -1611,7 +1652,7 @@ func _on_ad_dismissed() -> void:
 
 
 func _on_close_ad_modal_pressed() -> void:
-	ad_hint_overlay.visible = false
+	ResponsiveUI.animate_modal_close(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 
 
 func _on_guide_btn_pressed() -> void:
@@ -1619,7 +1660,7 @@ func _on_guide_btn_pressed() -> void:
 
 
 func _on_close_guide_pressed() -> void:
-	guide_overlay.visible = false
+	ResponsiveUI.animate_modal_close(guide_overlay, guide_overlay.get_node_or_null("Card") as Control)
 
 
 func _on_reset_pressed() -> void:
@@ -1678,14 +1719,10 @@ func _on_undo_pressed() -> void:
 
 
 func _refresh_sound_button() -> void:
-	var tex: Texture2D = _sound_off_tex if AudioManager.audio_muted else _sound_on_tex
-	if tex == null:
+	var normal_sb: StyleBoxTexture = _sound_off_normal_sb if AudioManager.audio_muted else _sound_on_normal_sb
+	var pressed_sb: StyleBoxTexture = _sound_off_pressed_sb if AudioManager.audio_muted else _sound_on_pressed_sb
+	if normal_sb == null or pressed_sb == null:
 		return
-	var normal_sb := StyleBoxTexture.new()
-	normal_sb.texture = tex
-	var pressed_sb := StyleBoxTexture.new()
-	pressed_sb.texture = tex
-	pressed_sb.modulate_color = Color(0.84, 0.78, 0.68, 1.0)
 	sound_btn.text = ""
 	sound_btn.add_theme_stylebox_override("normal", normal_sb)
 	sound_btn.add_theme_stylebox_override("hover", normal_sb)

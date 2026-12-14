@@ -13,6 +13,8 @@ var _label: Label3D
 var _overlay_sprite: Sprite3D
 var _badge_sprite: Sprite3D
 var _move_tween: Tween
+var _hop_tween: Tween
+var _rot_tween: Tween
 var _shake_tween: Tween
 var _flash_tween: Tween
 var _shake_origin_x: float = 0.0
@@ -242,7 +244,7 @@ func unlock_metal_seal(restored_color: Color, restored_tex: Texture2D = null) ->
 		_overlay_sprite = null
 		var ftw := create_tween().set_parallel(true)
 		ftw.tween_property(frame_ref, "scale", Vector3(1.18, 1.18, 1.18), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		ftw.tween_property(frame_ref, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		ftw.tween_property(frame_ref, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		ftw.chain().tween_callback(func():
 			if is_instance_valid(frame_ref):
 				frame_ref.queue_free()
@@ -275,10 +277,10 @@ func play_blocked_shake() -> void:
 	_is_shaking = true
 	var orig_x := _shake_origin_x
 	_shake_tween = create_tween()
-	_shake_tween.tween_property(self, "position:x", orig_x - 0.09, 0.045).set_trans(Tween.TRANS_SINE)
-	_shake_tween.tween_property(self, "position:x", orig_x + 0.09, 0.045).set_trans(Tween.TRANS_SINE)
-	_shake_tween.tween_property(self, "position:x", orig_x - 0.045, 0.045).set_trans(Tween.TRANS_SINE)
-	_shake_tween.tween_property(self, "position:x", orig_x, 0.045).set_trans(Tween.TRANS_SINE)
+	_shake_tween.tween_property(self, "position:x", orig_x - 0.09, 0.045).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_shake_tween.tween_property(self, "position:x", orig_x + 0.09, 0.045).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_shake_tween.tween_property(self, "position:x", orig_x - 0.045, 0.045).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_shake_tween.tween_property(self, "position:x", orig_x, 0.045).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_shake_tween.tween_callback(func(): _is_shaking = false)
 	AudioManager.play_sfx("blocked", randf_range(0.94, 1.05), -3.0)
 	if OS.has_feature("mobile"):
@@ -364,25 +366,33 @@ func set_hint_highlight(active: bool) -> void:
 		update_correct_feedback(false)
 
 
-func slide_to(world_pos: Vector3, dir_2d: Vector2i, fast_ice: bool = false, custom_duration: float = -1.0) -> Tween:
-	if _shake_tween and _shake_tween.is_running():
+func _kill_motion_tweens() -> void:
+	if _move_tween != null and _move_tween.is_running():
+		_move_tween.kill()
+	if _hop_tween != null and _hop_tween.is_running():
+		_hop_tween.kill()
+	if _rot_tween != null and _rot_tween.is_running():
+		_rot_tween.kill()
+	if _shake_tween != null and _shake_tween.is_running():
 		_shake_tween.kill()
 	_is_shaking = false
-	if _move_tween and _move_tween.is_running():
-		_move_tween.kill()
+
+
+func slide_to(world_pos: Vector3, dir_2d: Vector2i, fast_ice: bool = false, custom_duration: float = -1.0) -> Tween:
+	_kill_motion_tweens()
 	var dur := custom_duration if custom_duration > 0.0 else (0.075 if fast_ice else 0.095)
 	var tilt := Vector3(float(dir_2d.y) * 5.0, 0.0, float(-dir_2d.x) * 5.0)
 	_move_tween = create_tween().set_parallel(true)
 	_move_tween.tween_property(self, "position:x", world_pos.x, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_move_tween.tween_property(self, "position:z", world_pos.z, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
-	var hop := create_tween()
-	hop.tween_property(self, "position:y", world_pos.y + _tile_size * 0.08, dur * 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	hop.tween_property(self, "position:y", world_pos.y, dur * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_hop_tween = create_tween()
+	_hop_tween.tween_property(self, "position:y", world_pos.y + _tile_size * 0.08, dur * 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hop_tween.tween_property(self, "position:y", world_pos.y, dur * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
-	var rot_tw := create_tween()
-	rot_tw.tween_property(self, "rotation_degrees", tilt, dur * 0.48)
-	rot_tw.tween_property(self, "rotation_degrees", Vector3.ZERO, dur * 0.6)
+	_rot_tween = create_tween()
+	_rot_tween.tween_property(self, "rotation_degrees", tilt, dur * 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_rot_tween.tween_property(self, "rotation_degrees", Vector3.ZERO, dur * 0.62).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	_move_tween.finished.connect(func(): update_correct_feedback(true))
 	return _move_tween
@@ -399,6 +409,7 @@ func play_drop_in(target_world_pos: Vector3, delay: float) -> void:
 
 
 func play_victory_ripple(delay: float) -> void:
+	_kill_motion_tweens()
 	var base_y := position.y
 	var tw := create_tween()
 	tw.tween_interval(delay)
@@ -411,11 +422,12 @@ func play_victory_ripple(delay: float) -> void:
 
 
 func play_flip_out(delay: float) -> void:
+	_kill_motion_tweens()
 	var tw := create_tween()
 	tw.tween_interval(delay)
 	tw.set_parallel(true)
-	tw.tween_property(self, "rotation_degrees:x", 180.0, 0.22).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(self, "scale", Vector3.ZERO, 0.22).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(self, "rotation_degrees:x", 180.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "scale", Vector3.ZERO, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func melt_heavy_axis(glow_col: Color) -> void:
@@ -428,10 +440,10 @@ func melt_heavy_axis(glow_col: Color) -> void:
 	if _badge_sprite:
 		var badge_ref := _badge_sprite
 		_badge_sprite = null
-		var btw := create_tween()
-		btw.tween_property(badge_ref, "scale", Vector3(1.55, 1.55, 1.55), 0.16)
-		btw.tween_property(badge_ref, "modulate:a", 0.0, 0.22)
-		btw.tween_callback(func():
+		var btw := create_tween().set_parallel(true)
+		btw.tween_property(badge_ref, "scale", Vector3(1.55, 1.55, 1.55), 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		btw.tween_property(badge_ref, "modulate:a", 0.0, 0.20).set_delay(0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		btw.chain().tween_callback(func():
 			if is_instance_valid(badge_ref):
 				badge_ref.queue_free()
 			update_correct_feedback(false)
@@ -439,6 +451,8 @@ func melt_heavy_axis(glow_col: Color) -> void:
 
 
 func fly_to_solved_slot(target_world_pos: Vector3, delay: float) -> void:
+	_kill_motion_tweens()
+	rotation_degrees = Vector3.ZERO
 	var tw := create_tween()
 	tw.tween_interval(delay)
 	tw.tween_property(self, "position:y", target_world_pos.y + 0.9, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

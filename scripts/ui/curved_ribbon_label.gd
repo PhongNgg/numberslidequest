@@ -58,6 +58,11 @@ extends Control
 		custom_font = v
 		queue_redraw()
 
+var _cached_key: Array = []
+var _cached_fs: int = 0
+var _cached_widths: PackedFloat32Array = PackedFloat32Array()
+var _cached_total_w: float = 0.0
+
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -101,23 +106,32 @@ func _total_width(widths: PackedFloat32Array) -> float:
 	return total
 
 
+func _fits_font_size(font: Font, display_text: String, fs: int, avail_w: float, avail_h: float, is_straight: bool) -> bool:
+	var tw := 0.0
+	if is_straight:
+		tw = font.get_string_size(display_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(outline_size)
+	else:
+		var widths := _compute_char_widths(font, fs, display_text)
+		tw = _total_width(widths) + float(outline_size)
+	var lh := font.get_height(fs)
+	return tw <= avail_w and lh <= avail_h * 0.96
+
+
 func _pick_font_size(font: Font, display_text: String) -> int:
 	var avail_w := maxf(40.0, size.x - 12.0)
 	var avail_h := maxf(24.0, size.y - 6.0)
-	var fs := max_font_size
+	var lo := min_font_size
+	var hi := maxi(min_font_size, max_font_size)
+	var best := lo
 	var is_straight := absf(arch_ratio) < 0.001
-	while fs > min_font_size:
-		var tw := 0.0
-		if is_straight:
-			tw = font.get_string_size(display_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(outline_size)
+	while lo <= hi:
+		var mid := (lo + hi) >> 1
+		if _fits_font_size(font, display_text, mid, avail_w, avail_h, is_straight):
+			best = mid
+			lo = mid + 1
 		else:
-			var widths := _compute_char_widths(font, fs, display_text)
-			tw = _total_width(widths) + float(outline_size)
-		var lh := font.get_height(fs)
-		if tw <= avail_w and lh <= avail_h * 0.96:
-			return fs
-		fs -= 1
-	return min_font_size
+			hi = mid - 1
+	return best
 
 
 func _draw() -> void:
@@ -126,13 +140,34 @@ func _draw() -> void:
 		return
 
 	var font: Font = custom_font if custom_font != null else ResponsiveUI.get_ribbon_font()
-	var fs := _pick_font_size(font, display_text)
+	var is_straight := absf(arch_ratio) < 0.001
+	var layout_key: Array = [
+		display_text,
+		size,
+		arch_ratio,
+		max_font_size,
+		min_font_size,
+		outline_size,
+		letter_spacing,
+		font,
+	]
+	if _cached_key != layout_key:
+		_cached_key = layout_key
+		_cached_fs = _pick_font_size(font, display_text)
+		if is_straight:
+			_cached_widths = PackedFloat32Array()
+			_cached_total_w = font.get_string_size(display_text, HORIZONTAL_ALIGNMENT_LEFT, -1, _cached_fs).x
+		else:
+			_cached_widths = _compute_char_widths(font, _cached_fs, display_text)
+			_cached_total_w = _total_width(_cached_widths)
+
+	var fs := _cached_fs
 	var ascent := font.get_ascent(fs)
 	var descent := font.get_descent(fs)
 
 	# Straight ribbon mode (arch_ratio == 0.0): render whole string centered horizontally & vertically
-	if absf(arch_ratio) < 0.001:
-		var str_w := font.get_string_size(display_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if is_straight:
+		var str_w := _cached_total_w
 		var draw_x := (size.x - str_w) * 0.5
 		var draw_y := size.y * 0.5 + (ascent - descent) * 0.5
 		var base_pos := Vector2(draw_x, draw_y)
@@ -169,8 +204,8 @@ func _draw() -> void:
 		)
 		return
 
-	var widths := _compute_char_widths(font, fs, display_text)
-	var total_w := _total_width(widths)
+	var widths := _cached_widths
+	var total_w := _cached_total_w
 	if total_w <= 1.0:
 		return
 

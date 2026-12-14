@@ -69,7 +69,9 @@ func _ready() -> void:
 	if not is_inside_tree():
 		return
 	_layout_planets()
-	get_viewport().size_changed.connect(_layout_planets)
+	get_viewport().size_changed.connect(_on_viewport_resized)
+	AdService.banner_height_changed.connect(_on_banner_height_changed)
+	AdService.show_banner()
 	_start_active_glow_animation()
 	# Preload the alternate mode backdrop in the background only if not yet loaded
 	var is_hard := (GameState.get_difficulty() == GameState.DIFFICULTY_HARD)
@@ -254,8 +256,21 @@ func _build_planet_nodes() -> void:
 	map_canvas.move_child(koro_marker, map_canvas.get_child_count() - 1)
 
 
+func _exit_tree() -> void:
+	if AdService != null and AdService.banner_height_changed.is_connected(_on_banner_height_changed):
+		AdService.banner_height_changed.disconnect(_on_banner_height_changed)
+
+
+func _on_banner_height_changed(_height_px: int) -> void:
+	_on_viewport_resized()
+
+
+func _on_viewport_resized() -> void:
+	_layout_planets()
+
+
 func _layout_planets() -> void:
-	ResponsiveUI.apply_safe_and_responsive_margins(safe_margin, get_viewport(), 28, 28, 36)
+	ResponsiveUI.apply_safe_and_responsive_margins(safe_margin, get_viewport(), 28, 28, 36 + AdService.get_banner_safe_height())
 	ResponsiveUI.apply_adaptive_text_rules(self, get_viewport())
 	ResponsiveUI.fit_curved_ribbon_label(
 		header_banner,

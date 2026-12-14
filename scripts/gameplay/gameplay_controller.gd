@@ -218,6 +218,8 @@ func _ready() -> void:
 	AdService.rewarded_auto_solve_completed.connect(_on_ad_auto_solve_received)
 	AdService.rewarded_ad_failed.connect(_on_ad_failed)
 	AdService.rewarded_ad_dismissed.connect(_on_ad_dismissed)
+	AdService.banner_height_changed.connect(_on_banner_height_changed)
+	AdService.show_banner()
 
 	victory_panel.visible = false
 	celebration_fx.stop_and_hide()
@@ -253,6 +255,8 @@ func _exit_tree() -> void:
 			AdService.rewarded_ad_failed.disconnect(_on_ad_failed)
 		if AdService.rewarded_ad_dismissed.is_connected(_on_ad_dismissed):
 			AdService.rewarded_ad_dismissed.disconnect(_on_ad_dismissed)
+		if AdService.banner_height_changed.is_connected(_on_banner_height_changed):
+			AdService.banner_height_changed.disconnect(_on_banner_height_changed)
 
 
 func _stop_difficulty_badge_tween() -> void:
@@ -482,9 +486,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		board.handle_screen_input(event, camera)
 
 
+func _on_banner_height_changed(_height_px: int) -> void:
+	_on_viewport_resized()
+
+
 func _on_viewport_resized() -> void:
 	var vp := get_viewport()
-	ResponsiveUI.apply_safe_and_responsive_margins(safe_margin, vp, 24, 28, 36)
+	ResponsiveUI.apply_safe_and_responsive_margins(safe_margin, vp, 24, 28, 36 + AdService.get_banner_safe_height())
 	ResponsiveUI.apply_adaptive_text_rules($HUD, vp)
 	_fit_chapter_label_to_ribbon()
 	_resize_bottom_hud_buttons(vp)
@@ -787,6 +795,8 @@ func _adjust_camera_for_large_board(hud_bounds: Dictionary = {}) -> void:
 
 func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 	_advance_gen += 1
+	AdService.on_level_started()
+	AdService.show_banner()
 	is_auto_solving = false
 	cached_hint_path.clear()
 	_set_action_buttons_disabled(false)
@@ -1713,6 +1723,15 @@ func _on_map_pressed() -> void:
 	SceneTransition.change_scene("res://scenes/map/planet_map_3d.tscn")
 
 
+func _get_global_completed_level_index() -> int:
+	var idx := 0
+	for pid in GameState.PLANET_ORDER:
+		if pid == GameState.current_planet_id:
+			return idx + GameState.current_level_num
+		idx += GameState.get_total_levels(pid)
+	return GameState.current_level_num
+
+
 func _on_next_btn_pressed() -> void:
 	if AdService.is_ad_in_progress():
 		return
@@ -1720,26 +1739,36 @@ func _on_next_btn_pressed() -> void:
 	if _pending_ending:
 		SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
 	elif _pending_planet_map:
-		var cur_idx := GameState.PLANET_ORDER.find(GameState.current_planet_id)
-		if cur_idx >= 0 and cur_idx + 1 < GameState.PLANET_ORDER.size():
-			var next_planet := GameState.PLANET_ORDER[cur_idx + 1]
-			_start_level(next_planet, 1, true)
-		else:
-			SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
+		var completed_idx := _get_global_completed_level_index()
+		var go_next_planet := func() -> void:
+			if not is_inside_tree():
+				return
+			var cur_idx := GameState.PLANET_ORDER.find(GameState.current_planet_id)
+			if cur_idx >= 0 and cur_idx + 1 < GameState.PLANET_ORDER.size():
+				var next_planet := GameState.PLANET_ORDER[cur_idx + 1]
+				_start_level(next_planet, 1, true)
+			else:
+				SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
+		AdService.try_show_interstitial(completed_idx, go_next_planet)
 	elif _is_fail_modal:
 		_is_fail_modal = false
 		_start_level(GameState.current_planet_id, GameState.current_level_num, true)
 	else:
-		var next_lv := GameState.current_level_num + 1
-		var total := GameState.get_total_levels(GameState.current_planet_id)
-		if next_lv <= total:
-			_start_level(GameState.current_planet_id, next_lv, true)
-		else:
-			var cur_idx := GameState.PLANET_ORDER.find(GameState.current_planet_id)
-			if cur_idx >= 0 and cur_idx + 1 < GameState.PLANET_ORDER.size():
-				_start_level(GameState.PLANET_ORDER[cur_idx + 1], 1, true)
+		var completed_idx := _get_global_completed_level_index()
+		var go_next_level := func() -> void:
+			if not is_inside_tree():
+				return
+			var next_lv := GameState.current_level_num + 1
+			var total := GameState.get_total_levels(GameState.current_planet_id)
+			if next_lv <= total:
+				_start_level(GameState.current_planet_id, next_lv, true)
 			else:
-				SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
+				var cur_idx := GameState.PLANET_ORDER.find(GameState.current_planet_id)
+				if cur_idx >= 0 and cur_idx + 1 < GameState.PLANET_ORDER.size():
+					_start_level(GameState.PLANET_ORDER[cur_idx + 1], 1, true)
+				else:
+					SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
+		AdService.try_show_interstitial(completed_idx, go_next_level)
 
 
 func _on_undo_pressed() -> void:

@@ -172,6 +172,80 @@ func _run_tests() -> void:
 	_assert_eq(auto_solve_signals.size(), 1, "Case 7: ignored auto_solve did not emit")
 	_assert_eq(revive_signals.size(), 1, "Case 7: ignored revive did not emit")
 
+	# --- Case 8: Banner default auto-visible & show / hide / destroy ---
+	var banner_heights: Array[int] = []
+	ad_svc.banner_height_changed.connect(func(h: int) -> void: banner_heights.append(h))
+
+	_assert(ad_svc.is_banner_visible(), "Case 8: banner auto-enabled by default")
+	_assert_eq(ad_svc.get_banner_safe_height(), AdServiceScript.BANNER_SAFE_HEIGHT_PX, "Case 8: default safe height reserves BANNER_SAFE_HEIGHT_PX")
+
+	ad_svc.hide_banner()
+	_assert(not ad_svc.is_banner_visible(), "Case 8: banner hidden after hide_banner()")
+	_assert_eq(ad_svc.get_banner_safe_height(), 0, "Case 8: safe height is 0 after hide_banner()")
+	_assert_eq(banner_heights.size(), 1, "Case 8: hide_banner emits banner_height_changed")
+	_assert_eq(banner_heights[0], 0, "Case 8: hide_banner emits 0")
+
+	ad_svc.show_banner()
+	_assert(ad_svc.is_banner_visible(), "Case 8: banner visible after show_banner()")
+	_assert_eq(ad_svc.get_banner_safe_height(), AdServiceScript.BANNER_SAFE_HEIGHT_PX, "Case 8: safe height matches BANNER_SAFE_HEIGHT_PX")
+	_assert_eq(banner_heights.size(), 2, "Case 8: show_banner emits banner_height_changed")
+	_assert_eq(banner_heights[1], AdServiceScript.BANNER_SAFE_HEIGHT_PX, "Case 8: emitted height is BANNER_SAFE_HEIGHT_PX")
+
+	ad_svc.destroy_banner()
+	_assert(not ad_svc.is_banner_visible(), "Case 8: banner not visible after destroy_banner()")
+	_assert(not ad_svc.is_banner_loaded(), "Case 8: banner_loaded false after destroy_banner()")
+	_assert_eq(ad_svc.get_banner_safe_height(), 0, "Case 8: safe height is 0 after destroy_banner()")
+	_assert_eq(banner_heights[banner_heights.size() - 1], 0, "Case 8: destroy_banner emits 0")
+
+	# --- Case 9: try_show_interstitial rules (grace level < 4, watched rewarded, pacing + cooldown) ---
+	var inter_closed_events: Array[bool] = []
+	ad_svc.interstitial_ad_closed.connect(func(shown: bool) -> void: inter_closed_events.append(shown))
+
+	# 9a. Grace period: completed_level_index < 4 must NOT show, must still call on_closed
+	ad_svc.on_level_started()
+	var cb_calls: Array[int] = [0]
+	ad_svc.try_show_interstitial(2, func() -> void: cb_calls[0] += 1)
+	_assert_eq(cb_calls[0], 1, "Case 9a: grace level < 4 still invokes on_closed immediately")
+	_assert(not ad_svc.is_interstitial_showing(), "Case 9a: grace level < 4 does not show interstitial")
+	_assert_eq(inter_closed_events.size(), 0, "Case 9a: no interstitial_ad_closed emitted when skipped")
+
+	# 9b. Watched rewarded this level must NOT show interstitial, must still call on_closed
+	ad_svc.on_level_started()
+	ad_svc._watched_rewarded_this_level = true
+	ad_svc._levels_since_interstitial = AdServiceScript.INTERSTITIAL_EVERY_N_LEVELS
+	ad_svc._last_interstitial_time_sec = -9999.0
+	ad_svc.try_show_interstitial(10, func() -> void: cb_calls[0] += 1)
+	_assert_eq(cb_calls[0], 2, "Case 9b: watched_rewarded_this_level still invokes on_closed")
+	_assert(not ad_svc.is_interstitial_showing(), "Case 9b: watched_rewarded_this_level skips interstitial")
+
+	# 9c. Eligible level (>= 4, pacing met, cooldown met, no rewarded watched) shows interstitial and calls on_closed on dismiss
+	ad_svc.on_level_started()
+	ad_svc._levels_since_interstitial = AdServiceScript.INTERSTITIAL_EVERY_N_LEVELS - 1
+	ad_svc._last_interstitial_time_sec = -9999.0
+	ad_svc.try_show_interstitial(5, func() -> void: cb_calls[0] += 1)
+	_assert(ad_svc.is_interstitial_showing(), "Case 9c: eligible try_show_interstitial starts showing")
+	_assert(ad_svc.is_ad_in_progress(), "Case 9c: is_ad_in_progress true while interstitial showing")
+	_assert(mock_audio.paused, "Case 9c: audio paused while interstitial showing")
+	_assert_eq(cb_calls[0], 2, "Case 9c: on_closed not called before dismiss")
+	ad_svc.on_sdk_interstitial_showed()
+	ad_svc.on_sdk_interstitial_dismissed()
+	_assert_eq(cb_calls[0], 3, "Case 9c: on_closed called once on dismiss")
+	_assert(not ad_svc.is_interstitial_showing(), "Case 9c: interstitial_showing reset after dismiss")
+	_assert(not mock_audio.paused, "Case 9c: audio resumed after interstitial dismiss")
+	_assert_eq(inter_closed_events.size(), 1, "Case 9c: interstitial_ad_closed emitted once")
+	_assert(inter_closed_events[0], "Case 9c: interstitial_ad_closed(true) on dismiss")
+
+	# --- Case 10: force_show_interstitial pauses/resumes audio and calls on_closed once ---
+	var force_cb_calls: Array[int] = [0]
+	ad_svc.force_show_interstitial(func() -> void: force_cb_calls[0] += 1)
+	_assert(ad_svc.is_interstitial_showing(), "Case 10: force_show_interstitial bypasses cooldown/pacing")
+	_assert(mock_audio.paused, "Case 10: audio paused on force_show_interstitial")
+	ad_svc.on_sdk_interstitial_showed()
+	ad_svc.on_sdk_interstitial_dismissed()
+	_assert_eq(force_cb_calls[0], 1, "Case 10: force_show_interstitial invokes on_closed exactly once")
+	_assert(not mock_audio.paused, "Case 10: audio resumed after force_show_interstitial dismiss")
+	_assert(not ad_svc.is_ad_in_progress(), "Case 10: is_ad_in_progress false after force dismiss")
+
 	# Cleanup
 	ad_svc.free()
 	mock_gs.free()

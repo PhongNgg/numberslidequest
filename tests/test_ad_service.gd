@@ -280,6 +280,37 @@ func _run_tests() -> void:
 	_assert_eq(inter_closed_events.size(), inter_events_before_c12 + 1, "Case 12b: interstitial_ad_closed emitted once")
 	_assert(not inter_closed_events[inter_closed_events.size() - 1], "Case 12b: interstitial_ad_closed(false) on show timeout")
 
+	# --- Case 13: 3 consecutive wins (lv 4 -> lv 5 -> lv 6, cooldown elapsed) triggers interstitial on 3rd win ---
+	ad_svc._levels_since_interstitial = 0
+	ad_svc._last_interstitial_time_sec = -9999.0
+	var seq_cb_calls: Array[int] = [0]
+
+	# Win 1: lv 4 (1/3 -> skip, invoke on_closed immediately)
+	ad_svc.on_level_started()
+	ad_svc.try_show_interstitial(4, func() -> void: seq_cb_calls[0] += 1)
+	_assert(not ad_svc.is_interstitial_showing(), "Case 13: lv 4 (1/3) does not show interstitial")
+	_assert_eq(seq_cb_calls[0], 1, "Case 13: lv 4 invokes on_closed immediately")
+
+	# Win 2: lv 5 (2/3 -> skip, invoke on_closed immediately)
+	ad_svc.on_level_started()
+	ad_svc.try_show_interstitial(5, func() -> void: seq_cb_calls[0] += 1)
+	_assert(not ad_svc.is_interstitial_showing(), "Case 13: lv 5 (2/3) does not show interstitial")
+	_assert_eq(seq_cb_calls[0], 2, "Case 13: lv 5 invokes on_closed immediately")
+
+	var stats_before_win3: Dictionary = ad_svc.get_interstitial_debug_stats()
+	_assert_eq(int(stats_before_win3["levels"]), 2, "Case 13: debug stats reports levels=2 before 3rd win")
+	_assert_eq(int(stats_before_win3["every_n"]), 3, "Case 13: debug stats reports every_n=3")
+
+	# Win 3: lv 6 (3/3 -> show interstitial, invoke on_closed once after dismiss)
+	ad_svc.on_level_started()
+	ad_svc.try_show_interstitial(6, func() -> void: seq_cb_calls[0] += 1)
+	_assert(ad_svc.is_interstitial_showing(), "Case 13: lv 6 (3/3) triggers interstitial")
+	_assert_eq(seq_cb_calls[0], 2, "Case 13: lv 6 waits for dismiss before calling on_closed")
+	ad_svc.on_sdk_interstitial_showed()
+	ad_svc.on_sdk_interstitial_dismissed()
+	_assert_eq(seq_cb_calls[0], 3, "Case 13: lv 6 invokes on_closed exactly once after dismiss")
+	_assert(not ad_svc.is_interstitial_showing(), "Case 13: interstitial reset after lv 6 dismiss")
+
 	# Cleanup
 	ad_svc.free()
 	mock_gs.free()

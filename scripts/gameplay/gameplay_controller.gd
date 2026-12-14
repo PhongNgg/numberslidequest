@@ -1387,16 +1387,21 @@ func _play_quick_level_celebration_and_advance(accent: Color, reward_hints: int 
 	koro_anchor.visible = true
 	koro_sprite.visible = true
 
-	var next_lv := GameState.current_level_num + 1
-	var total := GameState.get_total_levels(GameState.current_planet_id)
-	if next_lv <= total:
-		_start_level(GameState.current_planet_id, next_lv, true)
-	else:
-		var cur_idx := GameState.PLANET_ORDER.find(GameState.current_planet_id)
-		if cur_idx >= 0 and cur_idx + 1 < GameState.PLANET_ORDER.size():
-			_start_level(GameState.PLANET_ORDER[cur_idx + 1], 1, true)
+	var completed_idx := _get_global_completed_level_index()
+	var advance_to_next := func() -> void:
+		if not is_inside_tree() or my_gen != _advance_gen:
+			return
+		var next_lv := GameState.current_level_num + 1
+		var total := GameState.get_total_levels(GameState.current_planet_id)
+		if next_lv <= total:
+			_start_level(GameState.current_planet_id, next_lv, true)
 		else:
-			SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
+			var cur_idx := GameState.PLANET_ORDER.find(GameState.current_planet_id)
+			if cur_idx >= 0 and cur_idx + 1 < GameState.PLANET_ORDER.size():
+				_start_level(GameState.PLANET_ORDER[cur_idx + 1], 1, true)
+			else:
+				SceneTransition.change_scene("res://scenes/ending/ending_revive.tscn")
+	AdService.try_show_interstitial(completed_idx, advance_to_next)
 
 
 func _play_ending_seed_cinematic(planet_sprite_path: String, accent: Color) -> void:

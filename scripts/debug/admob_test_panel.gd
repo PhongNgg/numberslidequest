@@ -349,7 +349,16 @@ func _refresh_status() -> void:
 		var i_loading: bool = bool(_ad_service.call("is_interstitial_loading"))
 		var i_showing: bool = bool(_ad_service.call("is_interstitial_showing"))
 		var i_state := "Showing" if i_showing else ("Ready" if i_ready else ("Loading" if i_loading else "Not Ready"))
-		_interstitial_status_label.text = "INTERSTITIAL: %s" % i_state
+		var stats: Dictionary = _ad_service.call("get_interstitial_debug_stats")
+		var cd_sec := int(ceil(float(stats.get("cooldown_left_sec", 0.0))))
+		var rew_tag := " | Rew" if bool(stats.get("watched_rewarded", false)) else ""
+		_interstitial_status_label.text = "INTERSTITIAL: %s | Lv %d/%d | CD %ds%s" % [
+			i_state,
+			int(stats.get("levels", 0)),
+			int(stats.get("every_n", 3)),
+			cd_sec,
+			rew_tag,
+		]
 
 	if _rewarded_status_label != null:
 		var r_busy: bool = bool(_ad_service.call("is_ad_in_progress"))

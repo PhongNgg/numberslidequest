@@ -265,6 +265,15 @@ func is_interstitial_showing() -> bool:
 	return _interstitial_showing
 
 
+func get_interstitial_debug_stats() -> Dictionary:
+	return {
+		"levels": _levels_since_interstitial,
+		"every_n": INTERSTITIAL_EVERY_N_LEVELS,
+		"cooldown_left_sec": maxf(0.0, INTERSTITIAL_COOLDOWN_SEC - (Time.get_ticks_msec() / 1000.0 - _last_interstitial_time_sec)),
+		"watched_rewarded": _watched_rewarded_this_level,
+	}
+
+
 func get_active_unit_ids() -> Dictionary:
 	return {
 		"banner": _resolve_banner_unit_id(),

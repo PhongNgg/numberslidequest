@@ -3,23 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cugopn77tknkn"
-path.bptc="res://.godot/imported/ribbon_ch5_tho.webp-eef60f98f50b98af858a30cbce48be48.bptc.ctex"
-path.astc="res://.godot/imported/ribbon_ch5_tho.webp-eef60f98f50b98af858a30cbce48be48.astc.ctex"
+path="res://.godot/imported/ribbon_ch5_tho.webp-eef60f98f50b98af858a30cbce48be48.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/03_chapter_ribbons/ribbon_ch5_tho.webp"
-dest_files=["res://.godot/imported/ribbon_ch5_tho.webp-eef60f98f50b98af858a30cbce48be48.bptc.ctex", "res://.godot/imported/ribbon_ch5_tho.webp-eef60f98f50b98af858a30cbce48be48.astc.ctex"]
+dest_files=["res://.godot/imported/ribbon_ch5_tho.webp-eef60f98f50b98af858a30cbce48be48.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=1
 compress/high_quality=true
-compress/lossy_quality=0.7
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

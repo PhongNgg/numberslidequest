@@ -386,7 +386,14 @@ shadow_color = Color(0.035, 0.078, 0.157, 0.8)
 shadow_offset = Vector2(0, 3)
 arch_ratio = 0.14
 
-[node name="SoundBtn" type="Button" parent="HUD/SafeMargin/RootVBox/TopRow"]
+[node name="RightButtonsCol" type="VBoxContainer" parent="HUD/SafeMargin/RootVBox/TopRow"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="SoundBtn" type="Button" parent="HUD/SafeMargin/RootVBox/TopRow/RightButtonsCol"]
 custom_minimum_size = Vector2(92, 92)
 layout_mode = 2
 size_flags_vertical = 4
@@ -961,7 +968,7 @@ mouse_filter = 2
 script = ExtResource("27_celebration_fx")
 
 [connection signal="pressed" from="HUD/SafeMargin/RootVBox/TopRow/MapBtn" to="." method="_on_map_pressed"]
-[connection signal="pressed" from="HUD/SafeMargin/RootVBox/TopRow/SoundBtn" to="." method="_on_sound_btn_pressed"]
+[connection signal="pressed" from="HUD/SafeMargin/RootVBox/TopRow/RightButtonsCol/SoundBtn" to="." method="_on_sound_btn_pressed"]
 [connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/GuideCol/GuideBtn" to="." method="_on_guide_btn_pressed"]
 [connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/HintCol/HintBtn" to="." method="_on_hint_pressed"]
 [connection signal="pressed" from="HUD/SafeMargin/RootVBox/BottomDock/BottomBar/AutoSolveCol/AutoSolveBtn" to="." method="_on_auto_solve_pressed"]

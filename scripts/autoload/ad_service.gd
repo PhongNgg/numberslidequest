@@ -882,6 +882,9 @@ func on_sdk_interstitial_dismissed() -> void:
 	_emit_debug_event("Interstitial dismissed")
 	var cb := _pending_interstitial_cb
 	_pending_interstitial_cb = Callable()
+	var gs := _get_game_state()
+	if gs != null and gs.has_method("record_interstitial_shown"):
+		gs.call("record_interstitial_shown")
 	interstitial_ad_closed.emit(true)
 	_invoke_callback(cb)
 

@@ -14,6 +14,7 @@ var _banner_status_label: Label
 var _interstitial_status_label: Label
 var _rewarded_status_label: Label
 var _iap_status_label: Label
+var _soft_offer_status_label: Label
 var _log_label: Label
 var _refresh_timer: Timer
 var _logs: PackedStringArray = PackedStringArray()
@@ -146,22 +147,22 @@ func _build_ui() -> void:
 	var btn_force_inter := _make_action_btn("Show Interstitial (Force)", Color(0.32, 0.20, 0.50, 0.95))
 	btn_force_inter.pressed.connect(func() -> void:
 		if _ad_service != null:
+			if _panel_root != null and _panel_root.visible:
+				_toggle_panel()
 			_ad_service.call("force_show_interstitial", func() -> void:
 				if is_inside_tree():
 					_refresh_status()
 			)
-			if is_inside_tree():
-				_refresh_status()
 	)
 	var btn_try_inter := _make_action_btn("Try Interstitial (Rules)", Color(0.22, 0.24, 0.40, 0.95))
 	btn_try_inter.pressed.connect(func() -> void:
 		if _ad_service != null:
+			if _panel_root != null and _panel_root.visible:
+				_toggle_panel()
 			_ad_service.call("try_show_interstitial", 10, func() -> void:
 				if is_inside_tree():
 					_refresh_status()
 			)
-			if is_inside_tree():
-				_refresh_status()
 	)
 	inter_row.add_child(btn_force_inter)
 	inter_row.add_child(btn_try_inter)
@@ -206,6 +207,13 @@ func _build_ui() -> void:
 	_iap_status_label = _make_section_label("IAP MOCK: OK")
 	vbox.add_child(_iap_status_label)
 
+	_soft_offer_status_label = Label.new()
+	_soft_offer_status_label.text = "SoftOffer: inter=0/1 | cooldown=0s | store=N/A"
+	_soft_offer_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_soft_offer_status_label.add_theme_font_size_override("font_size", 17)
+	_soft_offer_status_label.add_theme_color_override("font_color", Color(0.84, 0.92, 1.0, 1.0))
+	vbox.add_child(_soft_offer_status_label)
+
 	var iap_outcome_row := HBoxContainer.new()
 	iap_outcome_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(iap_outcome_row)
@@ -247,9 +255,12 @@ func _build_ui() -> void:
 	btn_reset_noads.pressed.connect(func() -> void:
 		var tree := get_tree()
 		var gs := tree.root.get_node_or_null("GameState") if tree != null else null
-		if gs != null and gs.has_method("set_ads_removed"):
-			gs.call("set_ads_removed", false)
-			_on_debug_ad_event("Reset ads_removed = false")
+		if gs != null:
+			if gs.has_method("set_ads_removed"):
+				gs.call("set_ads_removed", false)
+			if gs.has_method("reset_remove_ads_soft_offer_state"):
+				gs.call("reset_remove_ads_soft_offer_state")
+			_on_debug_ad_event("Reset ads_removed & soft-offer state")
 			_refresh_status()
 	)
 	iap_helper_row.add_child(btn_open_autosolve)
@@ -381,6 +392,24 @@ func _refresh_status() -> void:
 		var bm := _get_billing_manager()
 		var outcome := str(bm.get("debug_mock_outcome")).to_upper() if bm != null else "N/A"
 		_iap_status_label.text = "IAP MOCK: %s" % outcome
+	if _soft_offer_status_label != null:
+		var tree := get_tree()
+		var gs := tree.root.get_node_or_null("GameState") if tree != null else null
+		var bm := _get_billing_manager()
+		var inter_cnt := int(gs.get("session_interstitials_shown")) if gs != null else 0
+		var inter_req := int(gs.get("REMOVE_ADS_SOFT_OFFER_AFTER_INTERSTITIALS")) if gs != null else 1
+		var cd_left := 0
+		if gs != null:
+			var prog: Variant = gs.get("progress")
+			if prog is Dictionary:
+				var last_unix := int((prog as Dictionary).get("last_remove_ads_offer_unix", 0))
+				if last_unix > 0:
+					var cd_total := int(gs.get("REMOVE_ADS_SOFT_OFFER_COOLDOWN_SEC"))
+					cd_left = maxi(0, cd_total - (int(Time.get_unix_time_from_system()) - last_unix))
+		var store_txt := "Ready" if (bm != null and bm.has_method("is_store_ready") and bool(bm.call("is_store_ready"))) else "NotReady"
+		_soft_offer_status_label.text = "SoftOffer: inter=%d/%d | cooldown=%ds | store=%s" % [
+			inter_cnt, inter_req, cd_left, store_txt
+		]
 	if _ad_service == null or not is_instance_valid(_ad_service):
 		return
 	var is_android: bool = bool(_ad_service.call("is_android_runtime"))

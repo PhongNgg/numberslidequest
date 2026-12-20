@@ -179,6 +179,39 @@ func _run_tests() -> void:
 	_assert_eq(int(end_res["reward_surges"]), 0, "Case 8: ending grants 0 bonus surges")
 	_assert_eq(int(end_res["reward_auto_solves"]), 0, "Case 8: ending grants 0 bonus auto_solves")
 
+	# --- Case 9: Remove Ads soft-offer after interstitials & 24h cooldown ---
+	var gs_so: Node = GameStateScript.new()
+	gs_so.set_save_path(TMP_SAVE)
+	gs_so._init_default_progress()
+	var t0: int = 1700000000
+	_assert(not gs_so.can_show_remove_ads_soft_offer(t0), "Case 9: 0 interstitials -> false")
+	_assert_eq(gs_so.record_interstitial_shown(), 1, "Case 9: record_interstitial_shown -> 1")
+	_assert(gs_so.can_show_remove_ads_soft_offer(t0), "Case 9: 1 interstitial -> true")
+
+	gs_so.mark_remove_ads_soft_offer_shown(t0)
+	_assert(not gs_so.can_show_remove_ads_soft_offer(t0 + GameStateScript.REMOVE_ADS_SOFT_OFFER_COOLDOWN_SEC - 1), "Case 9: within 24h cooldown -> false")
+	_assert(gs_so.can_show_remove_ads_soft_offer(t0 + GameStateScript.REMOVE_ADS_SOFT_OFFER_COOLDOWN_SEC), "Case 9: at >= 24h cooldown -> true")
+
+	var gs_so_reload: Node = GameStateScript.new()
+	gs_so_reload.set_save_path(TMP_SAVE)
+	gs_so_reload._init_default_progress()
+	gs_so_reload.load_save()
+	_assert_eq(int(gs_so_reload.progress.get("last_remove_ads_offer_unix", 0)), t0, "Case 9: last_remove_ads_offer_unix persisted across save/load")
+	gs_so_reload.session_interstitials_shown = GameStateScript.REMOVE_ADS_SOFT_OFFER_AFTER_INTERSTITIALS
+	_assert(not gs_so_reload.can_show_remove_ads_soft_offer(t0 + 1000), "Case 9: persisted cooldown blocks soft offer")
+	_assert(gs_so_reload.can_show_remove_ads_soft_offer(t0 + GameStateScript.REMOVE_ADS_SOFT_OFFER_COOLDOWN_SEC), "Case 9: persisted cooldown expires after 24h")
+
+	gs_so.reset_remove_ads_soft_offer_state()
+	_assert_eq(gs_so.session_interstitials_shown, 0, "Case 9: reset_remove_ads_soft_offer_state clears counter")
+	_assert_eq(int(gs_so.progress.get("last_remove_ads_offer_unix", -1)), 0, "Case 9: reset_remove_ads_soft_offer_state clears cooldown")
+	gs_so.record_interstitial_shown()
+	_assert(gs_so.can_show_remove_ads_soft_offer(t0 + 10), "Case 9: eligible immediately after reset + 1 interstitial")
+
+	gs_so.set_ads_removed(true)
+	_assert(not gs_so.can_show_remove_ads_soft_offer(t0 + GameStateScript.REMOVE_ADS_SOFT_OFFER_COOLDOWN_SEC + 100), "Case 9: ads_removed=true -> always false")
+	gs_so.free()
+	gs_so_reload.free()
+
 	# Cleanup
 	gs.free()
 	gs2.free()

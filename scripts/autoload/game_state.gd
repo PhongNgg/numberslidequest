@@ -38,6 +38,8 @@ const CHAPTER_KEY_REWARDS: Dictionary = {
 const DEFAULT_HINTS: int = 5
 const DEFAULT_AUTO_SOLVES: int = 2
 const MAX_STORED_PURCHASE_TOKENS: int = 50
+const REMOVE_ADS_SOFT_OFFER_AFTER_INTERSTITIALS: int = 1
+const REMOVE_ADS_SOFT_OFFER_COOLDOWN_SEC: int = 86400
 
 const STAR_3_PAR_RATIO: float = 1.15
 const STAR_2_PAR_RATIO: float = 1.60
@@ -262,6 +264,7 @@ var current_planet_id: String = "kim"
 var current_level_num: int = 1
 
 var progress: Dictionary = {}
+var session_interstitials_shown: int = 0
 
 
 static func _make_default_mode_progress() -> Dictionary:
@@ -288,6 +291,7 @@ func _init_default_progress() -> void:
 		"remove_ads": false,
 		"purchased_auto_solves": 0,
 		"consumed_purchase_tokens": [],
+		"last_remove_ads_offer_unix": 0,
 		"easy": _make_default_mode_progress(),
 		"hard": _make_default_mode_progress(),
 	}
@@ -480,6 +484,7 @@ func load_save() -> void:
 	progress["purchased_auto_solves"] = maxi(0, int(progress.get("purchased_auto_solves", 0)))
 	if typeof(progress.get("consumed_purchase_tokens", null)) != TYPE_ARRAY:
 		progress["consumed_purchase_tokens"] = []
+	progress["last_remove_ads_offer_unix"] = maxi(0, int(progress.get("last_remove_ads_offer_unix", 0)))
 
 
 func save_game() -> void:
@@ -673,6 +678,33 @@ func set_ads_removed(removed: bool, save_immediately: bool = true) -> void:
 	if save_immediately:
 		save_game()
 	ads_removed_changed.emit(removed)
+
+
+func record_interstitial_shown() -> int:
+	session_interstitials_shown += 1
+	return session_interstitials_shown
+
+
+func can_show_remove_ads_soft_offer(now_unix: int = -1) -> bool:
+	if is_ads_removed():
+		return false
+	if session_interstitials_shown < REMOVE_ADS_SOFT_OFFER_AFTER_INTERSTITIALS:
+		return false
+	var now := int(Time.get_unix_time_from_system()) if now_unix < 0 else now_unix
+	var last_shown := int(progress.get("last_remove_ads_offer_unix", 0))
+	return (now - last_shown) >= REMOVE_ADS_SOFT_OFFER_COOLDOWN_SEC
+
+
+func mark_remove_ads_soft_offer_shown(now_unix: int = -1) -> void:
+	var now := int(Time.get_unix_time_from_system()) if now_unix < 0 else now_unix
+	progress["last_remove_ads_offer_unix"] = maxi(0, now)
+	save_game()
+
+
+func reset_remove_ads_soft_offer_state() -> void:
+	session_interstitials_shown = 0
+	progress["last_remove_ads_offer_unix"] = 0
+	save_game()
 
 
 func has_granted_purchase_token(token: String) -> bool:

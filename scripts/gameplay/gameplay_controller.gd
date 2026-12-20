@@ -1,5 +1,7 @@
 extends Control
 
+const RemoveAdsPopupScript := preload("res://scripts/ui/remove_ads_popup.gd")
+
 @onready var bg_rect: TextureRect = $BgRect
 @onready var viewport_container: SubViewportContainer = $ViewportContainer
 @onready var sub_viewport: SubViewport = $ViewportContainer/SubViewport
@@ -15,7 +17,8 @@ extends Control
 @onready var key_energy_row: HBoxContainer = $HUD/SafeMargin/RootVBox/KeyEnergyRow
 @onready var key_progress_bar: ProgressBar = $HUD/SafeMargin/RootVBox/KeyEnergyRow/KeyProgressBar
 @onready var difficulty_badge: TextureRect = $HUD/SafeMargin/RootVBox/KeyEnergyRow/KeyProgressBar/DifficultyBadge
-@onready var sound_btn: Button = $HUD/SafeMargin/RootVBox/TopRow/SoundBtn
+@onready var right_buttons_col: VBoxContainer = $HUD/SafeMargin/RootVBox/TopRow/RightButtonsCol
+@onready var sound_btn: Button = $HUD/SafeMargin/RootVBox/TopRow/RightButtonsCol/SoundBtn
 @onready var mechanic_label: Label = $HUD/SafeMargin/RootVBox/MechanicHint
 @onready var bottom_dock: PanelContainer = $HUD/SafeMargin/RootVBox/BottomDock
 @onready var bottom_bar: HBoxContainer = $HUD/SafeMargin/RootVBox/BottomDock/BottomBar
@@ -166,6 +169,9 @@ var _pending_planet_map: bool = false
 var _advance_gen: int = 0
 var cached_hint_path: Array[Vector2i] = []
 var is_auto_solving: bool = false
+var _no_ads_btn: Button = null
+var _remove_ads_popup: Control = null
+var _pending_soft_offer: bool = false
 
 
 func _load_tex_safe(path: String) -> Texture2D:
@@ -191,6 +197,7 @@ func _ready() -> void:
 	_blue_pill_tex = _load_tex_safe(BLUE_PILL_BTN_PATH)
 	_setup_koro_contact_shadow()
 	_setup_revive_controls()
+	_setup_no_ads_button()
 
 	_on_viewport_resized()
 	get_viewport().size_changed.connect(_on_viewport_resized)
@@ -208,7 +215,9 @@ func _ready() -> void:
 	AdService.rewarded_ad_failed.connect(_on_ad_failed)
 	AdService.rewarded_ad_dismissed.connect(_on_ad_dismissed)
 	AdService.banner_height_changed.connect(_on_banner_height_changed)
+	AdService.interstitial_ad_closed.connect(_on_interstitial_ad_closed)
 	AdService.show_banner()
+	GameState.ads_removed_changed.connect(_on_ads_removed_changed)
 	if BillingManager != null:
 		BillingManager.purchase_succeeded.connect(_on_iap_purchase_succeeded)
 		BillingManager.purchase_pending.connect(_on_iap_purchase_pending)
@@ -252,6 +261,10 @@ func _exit_tree() -> void:
 			AdService.rewarded_ad_dismissed.disconnect(_on_ad_dismissed)
 		if AdService.banner_height_changed.is_connected(_on_banner_height_changed):
 			AdService.banner_height_changed.disconnect(_on_banner_height_changed)
+		if AdService.interstitial_ad_closed.is_connected(_on_interstitial_ad_closed):
+			AdService.interstitial_ad_closed.disconnect(_on_interstitial_ad_closed)
+	if GameState != null and GameState.ads_removed_changed.is_connected(_on_ads_removed_changed):
+		GameState.ads_removed_changed.disconnect(_on_ads_removed_changed)
 	if BillingManager != null:
 		if BillingManager.purchase_succeeded.is_connected(_on_iap_purchase_succeeded):
 			BillingManager.purchase_succeeded.disconnect(_on_iap_purchase_succeeded)
@@ -490,7 +503,7 @@ func _setup_koro_contact_shadow() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_auto_solving and not victory_panel.visible and not guide_overlay.visible and not ad_hint_overlay.visible:
+	if not is_auto_solving and not victory_panel.visible and not guide_overlay.visible and not ad_hint_overlay.visible and not (_remove_ads_popup != null and _remove_ads_popup.visible):
 		board.handle_screen_input(event, camera)
 
 
@@ -544,6 +557,138 @@ func _refresh_board_and_koro_layout() -> void:
 	_hud_layout_retries = 0
 	_adjust_camera_for_large_board(hud_bounds)
 	_position_koro_on_board_rim(hud_bounds)
+
+
+func _setup_no_ads_button() -> void:
+	if _no_ads_btn != null or right_buttons_col == null:
+		return
+	_no_ads_btn = RemoveAdsPopupScript.create_no_ads_button()
+	_no_ads_btn.name = "NoAdsBtn"
+	_no_ads_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var ads_removed := GameState.is_ads_removed()
+	_no_ads_btn.visible = not ads_removed
+	_no_ads_btn.disabled = ads_removed
+	_no_ads_btn.pressed.connect(_on_no_ads_btn_pressed)
+	right_buttons_col.add_child(_no_ads_btn)
+
+
+func _on_no_ads_btn_pressed() -> void:
+	if GameState.is_ads_removed() or is_auto_solving or victory_panel.visible or guide_overlay.visible or ad_hint_overlay.visible:
+		return
+	if (board != null and not board.input_enabled) or _pending_ending or _pending_planet_map:
+		return
+	if AdService.is_ad_in_progress():
+		return
+	if BillingManager != null and BillingManager.is_busy():
+		return
+	AudioManager.play_sfx("snap", 1.0, -4.0)
+	_open_remove_ads_popup(false)
+
+
+func _open_remove_ads_popup(is_soft_offer: bool) -> void:
+	if GameState.is_ads_removed():
+		return
+	if _remove_ads_popup == null:
+		var hud := get_node_or_null("HUD")
+		if hud == null:
+			return
+		_remove_ads_popup = RemoveAdsPopupScript.new()
+		hud.add_child(_remove_ads_popup)
+		_remove_ads_popup.connect("closed", _on_remove_ads_popup_closed)
+	if board != null:
+		board.input_enabled = false
+	_remove_ads_popup.call("open", is_soft_offer)
+
+
+func _on_remove_ads_popup_closed() -> void:
+	if board == null:
+		return
+	if is_auto_solving or victory_panel.visible or guide_overlay.visible or ad_hint_overlay.visible or _pending_ending or _pending_planet_map:
+		return
+	board.input_enabled = true
+
+
+func _on_ads_removed_changed(removed: bool) -> void:
+	if _no_ads_btn != null:
+		_no_ads_btn.visible = not removed
+		_no_ads_btn.disabled = removed
+	if removed:
+		_pending_soft_offer = false
+
+
+func _on_interstitial_ad_closed(shown: bool) -> void:
+	if not shown:
+		return
+	if GameState.can_show_remove_ads_soft_offer():
+		_pending_soft_offer = true
+		call_deferred("_schedule_pending_soft_offer")
+	elif OS.is_debug_build():
+		print("[SoftOffer] not eligible after interstitial: inter=%d/%d ads_removed=%s" % [
+			GameState.session_interstitials_shown,
+			GameState.REMOVE_ADS_SOFT_OFFER_AFTER_INTERSTITIALS,
+			str(GameState.is_ads_removed()),
+		])
+
+
+func _schedule_pending_soft_offer() -> void:
+	if not _pending_soft_offer or not is_inside_tree():
+		return
+	var gen := _advance_gen
+	var tree := get_tree()
+	if tree == null:
+		return
+	tree.create_timer(0.55).timeout.connect(func() -> void:
+		if not is_inside_tree() or gen != _advance_gen:
+			return
+		_try_show_pending_soft_offer()
+	, CONNECT_ONE_SHOT)
+
+
+func _try_show_pending_soft_offer() -> void:
+	if not _pending_soft_offer or not is_inside_tree():
+		return
+	_pending_soft_offer = false
+	if GameState.is_ads_removed():
+		if OS.is_debug_build():
+			print("[SoftOffer] skipped: ads_removed")
+		return
+	if _pending_ending or _pending_planet_map:
+		if OS.is_debug_build():
+			print("[SoftOffer] skipped: pending_transition")
+		return
+	if is_auto_solving:
+		if OS.is_debug_build():
+			print("[SoftOffer] skipped: auto_solving")
+		return
+	if victory_panel.visible or guide_overlay.visible or ad_hint_overlay.visible:
+		if OS.is_debug_build():
+			print("[SoftOffer] skipped: modal_open (victory=%s guide=%s ad_hint=%s)" % [
+				str(victory_panel.visible), str(guide_overlay.visible), str(ad_hint_overlay.visible)
+			])
+		return
+	if AdService.is_ad_in_progress():
+		if OS.is_debug_build():
+			print("[SoftOffer] skipped: ad_in_progress")
+		return
+	if BillingManager == null:
+		if OS.is_debug_build():
+			print("[SoftOffer] skipped: billing_null")
+		return
+	if not BillingManager.is_store_ready() and not OS.is_debug_build():
+		return
+	if BillingManager.is_busy():
+		if OS.is_debug_build():
+			print("[SoftOffer] skipped: billing_busy")
+		return
+	if _remove_ads_popup != null and _remove_ads_popup.visible:
+		if OS.is_debug_build():
+			print("[SoftOffer] skipped: popup_already_open")
+		return
+	if OS.is_debug_build():
+		print("[SoftOffer] showing soft-offer popup (session_interstitials=%d)" % GameState.session_interstitials_shown)
+	GameState.mark_remove_ads_soft_offer_shown()
+	_log_telemetry("iap_remove_ads_soft_offer_shown", {"session_interstitials": GameState.session_interstitials_shown})
+	_open_remove_ads_popup(true)
 
 
 func _resize_bottom_hud_buttons(vp: Viewport) -> void:

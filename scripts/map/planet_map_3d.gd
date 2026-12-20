@@ -1,6 +1,7 @@
 extends Control
 
 const RemoveAdsPopupScript := preload("res://scripts/ui/remove_ads_popup.gd")
+const EnergyExchangePopupScript := preload("res://scripts/ui/energy_exchange_popup.gd")
 
 @onready var bg_rect: TextureRect = $BgRect
 @onready var bg_rect_fade: TextureRect = $BgRectFade
@@ -60,6 +61,8 @@ var _key_tex_cache: Texture2D
 var _is_traveling: bool = false
 var _no_ads_btn: Button = null
 var _remove_ads_popup: Control = null
+var _energy_popup: Control = null
+var _energy_badge_btn: Button = null
 
 
 func _ready() -> void:
@@ -67,6 +70,7 @@ func _ready() -> void:
 	_bg_normal_tex = bg_rect.texture
 	_apply_mode_backdrop(false)
 	_refresh_difficulty_buttons(false)
+	_setup_energy_badge_button()
 	_refresh_energy_badge(false)
 	_setup_remove_ads_ui()
 	_refresh_remove_ads_ui()
@@ -80,6 +84,7 @@ func _ready() -> void:
 	AdService.interstitial_ad_closed.connect(_on_interstitial_ad_closed)
 	AdService.show_banner()
 	GameState.ads_removed_changed.connect(_on_ads_removed_changed)
+	GameState.surge_charges_changed.connect(_on_surge_charges_changed)
 	_start_active_glow_animation()
 	# Prioritize preloading gameplay scene in the background
 	var gp_path := "res://scenes/gameplay/gameplay_3d.tscn"
@@ -277,8 +282,11 @@ func _exit_tree() -> void:
 			AdService.banner_height_changed.disconnect(_on_banner_height_changed)
 		if AdService.interstitial_ad_closed.is_connected(_on_interstitial_ad_closed):
 			AdService.interstitial_ad_closed.disconnect(_on_interstitial_ad_closed)
-	if GameState != null and GameState.ads_removed_changed.is_connected(_on_ads_removed_changed):
-		GameState.ads_removed_changed.disconnect(_on_ads_removed_changed)
+	if GameState != null:
+		if GameState.ads_removed_changed.is_connected(_on_ads_removed_changed):
+			GameState.ads_removed_changed.disconnect(_on_ads_removed_changed)
+		if GameState.surge_charges_changed.is_connected(_on_surge_charges_changed):
+			GameState.surge_charges_changed.disconnect(_on_surge_charges_changed)
 
 
 func _on_banner_height_changed(_height_px: int) -> void:
@@ -420,8 +428,76 @@ func _refresh_remove_ads_ui() -> void:
 		_no_ads_btn.disabled = ads_removed
 
 
+func _setup_energy_badge_button() -> void:
+	if energy_badge == null or _energy_badge_btn != null:
+		return
+	energy_badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	var energy_hbox := energy_badge.get_node_or_null("EnergyHBox") as HBoxContainer
+	if energy_hbox != null and energy_hbox.get_node_or_null("PlusHint") == null:
+		var plus_lbl := Label.new()
+		plus_lbl.name = "PlusHint"
+		plus_lbl.text = "+"
+		plus_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if energy_count_label != null:
+			var f := energy_count_label.get_theme_font("font")
+			if f != null:
+				plus_lbl.add_theme_font_override("font", f)
+		plus_lbl.add_theme_font_size_override("font_size", 28)
+		plus_lbl.add_theme_color_override("font_color", Color(0.58, 1.0, 0.72, 1.0))
+		plus_lbl.add_theme_color_override("font_outline_color", Color(0.08, 0.24, 0.14, 1.0))
+		plus_lbl.add_theme_constant_override("outline_size", 6)
+		energy_hbox.add_child(plus_lbl)
+	_energy_badge_btn = Button.new()
+	_energy_badge_btn.name = "EnergyBadgeBtn"
+	_energy_badge_btn.flat = true
+	_energy_badge_btn.focus_mode = Control.FOCUS_NONE
+	_energy_badge_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	_energy_badge_btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_energy_badge_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_energy_badge_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var empty_sb := StyleBoxEmpty.new()
+	_energy_badge_btn.add_theme_stylebox_override("normal", empty_sb)
+	_energy_badge_btn.add_theme_stylebox_override("hover", empty_sb)
+	_energy_badge_btn.add_theme_stylebox_override("pressed", empty_sb)
+	_energy_badge_btn.add_theme_stylebox_override("focus", empty_sb)
+	_energy_badge_btn.button_down.connect(_on_energy_badge_down)
+	_energy_badge_btn.button_up.connect(_on_energy_badge_up)
+	_energy_badge_btn.pressed.connect(_on_energy_badge_pressed)
+	energy_badge.add_child(_energy_badge_btn)
+
+
+func _on_energy_badge_down() -> void:
+	if energy_badge == null:
+		return
+	energy_badge.pivot_offset = energy_badge.size * 0.5
+	var tw := create_tween()
+	tw.tween_property(energy_badge, "scale", Vector2(0.94, 0.94), 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _on_energy_badge_up() -> void:
+	if energy_badge == null:
+		return
+	energy_badge.pivot_offset = energy_badge.size * 0.5
+	var tw := create_tween()
+	tw.tween_property(energy_badge, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _on_energy_badge_pressed() -> void:
+	if _is_traveling or AdService.is_ad_in_progress() or (new_game_overlay != null and new_game_overlay.visible) or (_remove_ads_popup != null and _remove_ads_popup.visible):
+		return
+	AudioManager.play_sfx("snap", 1.0, -4.0)
+	if _energy_popup == null:
+		_energy_popup = EnergyExchangePopupScript.new()
+		add_child(_energy_popup)
+	_energy_popup.call("open")
+
+
+func _on_surge_charges_changed(_amount: int) -> void:
+	_refresh_energy_badge(true)
+
+
 func _on_no_ads_btn_pressed() -> void:
-	if _is_traveling or GameState.is_ads_removed() or (new_game_overlay != null and new_game_overlay.visible):
+	if _is_traveling or GameState.is_ads_removed() or (new_game_overlay != null and new_game_overlay.visible) or (_energy_popup != null and _energy_popup.visible):
 		return
 	AudioManager.play_sfx("snap", 1.0, -4.0)
 	if _remove_ads_popup == null:
@@ -448,6 +524,8 @@ func _on_interstitial_ad_closed(shown: bool) -> void:
 		if new_game_overlay != null and new_game_overlay.visible:
 			return
 		if _remove_ads_popup != null and _remove_ads_popup.visible:
+			return
+		if _energy_popup != null and _energy_popup.visible:
 			return
 		if AdService.is_ad_in_progress():
 			return

@@ -1,6 +1,7 @@
 extends Node
 
 signal ads_removed_changed(removed: bool)
+signal surge_charges_changed(amount: int)
 
 const SAVE_PATH := "user://koro_save.json"
 const TEST_SAVE_PATH := "user://test_save.json"
@@ -37,6 +38,10 @@ const CHAPTER_KEY_REWARDS: Dictionary = {
 
 const DEFAULT_HINTS: int = 5
 const DEFAULT_AUTO_SOLVES: int = 2
+const ENERGY_EXCHANGE_HINTS_COST: int = 2
+const ENERGY_EXCHANGE_HINTS_AMOUNT: int = 3
+const ENERGY_EXCHANGE_AUTO_SOLVE_COST: int = 5
+const ENERGY_EXCHANGE_AUTO_SOLVE_AMOUNT: int = 1
 const MAX_STORED_PURCHASE_TOKENS: int = 50
 const REMOVE_ADS_SOFT_OFFER_AFTER_INTERSTITIALS: int = 1
 const REMOVE_ADS_SOFT_OFFER_COOLDOWN_SEC: int = 86400
@@ -737,6 +742,7 @@ func add_surge_charges(amount: int, mode: String = "") -> void:
 	var mp := get_mode_progress(mode)
 	mp["surge_charges"] = maxi(0, int(mp.get("surge_charges", 0))) + maxi(0, amount)
 	save_game()
+	surge_charges_changed.emit(get_surge_charges(mode))
 
 
 static func compute_star_rating(moves: int, par_moves: int) -> int:
@@ -881,6 +887,8 @@ func complete_level(planet_id: String, level_num: int, moves: int = 0) -> Dictio
 		mp["auto_solves_remaining"] = maxi(0, int(mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES))) + reward_auto_solves
 
 	save_game()
+	if reward_surges > 0:
+		surge_charges_changed.emit(get_surge_charges())
 	return {
 		"awarded_key": awarded_key,
 		"triggered_ending": triggered_ending,
@@ -933,4 +941,29 @@ func consume_surge_charge(amount: int = 1, mode: String = "") -> bool:
 		return false
 	mp["surge_charges"] = c - cost
 	save_game()
+	surge_charges_changed.emit(get_surge_charges(mode))
+	return true
+
+
+func exchange_energy_for_hints(mode: String = "") -> bool:
+	var mp := get_mode_progress(mode)
+	var cur_surges := maxi(0, int(mp.get("surge_charges", 0)))
+	if cur_surges < ENERGY_EXCHANGE_HINTS_COST:
+		return false
+	mp["surge_charges"] = cur_surges - ENERGY_EXCHANGE_HINTS_COST
+	mp["hints_remaining"] = maxi(0, int(mp.get("hints_remaining", DEFAULT_HINTS))) + ENERGY_EXCHANGE_HINTS_AMOUNT
+	save_game()
+	surge_charges_changed.emit(get_surge_charges(mode))
+	return true
+
+
+func exchange_energy_for_auto_solve(mode: String = "") -> bool:
+	var mp := get_mode_progress(mode)
+	var cur_surges := maxi(0, int(mp.get("surge_charges", 0)))
+	if cur_surges < ENERGY_EXCHANGE_AUTO_SOLVE_COST:
+		return false
+	mp["surge_charges"] = cur_surges - ENERGY_EXCHANGE_AUTO_SOLVE_COST
+	mp["auto_solves_remaining"] = maxi(0, int(mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES))) + ENERGY_EXCHANGE_AUTO_SOLVE_AMOUNT
+	save_game()
+	surge_charges_changed.emit(get_surge_charges(mode))
 	return true

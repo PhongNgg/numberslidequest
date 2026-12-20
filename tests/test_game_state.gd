@@ -212,6 +212,64 @@ func _run_tests() -> void:
 	gs_so.free()
 	gs_so_reload.free()
 
+	# --- Case 10: Energy Exchange (Hints & Auto-Solve, mode separation, signal, save/load) ---
+	var gs_ex: Node = GameStateScript.new()
+	gs_ex.set_save_path(TMP_SAVE)
+	gs_ex._init_default_progress()
+	var emitted_surges: Array[int] = []
+	gs_ex.surge_charges_changed.connect(func(amt: int) -> void: emitted_surges.append(amt))
+
+	# Insufficient energy -> returns false, no change, no signal
+	gs_ex.set_difficulty(GameStateScript.DIFFICULTY_EASY)
+	var base_hints: int = gs_ex.get_hints_remaining()
+	var base_autos: int = gs_ex.get_auto_solves_remaining()
+	_assert(not gs_ex.exchange_energy_for_hints(), "Case 10: 0 energy -> exchange hints false")
+	_assert(not gs_ex.exchange_energy_for_auto_solve(), "Case 10: 0 energy -> exchange auto_solve false")
+	_assert_eq(gs_ex.get_hints_remaining(), base_hints, "Case 10: hints unchanged on failed exchange")
+	_assert_eq(gs_ex.get_auto_solves_remaining(), base_autos, "Case 10: auto_solves unchanged on failed exchange")
+	_assert_eq(emitted_surges.size(), 0, "Case 10: no signal on failed exchange")
+
+	# Add 7 energy in Normal mode -> exchange hints (-2, +3) and auto_solve (-5, +1)
+	gs_ex.add_surge_charges(7, GameStateScript.DIFFICULTY_EASY)
+	_assert_eq(emitted_surges.size(), 1, "Case 10: add_surge_charges emits signal")
+	_assert_eq(emitted_surges[0], 7, "Case 10: signal reports 7 surges")
+
+	_assert(gs_ex.exchange_energy_for_hints(GameStateScript.DIFFICULTY_EASY), "Case 10: exchange hints succeeds")
+	_assert_eq(gs_ex.get_surge_charges(GameStateScript.DIFFICULTY_EASY), 5, "Case 10: 7 - 2 = 5 surges")
+	_assert_eq(gs_ex.get_hints_remaining(GameStateScript.DIFFICULTY_EASY), base_hints + GameStateScript.ENERGY_EXCHANGE_HINTS_AMOUNT, "Case 10: hints += 3")
+	_assert_eq(emitted_surges.size(), 2, "Case 10: exchange hints emits signal")
+	_assert_eq(emitted_surges[1], 5, "Case 10: signal reports 5 surges")
+
+	_assert(gs_ex.exchange_energy_for_auto_solve(GameStateScript.DIFFICULTY_EASY), "Case 10: exchange auto_solve succeeds")
+	_assert_eq(gs_ex.get_surge_charges(GameStateScript.DIFFICULTY_EASY), 0, "Case 10: 5 - 5 = 0 surges")
+	_assert_eq(gs_ex.get_auto_solves_remaining(GameStateScript.DIFFICULTY_EASY), base_autos + GameStateScript.ENERGY_EXCHANGE_AUTO_SOLVE_AMOUNT, "Case 10: auto_solves += 1")
+	_assert_eq(emitted_surges.size(), 3, "Case 10: exchange auto_solve emits signal")
+	_assert_eq(emitted_surges[2], 0, "Case 10: signal reports 0 surges")
+
+	# Challenge mode remains isolated from Normal mode exchanges
+	_assert_eq(gs_ex.get_surge_charges(GameStateScript.DIFFICULTY_HARD), 0, "Case 10: Challenge surges unaffected")
+	_assert_eq(gs_ex.get_hints_remaining(GameStateScript.DIFFICULTY_HARD), GameStateScript.DEFAULT_HINTS, "Case 10: Challenge hints unaffected")
+	_assert_eq(gs_ex.get_auto_solves_remaining(GameStateScript.DIFFICULTY_HARD), GameStateScript.DEFAULT_AUTO_SOLVES, "Case 10: Challenge auto_solves unaffected")
+
+	gs_ex.add_surge_charges(3, GameStateScript.DIFFICULTY_HARD)
+	_assert(gs_ex.exchange_energy_for_hints(GameStateScript.DIFFICULTY_HARD), "Case 10: Challenge exchange hints succeeds")
+	_assert_eq(gs_ex.get_surge_charges(GameStateScript.DIFFICULTY_HARD), 1, "Case 10: Challenge 3 - 2 = 1 surge")
+	_assert_eq(gs_ex.get_hints_remaining(GameStateScript.DIFFICULTY_HARD), GameStateScript.DEFAULT_HINTS + GameStateScript.ENERGY_EXCHANGE_HINTS_AMOUNT, "Case 10: Challenge hints += 3")
+	_assert(not gs_ex.exchange_energy_for_auto_solve(GameStateScript.DIFFICULTY_HARD), "Case 10: Challenge 1 surge < 5 -> false")
+
+	# Verify persistence via save/load
+	var gs_ex_reload: Node = GameStateScript.new()
+	gs_ex_reload.set_save_path(TMP_SAVE)
+	gs_ex_reload._init_default_progress()
+	gs_ex_reload.load_save()
+	_assert_eq(gs_ex_reload.get_surge_charges(GameStateScript.DIFFICULTY_EASY), 0, "Case 10: reload Normal surges == 0")
+	_assert_eq(gs_ex_reload.get_hints_remaining(GameStateScript.DIFFICULTY_EASY), base_hints + GameStateScript.ENERGY_EXCHANGE_HINTS_AMOUNT, "Case 10: reload Normal hints persisted")
+	_assert_eq(gs_ex_reload.get_auto_solves_remaining(GameStateScript.DIFFICULTY_EASY), base_autos + GameStateScript.ENERGY_EXCHANGE_AUTO_SOLVE_AMOUNT, "Case 10: reload Normal auto_solves persisted")
+	_assert_eq(gs_ex_reload.get_surge_charges(GameStateScript.DIFFICULTY_HARD), 1, "Case 10: reload Challenge surges == 1")
+	_assert_eq(gs_ex_reload.get_hints_remaining(GameStateScript.DIFFICULTY_HARD), GameStateScript.DEFAULT_HINTS + GameStateScript.ENERGY_EXCHANGE_HINTS_AMOUNT, "Case 10: reload Challenge hints persisted")
+	gs_ex.free()
+	gs_ex_reload.free()
+
 	# Cleanup
 	gs.free()
 	gs2.free()

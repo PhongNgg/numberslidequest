@@ -128,7 +128,9 @@ var _hud_layout_retries: int = 0
 var _revive_box: VBoxContainer = null
 var _revive_ad_btn: Button = null
 var _revive_surge_btn: Button = null
+var _revive_surge_cost_label: Label = null
 var _revive_surge_moves_label: Label = null
+var _ad_energy_exchange_btn: Button = null
 var _revives_used: int = 0
 var _is_fail_modal: bool = false
 var _current_tier: String = "normal"
@@ -197,6 +199,7 @@ func _ready() -> void:
 	_blue_pill_tex = _load_tex_safe(BLUE_PILL_BTN_PATH)
 	_setup_koro_contact_shadow()
 	_setup_revive_controls()
+	_setup_ad_energy_exchange_button()
 	_setup_no_ads_button()
 
 	_on_viewport_resized()
@@ -242,6 +245,8 @@ func _notification(what: int) -> void:
 			_revive_ad_btn.text = tr("UI_REVIVE_WATCH_AD") % AdService.REWARD_REVIVE_MOVES_PER_AD
 		if _revive_surge_moves_label != null:
 			_revive_surge_moves_label.text = tr("UI_REVIVE_SURGE_MOVES") % REVIVE_SURGE_EXTRA_MOVES
+		if ad_hint_overlay != null and ad_hint_overlay.visible:
+			_refresh_ad_energy_exchange_button()
 		_on_viewport_resized()
 
 
@@ -444,6 +449,7 @@ func _populate_revive_surge_button_content(btn: Button) -> void:
 	var cost_lbl := Label.new()
 	cost_lbl.name = "Label"
 	cost_lbl.text = str(REVIVE_SURGE_COST)
+	_revive_surge_cost_label = cost_lbl
 	cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cost_lbl.add_theme_font_size_override("font_size", 32)
 	cost_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56, 1.0))
@@ -1648,8 +1654,10 @@ func _on_board_failed() -> void:
 		if can_revive:
 			var surges := GameState.get_surge_charges()
 			if _revive_surge_btn != null:
-				_revive_surge_btn.visible = surges >= REVIVE_SURGE_COST
-				_revive_surge_btn.disabled = false
+				_revive_surge_btn.visible = true
+				_revive_surge_btn.disabled = (surges < REVIVE_SURGE_COST)
+				if _revive_surge_cost_label != null:
+					_revive_surge_cost_label.text = str(REVIVE_SURGE_COST) if surges >= REVIVE_SURGE_COST else ("%d/%d" % [surges, REVIVE_SURGE_COST])
 			if _revive_ad_btn != null:
 				_revive_ad_btn.visible = true
 				_revive_ad_btn.disabled = false
@@ -1665,7 +1673,10 @@ func _on_revive_surge_pressed() -> void:
 		return
 	if not GameState.consume_surge_charge(REVIVE_SURGE_COST):
 		if _revive_surge_btn != null:
-			_revive_surge_btn.visible = false
+			var surges := GameState.get_surge_charges()
+			_revive_surge_btn.disabled = (surges < REVIVE_SURGE_COST)
+			if _revive_surge_cost_label != null:
+				_revive_surge_cost_label.text = str(REVIVE_SURGE_COST) if surges >= REVIVE_SURGE_COST else ("%d/%d" % [surges, REVIVE_SURGE_COST])
 		return
 	_revives_used += 1
 	_is_fail_modal = false
@@ -1710,6 +1721,78 @@ func _format_buy_auto_solve_label() -> String:
 	return tr("UI_IAP_BUY_AUTO_SOLVE_NO_PRICE") % amount
 
 
+func _setup_ad_energy_exchange_button() -> void:
+	if ad_hint_overlay == null or _ad_energy_exchange_btn != null:
+		return
+	var vbox := ad_hint_overlay.get_node_or_null("Card/VBox") as VBoxContainer
+	if vbox == null:
+		return
+	var btn := Button.new()
+	btn.name = "EnergyExchangeBtn"
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.custom_minimum_size = Vector2(540.0, 92.0)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn.add_theme_font_size_override("font_size", 28)
+	btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.84, 1.0))
+	btn.add_theme_color_override("font_disabled_color", Color(0.82, 0.86, 0.92, 0.85))
+	btn.add_theme_color_override("font_outline_color", Color(0.05, 0.16, 0.32, 1.0))
+	btn.add_theme_constant_override("outline_size", 6)
+	if ad_hint_buy_btn != null:
+		for sb_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb := ad_hint_buy_btn.get_theme_stylebox(sb_name)
+			if sb != null:
+				btn.add_theme_stylebox_override(sb_name, sb)
+	btn.pressed.connect(_on_ad_energy_exchange_pressed)
+	vbox.add_child(btn)
+	_ad_energy_exchange_btn = btn
+
+
+func _refresh_ad_energy_exchange_button() -> void:
+	if _ad_energy_exchange_btn == null:
+		return
+	var surges := GameState.get_surge_charges()
+	var busy := AdService.is_ad_in_progress() or (BillingManager != null and BillingManager.is_busy())
+	if _ad_modal_mode == "auto_solve":
+		var cost := GameState.ENERGY_EXCHANGE_AUTO_SOLVE_COST
+		var amt := GameState.ENERGY_EXCHANGE_AUTO_SOLVE_AMOUNT
+		var enough := surges >= cost
+		_ad_energy_exchange_btn.text = (
+			(tr("UI_ENERGY_EXCHANGE_AUTO") % [cost, amt])
+			if enough
+			else (tr("UI_ENERGY_EXCHANGE_AUTO_LOW") % [surges, cost, amt])
+		)
+		_ad_energy_exchange_btn.disabled = busy or not enough
+	else:
+		var cost := GameState.ENERGY_EXCHANGE_HINTS_COST
+		var amt := GameState.ENERGY_EXCHANGE_HINTS_AMOUNT
+		var enough := surges >= cost
+		_ad_energy_exchange_btn.text = (
+			(tr("UI_ENERGY_EXCHANGE_HINTS") % [cost, amt])
+			if enough
+			else (tr("UI_ENERGY_EXCHANGE_HINTS_LOW") % [surges, cost, amt])
+		)
+		_ad_energy_exchange_btn.disabled = busy or not enough
+	_ad_energy_exchange_btn.visible = true
+
+
+func _on_ad_energy_exchange_pressed() -> void:
+	if ResponsiveUI.is_modal_closing(ad_hint_overlay) or AdService.is_ad_in_progress() or (BillingManager != null and BillingManager.is_busy()):
+		return
+	if _ad_modal_mode == "auto_solve":
+		if not GameState.exchange_energy_for_auto_solve():
+			_refresh_ad_energy_exchange_button()
+			return
+		_refresh_auto_solve_button()
+	else:
+		if not GameState.exchange_energy_for_hints():
+			_refresh_ad_energy_exchange_button()
+			return
+		_refresh_hint_button()
+	_log_telemetry("energy_exchange_used", {"mode": _ad_modal_mode})
+	AudioManager.play_sfx("key", 1.05, -3.0)
+	ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
+
+
 func _restore_ad_modal_buttons() -> void:
 	if ad_hint_watch_btn != null:
 		ad_hint_watch_btn.disabled = false
@@ -1718,41 +1801,58 @@ func _restore_ad_modal_buttons() -> void:
 		ad_hint_buy_btn.visible = (_ad_modal_mode == "auto_solve")
 		ad_hint_buy_btn.disabled = false
 		ad_hint_buy_btn.text = _format_buy_auto_solve_label()
+	_refresh_ad_energy_exchange_button()
 	if ad_hint_close_btn != null:
 		ad_hint_close_btn.disabled = false
 	if _revive_ad_btn != null:
 		_revive_ad_btn.disabled = false
 		_revive_ad_btn.text = tr("UI_REVIVE_WATCH_AD") % AdService.REWARD_REVIVE_MOVES_PER_AD
 	if _revive_surge_btn != null:
-		_revive_surge_btn.disabled = false
+		var surges := GameState.get_surge_charges()
+		_revive_surge_btn.disabled = (surges < REVIVE_SURGE_COST)
+		if _revive_surge_cost_label != null:
+			_revive_surge_cost_label.text = str(REVIVE_SURGE_COST) if surges >= REVIVE_SURGE_COST else ("%d/%d" % [surges, REVIVE_SURGE_COST])
 	if next_btn != null:
 		next_btn.disabled = false
 
 
 func _open_ad_modal(mode: String) -> void:
 	_ad_modal_mode = mode
+	var vbox := ad_hint_overlay.get_node_or_null("Card/VBox") as VBoxContainer if ad_hint_overlay != null else null
 	if mode == "auto_solve":
+		if vbox != null:
+			vbox.add_theme_constant_override("separation", 12)
 		if ad_hint_title != null:
 			ad_hint_title.text = tr("UI_AD_AUTO_SOLVE_TITLE")
 		if ad_hint_desc != null:
 			ad_hint_desc.text = tr("UI_AD_AUTO_SOLVE_DESC")
 		if ad_hint_watch_btn != null:
+			ad_hint_watch_btn.custom_minimum_size = Vector2(540.0, 92.0)
 			ad_hint_watch_btn.text = tr("UI_AD_AUTO_SOLVE_BTN")
 		if ad_hint_buy_btn != null:
+			ad_hint_buy_btn.custom_minimum_size = Vector2(540.0, 92.0)
 			ad_hint_buy_btn.visible = true
 			ad_hint_buy_btn.disabled = false
 			ad_hint_buy_btn.text = _format_buy_auto_solve_label()
+		if _ad_energy_exchange_btn != null:
+			_ad_energy_exchange_btn.custom_minimum_size = Vector2(540.0, 92.0)
 	else:
+		if vbox != null:
+			vbox.add_theme_constant_override("separation", 16)
 		if ad_hint_title != null:
 			ad_hint_title.text = tr("UI_AD_HINT_TITLE")
 		if ad_hint_desc != null:
 			ad_hint_desc.text = tr("UI_AD_HINT_DESC")
 		if ad_hint_watch_btn != null:
+			ad_hint_watch_btn.custom_minimum_size = Vector2(540.0, 104.0)
 			ad_hint_watch_btn.text = tr("UI_AD_HINT_BTN")
 		if ad_hint_buy_btn != null:
 			ad_hint_buy_btn.visible = false
+		if _ad_energy_exchange_btn != null:
+			_ad_energy_exchange_btn.custom_minimum_size = Vector2(540.0, 104.0)
 	if ad_hint_watch_btn != null:
 		ad_hint_watch_btn.disabled = false
+	_refresh_ad_energy_exchange_button()
 	if ad_hint_close_btn != null:
 		ad_hint_close_btn.disabled = false
 	if ad_hint_status != null:
@@ -1839,6 +1939,8 @@ func _on_watch_ad_btn_pressed() -> void:
 		ad_hint_watch_btn.text = tr("UI_AD_LOADING")
 	if ad_hint_buy_btn != null:
 		ad_hint_buy_btn.disabled = true
+	if _ad_energy_exchange_btn != null:
+		_ad_energy_exchange_btn.disabled = true
 	if ad_hint_close_btn != null:
 		ad_hint_close_btn.disabled = true
 	if _ad_modal_mode == "auto_solve":
@@ -1857,6 +1959,8 @@ func _on_buy_auto_solve_btn_pressed() -> void:
 		ad_hint_buy_btn.text = tr("UI_IAP_PROCESSING")
 	if ad_hint_watch_btn != null:
 		ad_hint_watch_btn.disabled = true
+	if _ad_energy_exchange_btn != null:
+		_ad_energy_exchange_btn.disabled = true
 	if ad_hint_close_btn != null:
 		ad_hint_close_btn.disabled = true
 	BillingManager.purchase_auto_solve_pack()
@@ -1872,14 +1976,18 @@ func _is_auto_solve_modal_interactive() -> bool:
 
 
 func _position_ad_modal_status() -> void:
-	if ad_hint_status == null or ad_hint_buy_btn == null or ad_hint_overlay == null:
+	if ad_hint_status == null or ad_hint_overlay == null:
 		return
-	var anchor_btn: Control = ad_hint_buy_btn if ad_hint_buy_btn.visible else ad_hint_watch_btn
+	var vbox := ad_hint_overlay.get_node_or_null("Card/VBox") as Control
+	if vbox == null:
+		return
+	var anchor_btn: Control = null
+	for child in vbox.get_children():
+		if child is Button and (child as Button).visible:
+			anchor_btn = child as Control
 	if anchor_btn == null:
 		return
-	var vbox := anchor_btn.get_parent() as Control
-	var base_y := vbox.position.y if vbox != null else 0.0
-	ad_hint_status.position.y = base_y + anchor_btn.position.y + anchor_btn.size.y + 12.0
+	ad_hint_status.position.y = vbox.position.y + anchor_btn.position.y + anchor_btn.size.y + 12.0
 
 
 func _show_ad_modal_status(msg: String, color: Color = Color(0.62, 0.96, 0.72, 1.0)) -> void:

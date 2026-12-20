@@ -27,13 +27,13 @@ const TEST_ANDROID_BANNER_ID: String = "ca-app-pub-3940256099942544/9214589741"
 const TEST_ANDROID_INTERSTITIAL_ID: String = "ca-app-pub-3940256099942544/1033173712"
 const TEST_ANDROID_REWARDED_ID: String = "ca-app-pub-3940256099942544/5224354917"
 
-# TODO: fill AdMob Production Unit IDs for com.ngpdroid.numberslidequest before release
-const PROD_ANDROID_BANNER_ID: String = ""
-const PROD_ANDROID_INTERSTITIAL_ID: String = ""
+# AdMob Production Unit IDs for com.ngpdroid.numberslidequest
+const PROD_ANDROID_BANNER_ID: String = "ca-app-pub-5728924803347821/2040355189"
+const PROD_ANDROID_INTERSTITIAL_ID: String = "ca-app-pub-5728924803347821/3116954512"
 const PROD_ANDROID_REWARDED_IDS: Dictionary = {
-	AdRewardKind.HINTS: "",
-	AdRewardKind.REVIVE_MOVES: "",
-	AdRewardKind.AUTO_SOLVE: "",
+	AdRewardKind.HINTS: "ca-app-pub-5728924803347821/7327148912",
+	AdRewardKind.REVIVE_MOVES: "ca-app-pub-5728924803347821/7327148912",
+	AdRewardKind.AUTO_SOLVE: "ca-app-pub-5728924803347821/7327148912",
 }
 
 const BANNER_SAFE_HEIGHT_PX: int = 132

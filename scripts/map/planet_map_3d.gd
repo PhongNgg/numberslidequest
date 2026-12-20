@@ -652,21 +652,18 @@ func _refresh_remove_ads_ui() -> void:
 	var ads_removed := GameState.is_ads_removed()
 	var billing_busy := BillingManager != null and BillingManager.is_busy()
 	if _no_ads_btn != null:
-		var btn_sb: StyleBoxTexture = _no_ads_ads_removed_sb if ads_removed else _no_ads_active_sb
+		_no_ads_btn.visible = not ads_removed
 		if ads_removed:
-			_no_ads_btn.text = tr("UI_IAP_AD_FREE_SHORT")
-			_no_ads_btn.add_theme_color_override("font_color", Color(0.76, 1.0, 0.82, 1.0))
-			_no_ads_btn.add_theme_color_override("font_disabled_color", Color(0.76, 1.0, 0.82, 1.0))
 			_no_ads_btn.disabled = true
 		else:
 			_no_ads_btn.text = tr("UI_IAP_REMOVE_ADS_SHORT")
 			_no_ads_btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.82, 1.0))
 			_no_ads_btn.disabled = false
-		if btn_sb != null:
-			_no_ads_btn.add_theme_stylebox_override("normal", btn_sb)
-			_no_ads_btn.add_theme_stylebox_override("hover", btn_sb)
-			_no_ads_btn.add_theme_stylebox_override("pressed", btn_sb)
-			_no_ads_btn.add_theme_stylebox_override("disabled", btn_sb)
+			if _no_ads_active_sb != null:
+				_no_ads_btn.add_theme_stylebox_override("normal", _no_ads_active_sb)
+				_no_ads_btn.add_theme_stylebox_override("hover", _no_ads_active_sb)
+				_no_ads_btn.add_theme_stylebox_override("pressed", _no_ads_active_sb)
+				_no_ads_btn.add_theme_stylebox_override("disabled", _no_ads_active_sb)
 
 	if _iap_title_label != null:
 		_iap_title_label.text = tr("UI_IAP_REMOVE_ADS_TITLE")

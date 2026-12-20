@@ -736,9 +736,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -470.0
-offset_top = -396.0
+offset_top = -430.0
 offset_right = 470.0
-offset_bottom = 396.0
+offset_bottom = 430.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_hint_card")
@@ -749,12 +749,12 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 108.0
-offset_top = 104.0
+offset_top = 110.0
 offset_right = -108.0
-offset_bottom = -102.0
+offset_bottom = -110.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 16
 alignment = 1
 
 [node name="Title" type="Label" parent="HUD/AdHintOverlay/Card/VBox"]
@@ -784,7 +784,7 @@ horizontal_alignment = 1
 autowrap_mode = 3
 
 [node name="WatchAdBtn" type="Button" parent="HUD/AdHintOverlay/Card/VBox"]
-custom_minimum_size = Vector2(540, 114)
+custom_minimum_size = Vector2(540, 106)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(1, 1, 1, 1)
@@ -798,7 +798,7 @@ text = "UI_AD_HINT_BTN"
 
 [node name="BuyAutoSolveBtn" type="Button" parent="HUD/AdHintOverlay/Card/VBox"]
 visible = false
-custom_minimum_size = Vector2(540, 114)
+custom_minimum_size = Vector2(540, 106)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
@@ -810,6 +810,24 @@ theme_override_styles/hover = SubResource("StyleBoxTexture_blue_pill")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_blue_pill_pressed")
 theme_override_styles/disabled = SubResource("StyleBoxTexture_blue_pill_disabled")
 text = "UI_IAP_BUY_AUTO_SOLVE_NO_PRICE"
+
+[node name="StatusLabel" type="Label" parent="HUD/AdHintOverlay/Card"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 112.0
+offset_top = 0.0
+offset_right = -112.0
+offset_bottom = 64.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.62, 0.96, 0.72, 1)
+theme_override_fonts/font = ExtResource("26_exo")
+theme_override_font_sizes/font_size = 24
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
 
 [node name="CloseXBtn" type="Button" parent="HUD/AdHintOverlay/Card"]
 layout_mode = 1

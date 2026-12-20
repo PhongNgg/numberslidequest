@@ -13,6 +13,7 @@ var _status_label: Label
 var _banner_status_label: Label
 var _interstitial_status_label: Label
 var _rewarded_status_label: Label
+var _iap_status_label: Label
 var _log_label: Label
 var _refresh_timer: Timer
 var _logs: PackedStringArray = PackedStringArray()
@@ -201,6 +202,61 @@ func _build_ui() -> void:
 
 	vbox.add_child(HSeparator.new())
 
+	# 4b. IAP Mock Test group (Editor / Debug builds)
+	_iap_status_label = _make_section_label("IAP MOCK: OK")
+	vbox.add_child(_iap_status_label)
+
+	var iap_outcome_row := HBoxContainer.new()
+	iap_outcome_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(iap_outcome_row)
+	var iap_outcomes := [
+		["OK", "ok", Color(0.14, 0.38, 0.22, 0.95)],
+		["FAIL", "failed", Color(0.46, 0.16, 0.16, 0.95)],
+		["UNAVAIL", "unavailable", Color(0.42, 0.22, 0.14, 0.95)],
+		["CANCEL", "cancelled", Color(0.24, 0.28, 0.36, 0.95)],
+		["PENDING", "pending", Color(0.42, 0.34, 0.12, 0.95)],
+	]
+	for item in iap_outcomes:
+		var lbl_txt: String = item[0]
+		var mode_val: String = item[1]
+		var bg_col: Color = item[2]
+		var obtn := _make_action_btn(lbl_txt, bg_col)
+		obtn.pressed.connect(func() -> void:
+			var bm := _get_billing_manager()
+			if bm != null:
+				bm.set("debug_mock_outcome", mode_val)
+				_on_debug_ad_event("IAP mock outcome -> %s" % mode_val)
+				_refresh_status()
+		)
+		iap_outcome_row.add_child(obtn)
+
+	var iap_helper_row := HBoxContainer.new()
+	iap_helper_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(iap_helper_row)
+	var btn_open_autosolve := _make_action_btn("Open Auto-Solve Popup", Color(0.16, 0.30, 0.50, 0.95))
+	btn_open_autosolve.pressed.connect(func() -> void:
+		var tree := get_tree()
+		var cur := tree.current_scene if tree != null else null
+		if cur != null and cur.has_method("_open_ad_modal"):
+			_toggle_panel()
+			cur.call("_open_ad_modal", "auto_solve")
+		else:
+			_on_debug_ad_event("Open a Gameplay scene first to test Auto-Solve popup")
+	)
+	var btn_reset_noads := _make_action_btn("Reset No-Ads", Color(0.32, 0.20, 0.42, 0.95))
+	btn_reset_noads.pressed.connect(func() -> void:
+		var tree := get_tree()
+		var gs := tree.root.get_node_or_null("GameState") if tree != null else null
+		if gs != null and gs.has_method("set_ads_removed"):
+			gs.call("set_ads_removed", false)
+			_on_debug_ad_event("Reset ads_removed = false")
+			_refresh_status()
+	)
+	iap_helper_row.add_child(btn_open_autosolve)
+	iap_helper_row.add_child(btn_reset_noads)
+
+	vbox.add_child(HSeparator.new())
+
 	# 5. Debug utilities: Ad Inspector + Event Log
 	var btn_inspector := _make_action_btn("Open Ad Inspector", Color(0.16, 0.28, 0.48, 0.95))
 	btn_inspector.pressed.connect(func() -> void:
@@ -315,7 +371,16 @@ func _shorten_unit_id(unit_id: String) -> String:
 	return unit_id
 
 
+func _get_billing_manager() -> Node:
+	var tree := get_tree()
+	return tree.root.get_node_or_null("BillingManager") if tree != null else null
+
+
 func _refresh_status() -> void:
+	if _iap_status_label != null:
+		var bm := _get_billing_manager()
+		var outcome := str(bm.get("debug_mock_outcome")).to_upper() if bm != null else "N/A"
+		_iap_status_label.text = "IAP MOCK: %s" % outcome
 	if _ad_service == null or not is_instance_valid(_ad_service):
 		return
 	var is_android: bool = bool(_ad_service.call("is_android_runtime"))

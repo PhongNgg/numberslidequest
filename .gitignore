@@ -23,5 +23,11 @@ mono_crash.*.json
 *.exe
 exports/
 android/
+build/
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
 # Uncomment if your project does not version PCK files as runtime dependencies.
 # *.pck

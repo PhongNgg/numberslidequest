@@ -205,7 +205,6 @@ UI_AD_AUTO_SOLVE_DESC,"Get +1 Auto-Solve so Koro can clear this tough puzzle for
 UI_AD_AUTO_SOLVE_BTN,"WATCH AD (+1 AUTO-SOLVE)","XEM QUẢNG CÁO (+1 TỰ GIẢI)"
 UI_AD_LOADING,"LOADING AD...","ĐANG TẢI QUẢNG CÁO..."
 UI_IAP_REMOVE_ADS_SHORT,"NO ADS","GỠ QC"
-UI_IAP_AD_FREE_SHORT,"AD-FREE","KHÔNG QC"
 UI_IAP_REMOVE_ADS_TITLE,"REMOVE ADS","GỠ QUẢNG CÁO"
 UI_IAP_REMOVE_ADS_DESC,"Remove Banner & Interstitial ads forever. Optional Rewarded ads stay available whenever you want extra hints or moves!","Gỡ vĩnh viễn quảng cáo Banner và Trung gian. Quảng cáo Tự chọn nhận thưởng vẫn giữ nguyên khi bạn cần thêm gợi ý hoặc lượt đi!"
 UI_IAP_BUY_REMOVE_ADS,"REMOVE ADS (%s)","GỠ QUẢNG CÁO (%s)"

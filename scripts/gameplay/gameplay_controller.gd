@@ -35,6 +35,7 @@ extends Control
 @onready var ad_hint_overlay: Control = $HUD/AdHintOverlay
 @onready var ad_hint_title: Label = $HUD/AdHintOverlay/Card/VBox/Title
 @onready var ad_hint_desc: Label = $HUD/AdHintOverlay/Card/VBox/Desc
+@onready var ad_hint_status: Label = $HUD/AdHintOverlay/Card/StatusLabel
 @onready var ad_hint_watch_btn: Button = $HUD/AdHintOverlay/Card/VBox/WatchAdBtn
 @onready var ad_hint_buy_btn: Button = $HUD/AdHintOverlay/Card/VBox/BuyAutoSolveBtn
 @onready var ad_hint_close_btn: Button = $HUD/AdHintOverlay/Card/CloseXBtn
@@ -1609,7 +1610,11 @@ func _open_ad_modal(mode: String) -> void:
 		ad_hint_watch_btn.disabled = false
 	if ad_hint_close_btn != null:
 		ad_hint_close_btn.disabled = false
+	if ad_hint_status != null:
+		ad_hint_status.visible = (mode == "auto_solve")
+		ad_hint_status.text = ""
 	ResponsiveUI.animate_modal_open(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control, true)
+	call_deferred("_position_ad_modal_status")
 
 
 func _on_hint_pressed() -> void:
@@ -1682,6 +1687,8 @@ func start_auto_solve() -> void:
 func _on_watch_ad_btn_pressed() -> void:
 	if ResponsiveUI.is_modal_closing(ad_hint_overlay) or AdService.is_ad_in_progress() or (BillingManager != null and BillingManager.is_busy()):
 		return
+	if ad_hint_status != null:
+		ad_hint_status.text = ""
 	if ad_hint_watch_btn != null:
 		ad_hint_watch_btn.disabled = true
 		ad_hint_watch_btn.text = tr("UI_AD_LOADING")
@@ -1698,6 +1705,8 @@ func _on_watch_ad_btn_pressed() -> void:
 func _on_buy_auto_solve_btn_pressed() -> void:
 	if ResponsiveUI.is_modal_closing(ad_hint_overlay) or AdService.is_ad_in_progress() or BillingManager == null or BillingManager.is_busy():
 		return
+	if ad_hint_status != null:
+		ad_hint_status.text = ""
 	if ad_hint_buy_btn != null:
 		ad_hint_buy_btn.disabled = true
 		ad_hint_buy_btn.text = tr("UI_IAP_PROCESSING")
@@ -1717,6 +1726,26 @@ func _is_auto_solve_modal_interactive() -> bool:
 	return ad_hint_overlay != null and ad_hint_overlay.visible and _ad_modal_mode == "auto_solve" and not AdService.is_ad_in_progress()
 
 
+func _position_ad_modal_status() -> void:
+	if ad_hint_status == null or ad_hint_buy_btn == null or ad_hint_overlay == null:
+		return
+	var anchor_btn: Control = ad_hint_buy_btn if ad_hint_buy_btn.visible else ad_hint_watch_btn
+	if anchor_btn == null:
+		return
+	var vbox := anchor_btn.get_parent() as Control
+	var base_y := vbox.position.y if vbox != null else 0.0
+	ad_hint_status.position.y = base_y + anchor_btn.position.y + anchor_btn.size.y + 12.0
+
+
+func _show_ad_modal_status(msg: String, color: Color = Color(0.62, 0.96, 0.72, 1.0)) -> void:
+	if ad_hint_status == null:
+		return
+	ad_hint_status.text = msg
+	ad_hint_status.add_theme_color_override("font_color", color)
+	ad_hint_status.visible = true
+	_position_ad_modal_status()
+
+
 func _on_iap_purchase_succeeded(product_id: String) -> void:
 	if product_id != BillingManager.PRODUCT_AUTO_SOLVE_PACK:
 		return
@@ -1732,6 +1761,7 @@ func _on_iap_purchase_pending(product_id: String) -> void:
 		return
 	if _is_auto_solve_modal_interactive():
 		_restore_ad_modal_buttons()
+		_show_ad_modal_status(tr("UI_IAP_PENDING"), Color(1.0, 0.88, 0.45, 1.0))
 
 
 func _on_iap_purchase_cancelled(product_id: String) -> void:
@@ -1739,13 +1769,16 @@ func _on_iap_purchase_cancelled(product_id: String) -> void:
 		return
 	if _is_auto_solve_modal_interactive():
 		_restore_ad_modal_buttons()
+		_show_ad_modal_status(tr("UI_IAP_CANCELLED"), Color(0.86, 0.90, 0.96, 1.0))
 
 
-func _on_iap_purchase_failed(product_id: String, _reason: String) -> void:
+func _on_iap_purchase_failed(product_id: String, reason: String) -> void:
 	if product_id != BillingManager.PRODUCT_AUTO_SOLVE_PACK:
 		return
 	if _is_auto_solve_modal_interactive():
 		_restore_ad_modal_buttons()
+		var msg := tr("UI_IAP_UNAVAILABLE") if reason == "unavailable" else tr("UI_IAP_FAILED")
+		_show_ad_modal_status(msg, Color(1.0, 0.56, 0.52, 1.0))
 
 
 func _on_ad_reward_received(reward_hints: int) -> void:

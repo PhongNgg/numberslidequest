@@ -38,6 +38,7 @@ const MAX_ACK_RETRY_ATTEMPTS: int = 5
 var _client: Object = null
 var _game_state_override: Node = null
 var _is_android_runtime: bool = false
+var debug_mock_outcome: String = "ok"
 var _is_mock_mode: bool = false
 var _store_ready: bool = false
 var _purchase_in_flight: bool = false
@@ -405,13 +406,35 @@ func get_formatted_price(product_id: String = PRODUCT_REMOVE_ADS) -> String:
 	return ""
 
 
+func _handle_mock_purchase(product_id: String) -> void:
+	var outcome := debug_mock_outcome if OS.is_debug_build() else "ok"
+	match outcome:
+		"failed":
+			_log_event("mock_purchase_failed", product_id)
+			purchase_failed.emit(product_id, "error")
+		"unavailable":
+			_log_event("mock_purchase_unavailable", product_id)
+			purchase_failed.emit(product_id, "unavailable")
+		"cancelled":
+			_log_event("mock_purchase_cancelled", product_id)
+			purchase_cancelled.emit(product_id)
+		"pending":
+			_log_event("mock_purchase_pending", product_id)
+			purchase_pending.emit(product_id)
+		_:
+			_log_event("mock_purchase_ok", product_id)
+			if product_id == PRODUCT_REMOVE_ADS:
+				_set_ads_removed(true)
+			elif product_id == PRODUCT_AUTO_SOLVE_PACK:
+				_grant_auto_solve_pack(AUTO_SOLVE_PACK_AMOUNT)
+			purchase_succeeded.emit(product_id)
+
+
 func purchase_remove_ads() -> void:
 	if is_busy() or _is_ads_removed():
 		return
 	if _is_mock_mode:
-		_log_event("mock_purchase_ok", PRODUCT_REMOVE_ADS)
-		_set_ads_removed(true)
-		purchase_succeeded.emit(PRODUCT_REMOVE_ADS)
+		_handle_mock_purchase(PRODUCT_REMOVE_ADS)
 		return
 	_launch_purchase(PRODUCT_REMOVE_ADS)
 
@@ -420,9 +443,7 @@ func purchase_auto_solve_pack() -> void:
 	if is_busy():
 		return
 	if _is_mock_mode:
-		_log_event("mock_purchase_ok", PRODUCT_AUTO_SOLVE_PACK)
-		_grant_auto_solve_pack(AUTO_SOLVE_PACK_AMOUNT)
-		purchase_succeeded.emit(PRODUCT_AUTO_SOLVE_PACK)
+		_handle_mock_purchase(PRODUCT_AUTO_SOLVE_PACK)
 		return
 	_launch_purchase(PRODUCT_AUTO_SOLVE_PACK)
 

@@ -66,7 +66,6 @@ var _iap_status_label: Label = null
 var _iap_title_label: Label = null
 var _iap_desc_label: Label = null
 var _no_ads_active_sb: StyleBoxTexture = null
-var _no_ads_ads_removed_sb: StyleBoxTexture = null
 
 const NO_ADS_BTN_FIXED_SIZE: Vector2 = Vector2(216.0, 78.0)
 const TOGGLE_TRACK_PATH: String = "res://assets/textures/02_ui_mode_toggle/toggle_mode_track.webp"
@@ -443,14 +442,6 @@ func _setup_remove_ads_ui() -> void:
 	_no_ads_active_sb.content_margin_right = 14.0
 	_no_ads_active_sb.content_margin_bottom = 8.0
 
-	_no_ads_ads_removed_sb = StyleBoxTexture.new()
-	_no_ads_ads_removed_sb.texture = track_tex
-	_no_ads_ads_removed_sb.content_margin_left = 14.0
-	_no_ads_ads_removed_sb.content_margin_top = 8.0
-	_no_ads_ads_removed_sb.content_margin_right = 14.0
-	_no_ads_ads_removed_sb.content_margin_bottom = 8.0
-	_no_ads_ads_removed_sb.modulate_color = Color(0.76, 1.0, 0.84, 0.92)
-
 	var green_sb := StyleBoxTexture.new()
 	green_sb.texture = green_tex
 	green_sb.content_margin_left = 24.0
@@ -522,9 +513,9 @@ func _setup_remove_ads_ui() -> void:
 	_iap_card.name = "Card"
 	_iap_card.set_anchors_preset(Control.PRESET_CENTER)
 	_iap_card.offset_left = -470.0
-	_iap_card.offset_top = -410.0
+	_iap_card.offset_top = -430.0
 	_iap_card.offset_right = 470.0
-	_iap_card.offset_bottom = 410.0
+	_iap_card.offset_bottom = 430.0
 	_iap_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_iap_card.grow_vertical = Control.GROW_DIRECTION_BOTH
 	if popup_tex != null:
@@ -535,13 +526,13 @@ func _setup_remove_ads_ui() -> void:
 
 	var vbox := VBoxContainer.new()
 	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vbox.offset_left = 104.0
-	vbox.offset_top = 96.0
-	vbox.offset_right = -104.0
-	vbox.offset_bottom = -92.0
+	vbox.offset_left = 108.0
+	vbox.offset_top = 110.0
+	vbox.offset_right = -108.0
+	vbox.offset_bottom = -110.0
 	vbox.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	vbox.grow_vertical = Control.GROW_DIRECTION_BOTH
-	vbox.add_theme_constant_override("separation", 20)
+	vbox.add_theme_constant_override("separation", 16)
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	_iap_card.add_child(vbox)
 
@@ -570,16 +561,6 @@ func _setup_remove_ads_ui() -> void:
 	_iap_desc_label.add_theme_constant_override("shadow_offset_y", 2)
 	_iap_desc_label.add_theme_constant_override("line_spacing", 4)
 	vbox.add_child(_iap_desc_label)
-
-	_iap_status_label = Label.new()
-	_iap_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_iap_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_iap_status_label.visible = false
-	if font_desc != null:
-		_iap_status_label.add_theme_font_override("font", font_desc)
-	_iap_status_label.add_theme_font_size_override("font_size", 24)
-	_iap_status_label.add_theme_color_override("font_color", Color(0.62, 0.96, 0.72, 1.0))
-	vbox.add_child(_iap_status_label)
 
 	var buttons_row := VBoxContainer.new()
 	buttons_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -621,6 +602,24 @@ func _setup_remove_ads_ui() -> void:
 	_iap_close_btn.text = tr("UI_NEW_GAME_CANCEL")
 	_iap_close_btn.pressed.connect(_on_iap_close_pressed)
 	buttons_row.add_child(_iap_close_btn)
+
+	_iap_status_label = Label.new()
+	_iap_status_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_iap_status_label.offset_left = 112.0
+	_iap_status_label.offset_top = 0.0
+	_iap_status_label.offset_right = -112.0
+	_iap_status_label.offset_bottom = 64.0
+	_iap_status_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_iap_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_iap_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_iap_status_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_iap_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_iap_status_label.text = ""
+	if font_desc != null:
+		_iap_status_label.add_theme_font_override("font", font_desc)
+	_iap_status_label.add_theme_font_size_override("font_size", 24)
+	_iap_status_label.add_theme_color_override("font_color", Color(0.62, 0.96, 0.72, 1.0))
+	_iap_card.add_child(_iap_status_label)
 
 	_iap_close_x_btn = Button.new()
 	_iap_close_x_btn.name = "CloseXBtn"
@@ -696,13 +695,16 @@ func _on_no_ads_btn_pressed() -> void:
 		BillingManager.sync_purchases_if_needed()
 	_refresh_remove_ads_ui()
 	if _iap_status_label != null:
-		_iap_status_label.visible = false
+		_iap_status_label.text = ""
 	ResponsiveUI.animate_modal_open(_iap_overlay, _iap_card, true)
+	call_deferred("_position_iap_status_label")
 
 
 func _on_iap_buy_remove_ads_pressed() -> void:
 	if BillingManager == null or BillingManager.is_busy() or GameState.is_ads_removed():
 		return
+	if _iap_status_label != null:
+		_iap_status_label.text = ""
 	if _iap_buy_btn != null:
 		_iap_buy_btn.disabled = true
 		_iap_buy_btn.text = tr("UI_IAP_PROCESSING")
@@ -720,12 +722,22 @@ func _on_iap_close_pressed() -> void:
 		ResponsiveUI.animate_modal_close(_iap_overlay, _iap_card)
 
 
+func _position_iap_status_label() -> void:
+	if _iap_status_label == null or _iap_close_btn == null or _iap_card == null:
+		return
+	var buttons_row := _iap_close_btn.get_parent() as Control
+	var vbox := buttons_row.get_parent() as Control if buttons_row != null else null
+	var base_y := (vbox.position.y if vbox != null else 0.0) + (buttons_row.position.y if buttons_row != null else 0.0)
+	_iap_status_label.position.y = base_y + _iap_close_btn.position.y + _iap_close_btn.size.y + 12.0
+
+
 func _show_iap_status(msg: String, color: Color = Color(0.62, 0.96, 0.72, 1.0)) -> void:
 	if _iap_status_label == null:
 		return
 	_iap_status_label.text = msg
 	_iap_status_label.add_theme_color_override("font_color", color)
 	_iap_status_label.visible = true
+	_position_iap_status_label()
 
 
 func _on_ads_removed_changed(_removed: bool) -> void:

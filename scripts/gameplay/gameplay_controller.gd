@@ -180,25 +180,13 @@ func _ready() -> void:
 	if _koro_metrics == null:
 		_koro_metrics = KoroSpriteMetrics.new()
 	_koro_idle_tex = _load_tex_safe("res://assets/textures/02_characters_props/koro_idle.webp")
-	_koro_cheer_tex = _load_tex_safe("res://assets/textures/02_characters_props/koro_celebrate.webp")
 	_sound_on_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_on.webp")
-	_sound_off_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_off.webp")
 	if _sound_on_tex != null:
 		_sound_on_normal_sb = StyleBoxTexture.new()
 		_sound_on_normal_sb.texture = _sound_on_tex
 		_sound_on_pressed_sb = StyleBoxTexture.new()
 		_sound_on_pressed_sb.texture = _sound_on_tex
 		_sound_on_pressed_sb.modulate_color = Color(0.84, 0.78, 0.68, 1.0)
-	if _sound_off_tex != null:
-		_sound_off_normal_sb = StyleBoxTexture.new()
-		_sound_off_normal_sb.texture = _sound_off_tex
-		_sound_off_pressed_sb = StyleBoxTexture.new()
-		_sound_off_pressed_sb.texture = _sound_off_tex
-		_sound_off_pressed_sb.modulate_color = Color(0.84, 0.78, 0.68, 1.0)
-	_reward_hint_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_hint_lightbulb.webp")
-	_reward_key_tex = _load_tex_safe("res://assets/textures/02_characters_props/key_elemental.webp")
-	_reward_energy_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/icon_energy.webp")
-	_reward_auto_solve_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_auto_solve.webp")
 	_blue_pill_tex = _load_tex_safe(BLUE_PILL_BTN_PATH)
 	_setup_koro_contact_shadow()
 	_setup_revive_controls()
@@ -212,7 +200,6 @@ func _ready() -> void:
 	board.player_slid.connect(_on_player_slid)
 	board.board_solved.connect(_on_board_solved)
 	board.board_failed_limit.connect(_on_board_failed)
-	board.status_toast.connect(_on_status_toast)
 	board.board_layout_changed.connect(_on_board_layout_changed)
 	AdService.rewarded_ad_completed.connect(_on_ad_reward_received)
 	AdService.rewarded_revive_completed.connect(_on_ad_revive_received)
@@ -451,6 +438,8 @@ func _populate_revive_surge_button_content(btn: Button) -> void:
 	content.add_child(cost_lbl)
 
 	var icon_ctrl: Control
+	if _reward_energy_tex == null:
+		_reward_energy_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/icon_energy.webp")
 	if _reward_energy_tex != null:
 		var tr := TextureRect.new()
 		tr.texture = _reward_energy_tex
@@ -852,7 +841,12 @@ func _start_level(planet_id: String, level_num: int, animate: bool) -> void:
 
 	var bg_path: String = str(meta.get("bg_texture", "res://assets/textures/01_backdrops/bg_planet_kim.webp"))
 	if not _bg_cache.has(bg_path):
-		var bg_tex := _load_tex_safe(bg_path)
+		var bg_tex: Texture2D = null
+		var bg_st := ResourceLoader.load_threaded_get_status(bg_path)
+		if bg_st == ResourceLoader.THREAD_LOAD_LOADED or bg_st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			bg_tex = ResourceLoader.load_threaded_get(bg_path) as Texture2D
+		if bg_tex == null:
+			bg_tex = _load_tex_safe(bg_path)
 		if bg_tex != null:
 			_bg_cache.clear()
 			_bg_cache[bg_path] = bg_tex
@@ -886,7 +880,12 @@ func _apply_planet_hud_theme(meta: Dictionary) -> void:
 	# Swap per-chapter ornate ribbon + adapt curved bold text color, outline, arch, and safe anchor rect
 	var ribbon_path: String = str(meta.get("ribbon_texture", "res://assets/textures/03_chapter_ribbons/ribbon_ch1_kim.webp"))
 	if not _ribbon_cache.has(ribbon_path):
-		var rtex := _load_tex_safe(ribbon_path)
+		var rtex: Texture2D = null
+		var rb_st := ResourceLoader.load_threaded_get_status(ribbon_path)
+		if rb_st == ResourceLoader.THREAD_LOAD_LOADED or rb_st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			rtex = ResourceLoader.load_threaded_get(ribbon_path) as Texture2D
+		if rtex == null:
+			rtex = _load_tex_safe(ribbon_path)
 		if rtex != null:
 			_ribbon_cache.clear()
 			_ribbon_cache[ribbon_path] = rtex
@@ -1075,10 +1074,6 @@ func _on_player_slid(tile_pos: Vector2i, chain_len: int) -> void:
 			cached_hint_path.clear()
 
 
-func _on_status_toast(msg: String) -> void:
-	mechanic_label.text = msg
-
-
 func _log_telemetry(event_name: String, extra: Dictionary = {}) -> void:
 	var is_test := GameState.save_path == GameState.TEST_SAVE_PATH
 	var path := LevelTelemetry.resolve_log_path(is_test)
@@ -1118,6 +1113,7 @@ func _populate_victory_reward_box(result: Dictionary, is_ending: bool) -> bool:
 	var rh := int(result.get("reward_hints", 0))
 	var rs := int(result.get("reward_surges", 0))
 	var ra := int(result.get("reward_auto_solves", 0))
+	_ensure_reward_textures()
 	if is_ending and _reward_seed_tex == null:
 		_reward_seed_tex = _load_tex_safe("res://assets/textures/02_characters_props/seed_of_life.webp")
 	var key_tex := _reward_seed_tex if (is_ending and _reward_seed_tex != null) else _reward_key_tex
@@ -1243,9 +1239,6 @@ func _on_board_solved(moves: int) -> void:
 
 	# Normal level clear (not chapter finale): Koro leaps off the board rim & blooms big at screen center, then auto-advances!
 	if not is_planet_finished and not is_ending:
-		if not rew_txt.is_empty():
-			mechanic_label.add_theme_color_override("font_color", MECHANIC_COLOR_DEFAULT)
-			mechanic_label.text = tr("UI_REWARD_BANNER") % [rew_txt, attempts_n]
 		_play_quick_level_celebration_and_advance(accent, reward_hints, reward_surges)
 		return
 
@@ -1256,7 +1249,10 @@ func _on_board_solved(moves: int) -> void:
 		return
 
 	_koro_is_cheering = true
-	koro_sprite.texture = _koro_cheer_tex
+	if _koro_cheer_tex == null:
+		_koro_cheer_tex = _load_tex_safe("res://assets/textures/02_characters_props/koro_celebrate.webp")
+	if _koro_cheer_tex != null:
+		koro_sprite.texture = _koro_cheer_tex
 	if _koro_tween and _koro_tween.is_running():
 		_koro_tween.kill()
 	if _koro_jump_tween and _koro_jump_tween.is_running():
@@ -1728,8 +1724,6 @@ func _on_iap_purchase_succeeded(product_id: String) -> void:
 	if _is_auto_solve_modal_interactive():
 		_restore_ad_modal_buttons()
 		ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
-	if mechanic_label != null:
-		mechanic_label.text = tr("UI_IAP_AUTO_SOLVE_OK") % BillingManager.AUTO_SOLVE_PACK_AMOUNT
 	_log_telemetry("iap_auto_solve_purchased", {"amount": BillingManager.AUTO_SOLVE_PACK_AMOUNT})
 
 
@@ -1738,7 +1732,6 @@ func _on_iap_purchase_pending(product_id: String) -> void:
 		return
 	if _is_auto_solve_modal_interactive():
 		_restore_ad_modal_buttons()
-		mechanic_label.text = tr("UI_IAP_PENDING")
 
 
 func _on_iap_purchase_cancelled(product_id: String) -> void:
@@ -1746,20 +1739,13 @@ func _on_iap_purchase_cancelled(product_id: String) -> void:
 		return
 	if _is_auto_solve_modal_interactive():
 		_restore_ad_modal_buttons()
-		mechanic_label.text = tr("UI_IAP_CANCELLED")
 
 
-func _on_iap_purchase_failed(product_id: String, reason: String) -> void:
+func _on_iap_purchase_failed(product_id: String, _reason: String) -> void:
 	if product_id != BillingManager.PRODUCT_AUTO_SOLVE_PACK:
 		return
 	if _is_auto_solve_modal_interactive():
 		_restore_ad_modal_buttons()
-		if reason == "timeout":
-			mechanic_label.text = tr("UI_IAP_FAILED")
-		elif reason == "unavailable":
-			mechanic_label.text = tr("UI_IAP_UNAVAILABLE")
-		else:
-			mechanic_label.text = tr("UI_IAP_FAILED")
 
 
 func _on_ad_reward_received(reward_hints: int) -> void:
@@ -1784,8 +1770,6 @@ func _on_ad_failed(reason: String) -> void:
 	var msg := tr("UI_AD_TIMEOUT") if reason == "timeout" else tr("UI_AD_LOAD_FAILED")
 	if _is_fail_modal and victory_panel.visible:
 		victory_stats.text = msg
-	else:
-		mechanic_label.text = msg
 
 
 func _on_ad_dismissed() -> void:
@@ -1795,10 +1779,6 @@ func _on_ad_dismissed() -> void:
 	_log_telemetry("ad_dismissed", {"mode": ad_mode})
 	if _is_fail_modal and victory_panel.visible:
 		victory_stats.text = tr("UI_AD_DISMISSED_REVIVE")
-	elif _ad_modal_mode == "auto_solve":
-		mechanic_label.text = tr("UI_AD_DISMISSED_AUTO_SOLVE")
-	else:
-		mechanic_label.text = tr("UI_AD_DISMISSED_HINTS")
 
 
 func _on_close_ad_modal_pressed() -> void:
@@ -1893,7 +1873,33 @@ func _on_undo_pressed() -> void:
 		cached_hint_path.clear()
 
 
+func _ensure_reward_textures() -> void:
+	if _reward_hint_tex == null:
+		_reward_hint_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_hint_lightbulb.webp")
+	if _reward_key_tex == null:
+		_reward_key_tex = _load_tex_safe("res://assets/textures/02_characters_props/key_elemental.webp")
+	if _reward_energy_tex == null:
+		_reward_energy_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/icon_energy.webp")
+	if _reward_auto_solve_tex == null:
+		_reward_auto_solve_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_auto_solve.webp")
+
+
+func _ensure_sound_off_styleboxes() -> void:
+	if _sound_off_normal_sb != null and _sound_off_pressed_sb != null:
+		return
+	if _sound_off_tex == null:
+		_sound_off_tex = _load_tex_safe("res://assets/textures/02_icon_buttons/btn_icon_sound_off.webp")
+	if _sound_off_tex != null:
+		_sound_off_normal_sb = StyleBoxTexture.new()
+		_sound_off_normal_sb.texture = _sound_off_tex
+		_sound_off_pressed_sb = StyleBoxTexture.new()
+		_sound_off_pressed_sb.texture = _sound_off_tex
+		_sound_off_pressed_sb.modulate_color = Color(0.84, 0.78, 0.68, 1.0)
+
+
 func _refresh_sound_button() -> void:
+	if AudioManager.audio_muted:
+		_ensure_sound_off_styleboxes()
 	var normal_sb: StyleBoxTexture = _sound_off_normal_sb if AudioManager.audio_muted else _sound_on_normal_sb
 	var pressed_sb: StyleBoxTexture = _sound_off_pressed_sb if AudioManager.audio_muted else _sound_on_pressed_sb
 	if normal_sb == null or pressed_sb == null:

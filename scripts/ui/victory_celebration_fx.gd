@@ -114,11 +114,6 @@ func _ready() -> void:
 	visible = false
 	_rng.randomize()
 
-	_koro_tex = load(KORO_CHEER_PATH) as Texture2D if ResourceLoader.exists(KORO_CHEER_PATH) else null
-	_key_tex = load(KEY_ICON_PATH) as Texture2D if ResourceLoader.exists(KEY_ICON_PATH) else null
-	_hint_tex = load(HINT_ICON_PATH) as Texture2D if ResourceLoader.exists(HINT_ICON_PATH) else null
-	_energy_tex = load(ENERGY_ICON_PATH) as Texture2D if ResourceLoader.exists(ENERGY_ICON_PATH) else null
-	_auto_solve_tex = load(AUTO_SOLVE_ICON_PATH) as Texture2D if ResourceLoader.exists(AUTO_SOLVE_ICON_PATH) else null
 	_five_planet_texs.clear()
 
 	_hero_layer = Control.new()
@@ -172,7 +167,25 @@ func _make_sprite_rect(node_name: String, sz: Vector2) -> TextureRect:
 	return tr
 
 
+func _ensure_common_textures() -> void:
+	if _koro_tex == null and ResourceLoader.exists(KORO_CHEER_PATH):
+		_koro_tex = load(KORO_CHEER_PATH) as Texture2D
+	if _key_tex == null and ResourceLoader.exists(KEY_ICON_PATH):
+		_key_tex = load(KEY_ICON_PATH) as Texture2D
+	if _hint_tex == null and ResourceLoader.exists(HINT_ICON_PATH):
+		_hint_tex = load(HINT_ICON_PATH) as Texture2D
+	if _energy_tex == null and ResourceLoader.exists(ENERGY_ICON_PATH):
+		_energy_tex = load(ENERGY_ICON_PATH) as Texture2D
+	if _auto_solve_tex == null and ResourceLoader.exists(AUTO_SOLVE_ICON_PATH):
+		_auto_solve_tex = load(AUTO_SOLVE_ICON_PATH) as Texture2D
+	if _koro_rect != null and _koro_rect.texture == null:
+		_koro_rect.texture = _koro_tex
+	if _key_rect != null and _key_rect.texture == null:
+		_key_rect.texture = _key_tex
+
+
 func play_level_clear_jump(start_screen_pos: Vector2, start_scale: float, accent: Color, reward_items: Array[Dictionary] = [], on_reward_arrived: Callable = Callable()) -> void:
+	_ensure_common_textures()
 	_prepare_common(null, accent, false, false)
 	_ray_strength = 0.0
 
@@ -244,6 +257,7 @@ func play_level_clear_jump(start_screen_pos: Vector2, start_scale: float, accent
 
 
 func play_level_clear(card_node: Control, accent: Color) -> void:
+	_ensure_common_textures()
 	_prepare_common(card_node, accent, false, false)
 	_ray_strength = 1.0
 
@@ -314,6 +328,7 @@ func _ensure_five_planet_texs() -> void:
 
 
 func play_planet_clear(card_node: Control, planet_tex: Texture2D, accent: Color, is_ending: bool = false, reward_items: Array[Dictionary] = [], on_reward_arrived: Callable = Callable()) -> void:
+	_ensure_common_textures()
 	_prepare_common(card_node, accent, true, is_ending)
 	_ray_strength = 1.0
 
@@ -429,6 +444,7 @@ func play_seed_of_life_climax(
 	reward_items: Array[Dictionary] = [],
 	on_reward_arrived: Callable = Callable()
 ) -> void:
+	_ensure_common_textures()
 	_prepare_common(null, accent, true, true)
 	_is_seed_climax = true
 	_ray_strength = 0.0
@@ -647,6 +663,7 @@ func _update_orbit_planet_positions() -> void:
 func spawn_koro_reward_burst(reward_items: Array[Dictionary], origin_pos: Vector2, on_reward_arrived: Callable = Callable(), fan_below: bool = false) -> void:
 	if not _active or _reward_fx_layer == null or reward_items.is_empty():
 		return
+	_ensure_common_textures()
 	var vp := get_viewport_rect().size
 	var item_count := reward_items.size()
 	var spread_x := minf(240.0, vp.x * 0.24) if fan_below else minf(185.0, vp.x * 0.19)

@@ -39,6 +39,7 @@ var _paused: bool = false
 var _unfocused: bool = false
 var _ad_audio_paused: bool = false
 var _prewarm_queue: Array[String] = ["slide_1", "slide_2", "slide_3", "snap", "blocked", "hint", "undo"]
+var _prewarm_bgm_queue: Array[String] = ["space", "puzzle"]
 var _prewarm_cooldown: int = 4
 
 
@@ -78,16 +79,20 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
-	# Gently prewarm common gameplay SFX one-per-idle-frames after first render
-	if _prewarm_queue.is_empty():
+	# Gently prewarm common gameplay SFX then BGM one-per-idle-frames after first render
+	if _prewarm_queue.is_empty() and _prewarm_bgm_queue.is_empty():
 		set_process(false)
 		return
 	if _prewarm_cooldown > 0:
 		_prewarm_cooldown -= 1
 		return
 	_prewarm_cooldown = 2
-	var key: String = _prewarm_queue.pop_front()
-	_get_sfx_stream(key)
+	if not _prewarm_queue.is_empty():
+		var key: String = _prewarm_queue.pop_front()
+		_get_sfx_stream(key)
+	elif not _prewarm_bgm_queue.is_empty():
+		var bgm_key: String = _prewarm_bgm_queue.pop_front()
+		_get_bgm_stream(bgm_key)
 
 
 func _get_sfx_stream(sfx_name: String) -> AudioStream:
@@ -196,13 +201,25 @@ func play_sfx(sfx_name: String, pitch_scale: float = 1.0, volume_db: float = -2.
 	var stream := _get_sfx_stream(sfx_name)
 	if stream == null:
 		return
-	var p := _sfx_players[_next_idx]
-	_next_idx = (_next_idx + 1) % _sfx_players.size()
+	var safe_pitch := pitch_scale if is_finite(pitch_scale) else 1.0
+	var safe_volume := clampf(volume_db, -80.0, 6.0) if is_finite(volume_db) else -2.0
+	var p: AudioStreamPlayer = null
+	var count := _sfx_players.size()
+	for i in range(count):
+		var idx := (_next_idx + i) % count
+		var cand := _sfx_players[idx]
+		if cand != null and not cand.playing:
+			p = cand
+			_next_idx = (idx + 1) % count
+			break
+	if p == null:
+		p = _sfx_players[_next_idx]
+		_next_idx = (_next_idx + 1) % count
 	if p.playing:
 		p.stop()
 	p.stream = stream
-	p.pitch_scale = clampf(pitch_scale, 0.5, 1.8)
-	p.volume_db = volume_db
+	p.pitch_scale = clampf(safe_pitch, 0.5, 1.8)
+	p.volume_db = safe_volume
 	p.play()
 
 

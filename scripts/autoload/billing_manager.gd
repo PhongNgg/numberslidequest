@@ -20,7 +20,6 @@ signal restore_completed(status: int, reason: String)
 const PRODUCT_REMOVE_ADS: String = "remove_ads"
 const PRODUCT_AUTO_SOLVE_PACK: String = "auto_solve_pack_3"
 const AUTO_SOLVE_PACK_AMOUNT: int = 3
-const PRODUCT_TYPE_INAPP: String = "inapp"
 
 const MOCK_PRICES: Dictionary = {
 	PRODUCT_REMOVE_ADS: "$2.99",

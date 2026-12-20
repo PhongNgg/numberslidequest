@@ -399,9 +399,11 @@ func set_save_path(path: String) -> void:
 func load_save() -> void:
 	if not FileAccess.file_exists(save_path):
 		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-	if typeof(parsed) != TYPE_DICTIONARY:
+	var raw_text := FileAccess.get_file_as_string(save_path)
+	var json := JSON.new()
+	if json.parse(raw_text) != OK or typeof(json.data) != TYPE_DICTIONARY:
 		return
+	var parsed: Dictionary = json.data
 
 	# Migrate legacy flat save format into "easy" bucket if needed
 	if not parsed.has("easy") and (parsed.has("highest_level") or parsed.has("keys_collected")):

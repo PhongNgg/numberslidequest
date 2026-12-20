@@ -2,11 +2,9 @@
 
 [ext_resource type="Script" path="res://scripts/gameplay/gameplay_controller.gd" id="1_ctrl"]
 [ext_resource type="Script" path="res://scripts/gameplay/board_3d.gd" id="2_board"]
-[ext_resource type="Texture2D" path="res://assets/textures/01_backdrops/bg_planet_kim.webp" id="3_bg"]
 [ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/koro_idle.webp" id="4_koro"]
 [ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/key_elemental.webp" id="5_key"]
 [ext_resource type="Texture2D" path="res://assets/textures/02_characters_props/koro_portrait.webp" id="6_portrait"]
-[ext_resource type="Texture2D" path="res://assets/textures/03_chapter_ribbons/ribbon_ch1_kim.webp" id="7_banner"]
 [ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_blue_pill.webp" id="9_blue_pill"]
 [ext_resource type="Texture2D" path="res://assets/textures/04_ui_ribbons_buttons/ui_button_green_pill.webp" id="10_green_pill"]
 [ext_resource type="Texture2D" path="res://assets/textures/04_story_map_victory_ribbons/ribbon_victory_red.webp" id="11_ribbon"]
@@ -260,7 +258,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("3_bg")
 expand_mode = 1
 stretch_mode = 6
 
@@ -365,7 +362,6 @@ custom_minimum_size = Vector2(0, 236)
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
-texture = ExtResource("7_banner")
 expand_mode = 1
 stretch_mode = 5
 

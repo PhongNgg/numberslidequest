@@ -62,6 +62,9 @@ class MockBillingClient extends Node:
 	var acknowledged_tokens: Array[String] = []
 	var consumed_tokens: Array[String] = []
 	var query_purchases_calls: int = 0
+	var query_product_details_calls: int = 0
+	var start_connection_calls: int = 0
+	var next_purchase_response: Variant = null
 
 	func acknowledge_purchase(token: String) -> void:
 		acknowledged_tokens.append(token)
@@ -71,6 +74,15 @@ class MockBillingClient extends Node:
 
 	func query_purchases(_product_type: int) -> void:
 		query_purchases_calls += 1
+
+	func query_product_details(_products: PackedStringArray, _product_type: int) -> void:
+		query_product_details_calls += 1
+
+	func start_connection() -> void:
+		start_connection_calls += 1
+
+	func purchase(_product_id: String) -> Variant:
+		return next_purchase_response
 
 	func end_connection() -> void:
 		pass
@@ -405,6 +417,250 @@ func _run_tests() -> void:
 	billing._on_acknowledge_purchase_response({"response_code": 2, "token": "tok_ack_dup_2"})
 	_assert_eq(billing._ack_retry_attempt, 1, "Case 16b: concurrent transient ack errors do NOT double-increment _ack_retry_attempt")
 	_assert(not billing._ack_retry_timer.is_stopped(), "Case 16b: _ack_retry_timer remains running")
+
+	# --- Case 17: _launch_purchase synchronous return codes ---
+	billing._stop_all_timers()
+	billing._purchase_in_flight = false
+	billing._restore_in_flight = false
+	billing._active_purchase_product_id = ""
+	billing._store_ready = true
+	billing._is_mock_mode = false
+	billing._is_android_runtime = true
+	billing._loaded_products[BillingManagerScript.PRODUCT_REMOVE_ADS] = true
+	billing._loaded_products[BillingManagerScript.PRODUCT_AUTO_SOLVE_PACK] = true
+
+	mock_gs.set_ads_removed(false)
+	mock_client.next_purchase_response = {"response_code": 1}
+	billing.purchase_remove_ads()
+	_assert(not billing.is_busy(), "Case 17a: sync USER_CANCELED clears busy")
+	_assert_eq(cancelled.back(), BillingManagerScript.PRODUCT_REMOVE_ADS, "Case 17a: sync USER_CANCELED emits purchase_cancelled")
+
+	var q_sync := mock_client.query_purchases_calls
+	var succ_sync := succeeded.size()
+	mock_client.next_purchase_response = {"response_code": 7}
+	billing.purchase_remove_ads()
+	_assert(mock_gs.is_ads_removed(), "Case 17b: sync ITEM_ALREADY_OWNED on remove_ads sets ads_removed")
+	_assert_eq(mock_client.query_purchases_calls, q_sync + 1, "Case 17b: sync ITEM_ALREADY_OWNED triggers query_purchases")
+	_assert_eq(succeeded.size(), succ_sync + 1, "Case 17b: sync ITEM_ALREADY_OWNED emits purchase_succeeded")
+
+	var pend_sync := pending.size()
+	var q_sync2 := mock_client.query_purchases_calls
+	var solves_sync := mock_gs.auto_solves
+	mock_client.next_purchase_response = {"response_code": 7}
+	billing.purchase_auto_solve_pack()
+	_assert_eq(mock_gs.auto_solves, solves_sync, "Case 17c: sync ITEM_ALREADY_OWNED on consumable does NOT grant directly")
+	_assert_eq(mock_client.query_purchases_calls, q_sync2 + 1, "Case 17c: sync ITEM_ALREADY_OWNED on consumable queries purchases")
+	_assert_eq(pending.size(), pend_sync + 1, "Case 17c: sync ITEM_ALREADY_OWNED on consumable emits purchase_pending")
+
+	mock_client.next_purchase_response = {"response_code": 6}
+	billing.purchase_auto_solve_pack()
+	_assert(not billing.is_busy(), "Case 17d: sync ERROR clears busy")
+	_assert_eq(failed.back()["reason"], "code_6", "Case 17d: sync ERROR emits code_6")
+	mock_client.next_purchase_response = null
+
+	# --- Case 18: sync_purchases_if_needed gating & cooldown ---
+	billing._query_in_flight = false
+	billing._ack_in_flight_tokens.clear()
+	billing._consume_in_flight_tokens.clear()
+	billing._last_sync_msec = -1
+	var q_gate := mock_client.query_purchases_calls
+	billing.sync_purchases_if_needed()
+	_assert_eq(mock_client.query_purchases_calls, q_gate + 1, "Case 18a: sync_purchases_if_needed runs when idle & no cooldown")
+	billing._query_in_flight = false
+	billing.sync_purchases_if_needed()
+	_assert_eq(mock_client.query_purchases_calls, q_gate + 1, "Case 18b: sync_purchases_if_needed respects cooldown")
+
+	billing._last_sync_msec = -1
+	billing._ack_in_flight_tokens["tok_inflight"] = true
+	billing.sync_purchases_if_needed()
+	_assert_eq(mock_client.query_purchases_calls, q_gate + 1, "Case 18c: sync skipped while ack is in-flight")
+	billing._ack_in_flight_tokens.clear()
+
+	billing._consume_in_flight_tokens["tok_inflight"] = true
+	billing.sync_purchases_if_needed()
+	_assert_eq(mock_client.query_purchases_calls, q_gate + 1, "Case 18d: sync skipped while consume is in-flight")
+	billing._consume_in_flight_tokens.clear()
+
+	billing._purchase_in_flight = true
+	billing.sync_purchases_if_needed()
+	_assert_eq(mock_client.query_purchases_calls, q_gate + 1, "Case 18e: sync skipped while purchase in-flight")
+	billing._purchase_in_flight = false
+
+	# NOTIFICATION_APPLICATION_RESUMED triggers sync when eligible
+	billing._last_sync_msec = -1
+	billing._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	_assert_eq(mock_client.query_purchases_calls, q_gate + 2, "Case 18f: NOTIFICATION_APPLICATION_RESUMED triggers sync")
+	billing._query_in_flight = false
+
+	# --- Case 19: disconnected & connect_error clear state and schedule reconnect ---
+	billing._restore_in_flight = true
+	billing._purchase_in_flight = true
+	billing._active_purchase_product_id = BillingManagerScript.PRODUCT_AUTO_SOLVE_PACK
+	billing._ack_in_flight_tokens["t1"] = true
+	billing._consume_in_flight_tokens["t2"] = true
+	billing._reconnect_attempt = 0
+	var r_disc := restores.size()
+	billing._on_billing_disconnected()
+	_assert(not billing.is_store_ready(), "Case 19a: disconnected sets store_ready=false")
+	_assert(not billing.is_busy(), "Case 19a: disconnected clears busy")
+	_assert(billing._ack_in_flight_tokens.is_empty() and billing._consume_in_flight_tokens.is_empty(), "Case 19a: disconnected clears in-flight ack/consume")
+	_assert_eq(restores.size(), r_disc + 1, "Case 19a: disconnected emits restore_completed ERROR when restore active")
+	_assert_eq(restores.back()["reason"], "unavailable", "Case 19a: disconnected restore reason is unavailable")
+	_assert(not billing._reconnect_timer.is_stopped(), "Case 19a: disconnected schedules reconnect timer")
+	_assert_eq(billing._reconnect_attempt, 1, "Case 19a: reconnect attempt incremented")
+
+	billing._restore_in_flight = true
+	billing._on_billing_connect_error(2, "net down")
+	_assert_eq(billing._reconnect_attempt, 2, "Case 19b: connect_error increments reconnect attempt")
+	_assert_eq(restores.back()["status"], BillingManagerScript.RestoreResult.ERROR, "Case 19b: connect_error emits RestoreResult.ERROR")
+
+	billing._on_billing_connected()
+	_assert(billing.is_store_ready(), "Case 19c: connected restores store_ready=true")
+	_assert_eq(billing._reconnect_attempt, 0, "Case 19c: connected resets reconnect_attempt")
+	_assert(billing._reconnect_timer.is_stopped(), "Case 19c: connected stops reconnect timer")
+	billing._query_in_flight = false
+
+	# --- Case 20: _extract_formatted_price legacy fallback & malformed payloads ---
+	_assert_eq(billing._extract_formatted_price({"one_time_purchase_offer_details": {"formatted_price": "9.99 USD"}}), "9.99 USD", "Case 20a: legacy single-offer price extracted")
+	_assert_eq(billing._extract_formatted_price({"one_time_purchase_offer_details_list": []}), "", "Case 20b: empty offer list returns empty string")
+	_assert_eq(billing._extract_formatted_price({"one_time_purchase_offer_details_list": ["bad"]}), "", "Case 20c: malformed offer list element returns empty string")
+	billing._on_query_product_details_response({"response_code": 0, "product_details": "not_an_array"})
+	billing._on_query_product_details_response({"response_code": 2, "product_details": []})
+	_assert(true, "Case 20d: malformed/error product details handled without crash")
+
+	# --- Case 21: PackedStringArray product_ids, already-ack cleanup & silent consumable recovery ---
+	billing._pending_ack_tokens["tok_acked_77"] = true
+	billing._ack_in_flight_tokens["tok_acked_77"] = true
+	var ack_count_before := mock_client.acknowledged_tokens.size()
+	var silent_solves_before := mock_gs.auto_solves
+	var silent_succ_before := succeeded.size()
+	billing._on_query_purchases_response({
+		"response_code": 0,
+		"purchases": [
+			{
+				"product_ids": PackedStringArray([BillingManagerScript.PRODUCT_REMOVE_ADS]),
+				"purchase_state": 1,
+				"purchase_token": "tok_acked_77",
+				"is_acknowledged": true,
+			},
+			{
+				"product_ids": PackedStringArray([BillingManagerScript.PRODUCT_AUTO_SOLVE_PACK]),
+				"purchase_state": 1,
+				"purchase_token": "tok_silent_recover_1",
+				"is_acknowledged": false,
+			},
+		],
+	})
+	_assert(not billing._pending_ack_tokens.has("tok_acked_77"), "Case 21a: acknowledged remove_ads clears pending ack token")
+	_assert_eq(mock_client.acknowledged_tokens.size(), ack_count_before, "Case 21a: acknowledged remove_ads does NOT re-ack")
+	_assert_eq(mock_gs.auto_solves, silent_solves_before + 3, "Case 21b: silent restore recovers ungranted consumable")
+	_assert_eq(succeeded.size(), silent_succ_before + 1, "Case 21b: silent restore emits purchase_succeeded for recovered consumable")
+	_assert(mock_client.consumed_tokens.has("tok_silent_recover_1"), "Case 21b: silent restore consumes recovered token")
+
+	# --- Case 22: Retry timeout re-dispatch & consume exhaustion & empty-token ack ---
+	billing._pending_ack_tokens.clear()
+	billing._ack_in_flight_tokens.clear()
+	billing._pending_ack_tokens["tok_retry_dispatch"] = true
+	var ack_before_retry := mock_client.acknowledged_tokens.size()
+	billing._on_ack_retry_timeout()
+	_assert_eq(mock_client.acknowledged_tokens.size(), ack_before_retry + 1, "Case 22a: _on_ack_retry_timeout dispatches pending ack")
+	_assert(billing._ack_in_flight_tokens.has("tok_retry_dispatch"), "Case 22a: dispatched ack marked in-flight")
+
+	# Calling retry timeout again while in-flight must NOT double-send
+	billing._on_ack_retry_timeout()
+	_assert_eq(mock_client.acknowledged_tokens.size(), ack_before_retry + 1, "Case 22b: retry timeout skips already in-flight ack token")
+
+	# Empty-token OK clears in-flight & pending ack
+	billing._on_acknowledge_purchase_response({"response_code": 0})
+	_assert(billing._pending_ack_tokens.is_empty() and billing._ack_in_flight_tokens.is_empty(), "Case 22c: empty-token OK clears pending & in-flight acks")
+
+	# Consume retry timeout & exhaustion
+	billing._pending_consume_tokens.clear()
+	billing._consume_in_flight_tokens.clear()
+	billing._consume_retry_attempt = 0
+	billing._stop_consume_retry_timer()
+	billing._pending_consume_tokens["tok_con_retry"] = true
+	var con_before_retry := mock_client.consumed_tokens.size()
+	billing._on_consume_retry_timeout()
+	_assert_eq(mock_client.consumed_tokens.size(), con_before_retry + 1, "Case 22d: _on_consume_retry_timeout dispatches pending consume")
+
+	billing._consume_retry_attempt = BillingManagerScript.MAX_ACK_RETRY_ATTEMPTS
+	billing._on_consume_purchase_response({"response_code": 2, "token": "tok_con_retry"})
+	_assert(not billing._pending_consume_tokens.has("tok_con_retry"), "Case 22e: exhausted consume token cleared cleanly")
+	_assert(billing._consume_retry_timer.is_stopped(), "Case 22e: exhausted consume stops retry timer")
+
+	# --- Case 23: restore_purchases result variants & unavailable purchase errors ---
+	mock_gs.set_ads_removed(false)
+	billing._restore_in_flight = true
+	billing._on_query_purchases_response({"response_code": 0, "purchases": []})
+	_assert_eq(restores.back()["status"], BillingManagerScript.RestoreResult.EMPTY, "Case 23a: empty query returns RestoreResult.EMPTY")
+
+	billing._restore_in_flight = true
+	billing._on_query_purchases_response({"response_code": 2})
+	_assert_eq(restores.back()["status"], BillingManagerScript.RestoreResult.ERROR, "Case 23b: SERVICE_UNAVAILABLE returns RestoreResult.ERROR")
+	_assert_eq(restores.back()["reason"], "unavailable", "Case 23b: SERVICE_UNAVAILABLE reason is unavailable")
+
+	billing._active_purchase_product_id = BillingManagerScript.PRODUCT_AUTO_SOLVE_PACK
+	billing._on_purchase_updated({"response_code": 3})
+	_assert_eq(failed.back()["reason"], "unavailable", "Case 23c: BILLING_UNAVAILABLE emits unavailable")
+
+	billing._active_purchase_product_id = BillingManagerScript.PRODUCT_AUTO_SOLVE_PACK
+	billing._on_purchase_updated({"response_code": 5})
+	_assert_eq(failed.back()["reason"], "code_5", "Case 23d: DEVELOPER_ERROR emits code_5")
+
+	# --- Case 24: Busy guards & mock restore FOUND/EMPTY ---
+	billing._is_mock_mode = true
+	billing._is_android_runtime = false
+	billing._store_ready = true
+	billing._purchase_in_flight = true
+	var solves_busy := mock_gs.auto_solves
+	var r_busy := restores.size()
+	billing.purchase_auto_solve_pack()
+	billing.restore_purchases()
+	_assert_eq(mock_gs.auto_solves, solves_busy, "Case 24a: purchase_auto_solve_pack ignored while busy")
+	_assert_eq(restores.size(), r_busy, "Case 24a: restore_purchases ignored while busy")
+	billing._purchase_in_flight = false
+
+	mock_gs.set_ads_removed(false)
+	billing.restore_purchases()
+	_assert_eq(restores.back()["status"], BillingManagerScript.RestoreResult.EMPTY, "Case 24b: mock restore returns EMPTY when not owned")
+	mock_gs.set_ads_removed(true)
+	billing.restore_purchases()
+	_assert_eq(restores.back()["status"], BillingManagerScript.RestoreResult.FOUND, "Case 24b: mock restore returns FOUND when owned")
+	var succ_owned := succeeded.size()
+	billing.purchase_remove_ads()
+	_assert_eq(succeeded.size(), succ_owned, "Case 24c: purchase_remove_ads ignored when already owned")
+
+	# --- Case 25: Unavailable store blocks purchases & restore (no free grant) ---
+	billing._is_mock_mode = false
+	billing._is_android_runtime = false
+	billing._set_store_ready(false)
+	mock_gs.set_ads_removed(false)
+	var solves_unavail := mock_gs.auto_solves
+	billing.purchase_remove_ads()
+	_assert(not mock_gs.is_ads_removed(), "Case 25a: unavailable store does NOT grant remove_ads")
+	_assert_eq(failed.back()["reason"], "unavailable", "Case 25a: unavailable store emits purchase_failed unavailable")
+	billing.purchase_auto_solve_pack()
+	_assert_eq(mock_gs.auto_solves, solves_unavail, "Case 25b: unavailable store does NOT grant auto_solve_pack")
+	billing.restore_purchases()
+	_assert_eq(restores.back()["status"], BillingManagerScript.RestoreResult.ERROR, "Case 25c: unavailable store restore emits ERROR")
+	_assert_eq(restores.back()["reason"], "unavailable", "Case 25c: unavailable store restore reason is unavailable")
+
+	# --- Case 26: Token ring-buffer cap in GameState ---
+	var cap_gs: Node = GameStateScript.new()
+	cap_gs.save_path = "user://test_billing_tok_cap.json"
+	cap_gs._init_default_progress()
+	var cap: int = GameStateScript.MAX_STORED_PURCHASE_TOKENS
+	for i in range(cap + 5):
+		cap_gs.mark_purchase_token_granted("tok_%d" % i, false)
+	var stored_tokens: Array = cap_gs.progress.get("consumed_purchase_tokens", [])
+	_assert_eq(stored_tokens.size(), cap, "Case 26: consumed_purchase_tokens capped at MAX_STORED_PURCHASE_TOKENS")
+	_assert(not cap_gs.has_granted_purchase_token("tok_0"), "Case 26: oldest token evicted")
+	_assert(cap_gs.has_granted_purchase_token("tok_%d" % (cap + 4)), "Case 26: newest token retained")
+	cap_gs.free()
+	var cap_abs := ProjectSettings.globalize_path("user://test_billing_tok_cap.json")
+	if FileAccess.file_exists("user://test_billing_tok_cap.json"):
+		DirAccess.remove_absolute(cap_abs)
 
 	# Clean up all created nodes to prevent leaks
 	real_gs.free()

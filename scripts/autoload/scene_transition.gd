@@ -18,8 +18,13 @@ func change_scene(path: String) -> void:
 		return
 	_busy = true
 	_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	# Start threaded background load immediately while screen fades to dark
-	var use_threaded := (ResourceLoader.load_threaded_request(path) == OK)
+	# Start threaded background load immediately if not already requested/loaded
+	var initial_status := ResourceLoader.load_threaded_get_status(path)
+	var use_threaded := (initial_status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or initial_status == ResourceLoader.THREAD_LOAD_LOADED)
+	if initial_status == ResourceLoader.THREAD_LOAD_FAILED:
+		push_warning("[SceneTransition] Threaded load failed for %s, falling back to sync load." % path)
+	elif initial_status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		use_threaded = (ResourceLoader.load_threaded_request(path, "PackedScene", false) == OK)
 	var tw := create_tween()
 	tw.tween_property(_rect, "color:a", 1.0, 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await tw.finished

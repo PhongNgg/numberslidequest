@@ -5,7 +5,6 @@ signal move_made(moves: int, remaining_limit: int)
 signal player_slid(tile_pos: Vector2i, chain_len: int)
 signal board_solved(moves: int)
 signal board_failed_limit()
-signal status_toast(message: String)
 signal board_layout_changed()
 
 const BOARD_WORLD_SPAN: float = 6.1
@@ -47,6 +46,10 @@ var _frame_planet_id: String = ""
 var _target_beacon: MeshInstance3D = null
 var _target_beacon_mat: StandardMaterial3D = null
 var _target_beacon_tween: Tween = null
+var _puzzle_solver_script: Script = null
+
+
+var _pending_particle_accent: Color = Color(1.0, 0.9, 0.45)
 
 
 func _ready() -> void:
@@ -54,7 +57,14 @@ func _ready() -> void:
 	add_child(_frame_root)
 	_tiles_root = Node3D.new()
 	add_child(_tiles_root)
+
+
+func _ensure_particles() -> void:
+	if _particles != null:
+		return
 	_setup_particles()
+	if _particles.draw_pass_1 and _particles.draw_pass_1.material:
+		_particles.draw_pass_1.material.emission = _pending_particle_accent
 
 
 func _setup_particles() -> void:
@@ -91,14 +101,24 @@ func _exit_tree() -> void:
 	Tile3D.clear_shared_caches()
 
 
-func _load_tex(path: String) -> Texture2D:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_touch_active = false
+		_active_touch_index = -1
+
+
+func _load_tex(path: String, check_threaded: bool = false) -> Texture2D:
 	if path.is_empty():
 		return null
 	if not _tex_cache.has(path):
-		if ResourceLoader.exists(path):
-			_tex_cache[path] = load(path) as Texture2D
-		else:
-			_tex_cache[path] = null
+		var loaded: Texture2D = null
+		if check_threaded:
+			var st := ResourceLoader.load_threaded_get_status(path)
+			if st == ResourceLoader.THREAD_LOAD_LOADED or st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				loaded = ResourceLoader.load_threaded_get(path) as Texture2D
+		if loaded == null and ResourceLoader.exists(path):
+			loaded = load(path) as Texture2D
+		_tex_cache[path] = loaded
 	return _tex_cache[path] as Texture2D
 
 
@@ -219,7 +239,8 @@ func load_level(planet_id: String, level_data: Dictionary, animate_transition: b
 			_grid[i] = tile
 			tile.play_drop_in(grid_to_world(gpos), float(gx + gy) * 0.032)
 
-	if _particles.draw_pass_1 and _particles.draw_pass_1.material:
+	_pending_particle_accent = accent
+	if _particles != null and _particles.draw_pass_1 and _particles.draw_pass_1.material:
 		_particles.draw_pass_1.material.emission = accent
 
 	AudioManager.play_sfx("new_level", 1.0, -4.0)
@@ -335,7 +356,7 @@ func _build_board_frame() -> void:
 	var frame_col: Color = _planet_meta.get("frame_color", Color(0.7, 0.55, 0.25))
 	var tray_col: Color = _planet_meta.get("tray_color", frame_col.darkened(0.62))
 	var accent_col: Color = _planet_meta.get("accent", Color(1.0, 0.85, 0.4))
-	var frame_tex := _load_tex(str(_planet_meta.get("frame_texture", "")))
+	var frame_tex := _load_tex(str(_planet_meta.get("frame_texture", "")), true)
 
 	var base_mat := StandardMaterial3D.new()
 	base_mat.albedo_color = tray_col
@@ -453,11 +474,7 @@ func handle_screen_input(event: InputEvent, cam: Camera3D) -> void:
 				_touch_start_screen = touch.position
 				_touch_tile_pos = hit
 		elif (not touch.pressed) and _touch_active and touch.index == _active_touch_index:
-			var delta := touch.position - _touch_start_screen
-			if delta.length() < 32.0:
-				_try_slide_from(_touch_tile_pos)
-			else:
-				_try_slide_from(_touch_tile_pos)
+			_try_slide_from(_touch_tile_pos)
 			_touch_active = false
 			_active_touch_index = -1
 
@@ -545,7 +562,6 @@ func _notify_locked_tile_blocked(locked_tile: Tile3D) -> void:
 		if candidate is Tile3D and candidate.tile_value == prereq_val:
 			candidate.flash_gold_highlight(0.95)
 			break
-	status_toast.emit(tr("TOAST_LOCK_HINT") % [prereq_val, locked_tile.tile_value, prereq_val])
 
 
 func _try_slide_from(tile_pos: Vector2i) -> bool:
@@ -560,7 +576,6 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 				return false
 			if clicked_tile.is_obstacle:
 				clicked_tile.play_blocked_shake()
-				status_toast.emit(tr("TOAST_WOOD_OBSTACLE"))
 				return false
 	if tile_pos.x != _empty_pos.x and tile_pos.y != _empty_pos.y:
 		return false
@@ -578,18 +593,15 @@ func _try_slide_from(tile_pos: Vector2i) -> bool:
 			return false
 		if t.is_obstacle:
 			t.play_blocked_shake()
-			status_toast.emit(tr("TOAST_STUMP_OBSTACLE"))
 			return false
 		if t.is_locked:
 			_notify_locked_tile_blocked(t)
 			return false
 		if t.heavy_axis == "H" and step.y != 0:
 			t.play_blocked_shake()
-			status_toast.emit(tr("TOAST_HEAVY_H"))
 			return false
 		if t.heavy_axis == "V" and step.x != 0:
 			t.play_blocked_shake()
-			status_toast.emit(tr("TOAST_HEAVY_V"))
 			return false
 		chain.append(cur)
 		cur += step
@@ -668,7 +680,6 @@ func grant_extra_moves(amount: int) -> void:
 	AudioManager.play_sfx("star", 1.12, -3.0)
 	var remaining := maxi(0, move_limit - moves_count)
 	move_made.emit(moves_count, remaining)
-	status_toast.emit(tr("TOAST_EXTRA_MOVES") % amount)
 
 
 func _is_metal_unlock_satisfied(locked_tile: Tile3D, board_vals: PackedInt32Array = PackedInt32Array()) -> bool:
@@ -688,7 +699,6 @@ func _check_metal_unlocks() -> void:
 					_tile_base_colors.get(t.tile_value, Color(0.88, 0.72, 0.32)),
 					_tile_base_textures.get(t.tile_value, null)
 				)
-				status_toast.emit(tr("TOAST_TILE_UNLOCKED") % t.tile_value)
 
 
 func _check_solved() -> bool:
@@ -727,6 +737,7 @@ func _trigger_victory(wait_for_slide_sec: float = 0.0) -> void:
 		return
 
 	AudioManager.play_sfx("win", 1.0, -2.0)
+	_ensure_particles()
 	_particles.position = Vector3(0, 0.5, 0)
 	_particles.restart()
 	_particles.emitting = true
@@ -760,7 +771,12 @@ func compute_solution_path() -> Array[Vector2i]:
 			if t.heavy_axis != "":
 				heavy_map[t.tile_value] = t.heavy_axis
 
-	return PuzzleSolver.find_full_solution_path(
+	if _puzzle_solver_script == null:
+		_puzzle_solver_script = load("res://scripts/gameplay/puzzle_solver.gd") as Script
+	if _puzzle_solver_script == null:
+		push_warning("[Board3D] Failed to load puzzle_solver.gd")
+		return []
+	return _puzzle_solver_script.find_full_solution_path(
 		vals,
 		grid_size,
 		_empty_pos,
@@ -850,7 +866,6 @@ func undo_last_move() -> bool:
 	if not input_enabled or is_auto_solving or _undo_stack.is_empty():
 		return false
 	if undo_charges == 0:
-		status_toast.emit(tr("TOAST_UNDO_LIMIT"))
 		return false
 	clear_hint_highlight()
 
@@ -896,6 +911,7 @@ func activate_key_surge(planet_id: String) -> bool:
 	input_enabled = false
 	AudioManager.play_sfx("surge", 1.0, -2.0)
 
+	_ensure_particles()
 	_particles.position = Vector3(0, 0.6, 0)
 	_particles.restart()
 	_particles.emitting = true

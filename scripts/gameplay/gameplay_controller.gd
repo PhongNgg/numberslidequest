@@ -36,6 +36,7 @@ extends Control
 @onready var ad_hint_title: Label = $HUD/AdHintOverlay/Card/VBox/Title
 @onready var ad_hint_desc: Label = $HUD/AdHintOverlay/Card/VBox/Desc
 @onready var ad_hint_watch_btn: Button = $HUD/AdHintOverlay/Card/VBox/WatchAdBtn
+@onready var ad_hint_buy_btn: Button = $HUD/AdHintOverlay/Card/VBox/BuyAutoSolveBtn
 @onready var ad_hint_close_btn: Button = $HUD/AdHintOverlay/Card/CloseXBtn
 @onready var victory_panel: ColorRect = $HUD/VictoryOverlay
 @onready var victory_card: Panel = $HUD/VictoryOverlay/Card
@@ -220,6 +221,12 @@ func _ready() -> void:
 	AdService.rewarded_ad_dismissed.connect(_on_ad_dismissed)
 	AdService.banner_height_changed.connect(_on_banner_height_changed)
 	AdService.show_banner()
+	if BillingManager != null:
+		BillingManager.purchase_succeeded.connect(_on_iap_purchase_succeeded)
+		BillingManager.purchase_pending.connect(_on_iap_purchase_pending)
+		BillingManager.purchase_cancelled.connect(_on_iap_purchase_cancelled)
+		BillingManager.purchase_failed.connect(_on_iap_purchase_failed)
+		BillingManager.product_price_updated.connect(_on_iap_price_updated)
 
 	victory_panel.visible = false
 	celebration_fx.stop_and_hide()
@@ -257,6 +264,17 @@ func _exit_tree() -> void:
 			AdService.rewarded_ad_dismissed.disconnect(_on_ad_dismissed)
 		if AdService.banner_height_changed.is_connected(_on_banner_height_changed):
 			AdService.banner_height_changed.disconnect(_on_banner_height_changed)
+	if BillingManager != null:
+		if BillingManager.purchase_succeeded.is_connected(_on_iap_purchase_succeeded):
+			BillingManager.purchase_succeeded.disconnect(_on_iap_purchase_succeeded)
+		if BillingManager.purchase_pending.is_connected(_on_iap_purchase_pending):
+			BillingManager.purchase_pending.disconnect(_on_iap_purchase_pending)
+		if BillingManager.purchase_cancelled.is_connected(_on_iap_purchase_cancelled):
+			BillingManager.purchase_cancelled.disconnect(_on_iap_purchase_cancelled)
+		if BillingManager.purchase_failed.is_connected(_on_iap_purchase_failed):
+			BillingManager.purchase_failed.disconnect(_on_iap_purchase_failed)
+		if BillingManager.product_price_updated.is_connected(_on_iap_price_updated):
+			BillingManager.product_price_updated.disconnect(_on_iap_price_updated)
 
 
 func _stop_difficulty_badge_tween() -> void:
@@ -1542,10 +1560,22 @@ func _on_ad_revive_received(extra_moves: int) -> void:
 	board.grant_extra_moves(extra_moves)
 
 
+func _format_buy_auto_solve_label() -> String:
+	var amount := BillingManager.AUTO_SOLVE_PACK_AMOUNT if BillingManager != null else 3
+	var price := BillingManager.get_formatted_price(BillingManager.PRODUCT_AUTO_SOLVE_PACK) if BillingManager != null else ""
+	if not price.is_empty():
+		return tr("UI_IAP_BUY_AUTO_SOLVE") % [amount, price]
+	return tr("UI_IAP_BUY_AUTO_SOLVE_NO_PRICE") % amount
+
+
 func _restore_ad_modal_buttons() -> void:
 	if ad_hint_watch_btn != null:
 		ad_hint_watch_btn.disabled = false
 		ad_hint_watch_btn.text = tr("UI_AD_AUTO_SOLVE_BTN") if _ad_modal_mode == "auto_solve" else tr("UI_AD_HINT_BTN")
+	if ad_hint_buy_btn != null:
+		ad_hint_buy_btn.visible = (_ad_modal_mode == "auto_solve")
+		ad_hint_buy_btn.disabled = false
+		ad_hint_buy_btn.text = _format_buy_auto_solve_label()
 	if ad_hint_close_btn != null:
 		ad_hint_close_btn.disabled = false
 	if _revive_ad_btn != null:
@@ -1566,6 +1596,10 @@ func _open_ad_modal(mode: String) -> void:
 			ad_hint_desc.text = tr("UI_AD_AUTO_SOLVE_DESC")
 		if ad_hint_watch_btn != null:
 			ad_hint_watch_btn.text = tr("UI_AD_AUTO_SOLVE_BTN")
+		if ad_hint_buy_btn != null:
+			ad_hint_buy_btn.visible = true
+			ad_hint_buy_btn.disabled = false
+			ad_hint_buy_btn.text = _format_buy_auto_solve_label()
 	else:
 		if ad_hint_title != null:
 			ad_hint_title.text = tr("UI_AD_HINT_TITLE")
@@ -1573,6 +1607,8 @@ func _open_ad_modal(mode: String) -> void:
 			ad_hint_desc.text = tr("UI_AD_HINT_DESC")
 		if ad_hint_watch_btn != null:
 			ad_hint_watch_btn.text = tr("UI_AD_HINT_BTN")
+		if ad_hint_buy_btn != null:
+			ad_hint_buy_btn.visible = false
 	if ad_hint_watch_btn != null:
 		ad_hint_watch_btn.disabled = false
 	if ad_hint_close_btn != null:
@@ -1648,17 +1684,82 @@ func start_auto_solve() -> void:
 
 
 func _on_watch_ad_btn_pressed() -> void:
-	if ResponsiveUI.is_modal_closing(ad_hint_overlay) or AdService.is_ad_in_progress():
+	if ResponsiveUI.is_modal_closing(ad_hint_overlay) or AdService.is_ad_in_progress() or (BillingManager != null and BillingManager.is_busy()):
 		return
 	if ad_hint_watch_btn != null:
 		ad_hint_watch_btn.disabled = true
 		ad_hint_watch_btn.text = tr("UI_AD_LOADING")
+	if ad_hint_buy_btn != null:
+		ad_hint_buy_btn.disabled = true
 	if ad_hint_close_btn != null:
 		ad_hint_close_btn.disabled = true
 	if _ad_modal_mode == "auto_solve":
 		AdService.request_rewarded_auto_solve()
 	else:
 		AdService.request_rewarded_hints()
+
+
+func _on_buy_auto_solve_btn_pressed() -> void:
+	if ResponsiveUI.is_modal_closing(ad_hint_overlay) or AdService.is_ad_in_progress() or BillingManager == null or BillingManager.is_busy():
+		return
+	if ad_hint_buy_btn != null:
+		ad_hint_buy_btn.disabled = true
+		ad_hint_buy_btn.text = tr("UI_IAP_PROCESSING")
+	if ad_hint_watch_btn != null:
+		ad_hint_watch_btn.disabled = true
+	if ad_hint_close_btn != null:
+		ad_hint_close_btn.disabled = true
+	BillingManager.purchase_auto_solve_pack()
+
+
+func _on_iap_price_updated(product_id: String, _formatted_price: String) -> void:
+	if product_id == BillingManager.PRODUCT_AUTO_SOLVE_PACK and ad_hint_buy_btn != null and _ad_modal_mode == "auto_solve" and not BillingManager.is_busy():
+		ad_hint_buy_btn.text = _format_buy_auto_solve_label()
+
+
+func _is_auto_solve_modal_interactive() -> bool:
+	return ad_hint_overlay != null and ad_hint_overlay.visible and _ad_modal_mode == "auto_solve" and not AdService.is_ad_in_progress()
+
+
+func _on_iap_purchase_succeeded(product_id: String) -> void:
+	if product_id != BillingManager.PRODUCT_AUTO_SOLVE_PACK:
+		return
+	_refresh_auto_solve_button()
+	if _is_auto_solve_modal_interactive():
+		_restore_ad_modal_buttons()
+		ResponsiveUI.hide_modal_immediate(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
+	if mechanic_label != null:
+		mechanic_label.text = tr("UI_IAP_AUTO_SOLVE_OK") % BillingManager.AUTO_SOLVE_PACK_AMOUNT
+	_log_telemetry("iap_auto_solve_purchased", {"amount": BillingManager.AUTO_SOLVE_PACK_AMOUNT})
+
+
+func _on_iap_purchase_pending(product_id: String) -> void:
+	if product_id != BillingManager.PRODUCT_AUTO_SOLVE_PACK:
+		return
+	if _is_auto_solve_modal_interactive():
+		_restore_ad_modal_buttons()
+		mechanic_label.text = tr("UI_IAP_PENDING")
+
+
+func _on_iap_purchase_cancelled(product_id: String) -> void:
+	if product_id != BillingManager.PRODUCT_AUTO_SOLVE_PACK:
+		return
+	if _is_auto_solve_modal_interactive():
+		_restore_ad_modal_buttons()
+		mechanic_label.text = tr("UI_IAP_CANCELLED")
+
+
+func _on_iap_purchase_failed(product_id: String, reason: String) -> void:
+	if product_id != BillingManager.PRODUCT_AUTO_SOLVE_PACK:
+		return
+	if _is_auto_solve_modal_interactive():
+		_restore_ad_modal_buttons()
+		if reason == "timeout":
+			mechanic_label.text = tr("UI_IAP_FAILED")
+		elif reason == "unavailable":
+			mechanic_label.text = tr("UI_IAP_UNAVAILABLE")
+		else:
+			mechanic_label.text = tr("UI_IAP_FAILED")
 
 
 func _on_ad_reward_received(reward_hints: int) -> void:
@@ -1701,7 +1802,7 @@ func _on_ad_dismissed() -> void:
 
 
 func _on_close_ad_modal_pressed() -> void:
-	if AdService.is_ad_in_progress():
+	if AdService.is_ad_in_progress() or (BillingManager != null and BillingManager.is_busy()):
 		return
 	ResponsiveUI.animate_modal_close(ad_hint_overlay, ad_hint_overlay.get_node_or_null("Card") as Control)
 

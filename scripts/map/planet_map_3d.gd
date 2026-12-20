@@ -56,6 +56,20 @@ var _bg_challenge_tex: Texture2D
 var _planet_tex_cache: Dictionary = {}
 var _key_tex_cache: Texture2D
 var _is_traveling: bool = false
+var _no_ads_btn: Button = null
+var _iap_overlay: ColorRect = null
+var _iap_card: PanelContainer = null
+var _iap_buy_btn: Button = null
+var _iap_restore_btn: Button = null
+var _iap_close_btn: Button = null
+var _iap_status_label: Label = null
+var _iap_title_label: Label = null
+var _iap_desc_label: Label = null
+var _no_ads_active_sb: StyleBoxFlat = null
+var _no_ads_ads_removed_sb: StyleBoxFlat = null
+var _iap_btn_disabled_sb: StyleBoxFlat = null
+
+const NO_ADS_BTN_FIXED_SIZE: Vector2 = Vector2(150.0, 82.0)
 
 
 func _ready() -> void:
@@ -64,6 +78,8 @@ func _ready() -> void:
 	_apply_mode_backdrop(false)
 	_refresh_difficulty_buttons(false)
 	_refresh_energy_badge(false)
+	_setup_remove_ads_ui()
+	_refresh_remove_ads_ui()
 	_refresh_map_for_current_mode()
 	await get_tree().process_frame
 	if not is_inside_tree():
@@ -72,6 +88,14 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	AdService.banner_height_changed.connect(_on_banner_height_changed)
 	AdService.show_banner()
+	GameState.ads_removed_changed.connect(_on_ads_removed_changed)
+	if BillingManager != null:
+		BillingManager.purchase_succeeded.connect(_on_iap_purchase_succeeded)
+		BillingManager.purchase_pending.connect(_on_iap_purchase_pending)
+		BillingManager.purchase_cancelled.connect(_on_iap_purchase_cancelled)
+		BillingManager.purchase_failed.connect(_on_iap_purchase_failed)
+		BillingManager.restore_completed.connect(_on_iap_restore_completed)
+		BillingManager.product_price_updated.connect(_on_iap_price_updated)
 	_start_active_glow_animation()
 	# Preload the alternate mode backdrop in the background only if not yet loaded
 	var is_hard := (GameState.get_difficulty() == GameState.DIFFICULTY_HARD)
@@ -259,6 +283,21 @@ func _build_planet_nodes() -> void:
 func _exit_tree() -> void:
 	if AdService != null and AdService.banner_height_changed.is_connected(_on_banner_height_changed):
 		AdService.banner_height_changed.disconnect(_on_banner_height_changed)
+	if GameState != null and GameState.ads_removed_changed.is_connected(_on_ads_removed_changed):
+		GameState.ads_removed_changed.disconnect(_on_ads_removed_changed)
+	if BillingManager != null:
+		if BillingManager.purchase_succeeded.is_connected(_on_iap_purchase_succeeded):
+			BillingManager.purchase_succeeded.disconnect(_on_iap_purchase_succeeded)
+		if BillingManager.purchase_pending.is_connected(_on_iap_purchase_pending):
+			BillingManager.purchase_pending.disconnect(_on_iap_purchase_pending)
+		if BillingManager.purchase_cancelled.is_connected(_on_iap_purchase_cancelled):
+			BillingManager.purchase_cancelled.disconnect(_on_iap_purchase_cancelled)
+		if BillingManager.purchase_failed.is_connected(_on_iap_purchase_failed):
+			BillingManager.purchase_failed.disconnect(_on_iap_purchase_failed)
+		if BillingManager.restore_completed.is_connected(_on_iap_restore_completed):
+			BillingManager.restore_completed.disconnect(_on_iap_restore_completed)
+		if BillingManager.product_price_updated.is_connected(_on_iap_price_updated):
+			BillingManager.product_price_updated.disconnect(_on_iap_price_updated)
 
 
 func _on_banner_height_changed(_height_px: int) -> void:
@@ -357,6 +396,319 @@ func _position_energy_badge() -> void:
 	var target_cy := banner_rect.position.y + banner_rect.size.y * HEADER_RIBBON_VISUAL_CENTER_Y_RATIO
 	energy_badge.position = Vector2(target_cx, target_cy) - parent_ctrl.global_position - badge_sz * 0.5
 
+	if _no_ads_btn != null:
+		var ribbon_left_x := banner_rect.position.x + banner_rect.size.x * 0.5 - drawn_w * 0.5
+		var btn_sz := NO_ADS_BTN_FIXED_SIZE
+		_no_ads_btn.custom_minimum_size = btn_sz
+		_no_ads_btn.size = btn_sz
+		var left_cx := ribbon_left_x * 0.5
+		var min_left_cx := btn_sz.x * 0.5 + ENERGY_BADGE_EDGE_PAD_PX
+		var max_left_cx := ribbon_left_x - btn_sz.x * 0.5 - ENERGY_BADGE_RIBBON_GAP_PX
+		if min_left_cx <= max_left_cx:
+			left_cx = clampf(left_cx, min_left_cx, max_left_cx)
+		else:
+			left_cx = min_left_cx
+		_no_ads_btn.position = Vector2(left_cx, target_cy) - parent_ctrl.global_position - btn_sz * 0.5
+
+
+func _setup_remove_ads_ui() -> void:
+	if _no_ads_btn != null:
+		return
+	var header_row := header_banner.get_parent() as Control
+	if header_row == null:
+		return
+
+	_no_ads_active_sb = StyleBoxFlat.new()
+	_no_ads_active_sb.set_corner_radius_all(24)
+	_no_ads_active_sb.set_border_width_all(3)
+	_no_ads_active_sb.border_width_bottom = 5
+	_no_ads_active_sb.bg_color = Color(0.58, 0.18, 0.18, 0.94)
+	_no_ads_active_sb.border_color = Color(1.0, 0.84, 0.36, 0.95)
+
+	_no_ads_ads_removed_sb = StyleBoxFlat.new()
+	_no_ads_ads_removed_sb.set_corner_radius_all(24)
+	_no_ads_ads_removed_sb.set_border_width_all(3)
+	_no_ads_ads_removed_sb.border_width_bottom = 5
+	_no_ads_ads_removed_sb.bg_color = Color(0.10, 0.28, 0.20, 0.90)
+	_no_ads_ads_removed_sb.border_color = Color(0.46, 0.94, 0.62, 0.92)
+
+	_iap_btn_disabled_sb = StyleBoxFlat.new()
+	_iap_btn_disabled_sb.set_corner_radius_all(24)
+	_iap_btn_disabled_sb.set_border_width_all(2)
+	_iap_btn_disabled_sb.border_width_bottom = 4
+	_iap_btn_disabled_sb.bg_color = Color(0.16, 0.20, 0.26, 0.80)
+	_iap_btn_disabled_sb.border_color = Color(0.42, 0.48, 0.56, 0.72)
+	_iap_btn_disabled_sb.content_margin_top = 14.0
+	_iap_btn_disabled_sb.content_margin_bottom = 14.0
+
+	_no_ads_btn = Button.new()
+	_no_ads_btn.name = "NoAdsBtn"
+	_no_ads_btn.custom_minimum_size = NO_ADS_BTN_FIXED_SIZE
+	_no_ads_btn.size = NO_ADS_BTN_FIXED_SIZE
+	_no_ads_btn.add_theme_font_size_override("font_size", 22)
+	_no_ads_btn.pressed.connect(_on_no_ads_btn_pressed)
+	header_row.add_child(_no_ads_btn)
+
+	_iap_overlay = ColorRect.new()
+	_iap_overlay.name = "RemoveAdsOverlay"
+	_iap_overlay.visible = false
+	_iap_overlay.z_index = 20
+	_iap_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_iap_overlay.color = Color(0.02, 0.04, 0.09, 0.80)
+	add_child(_iap_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_iap_overlay.add_child(center)
+
+	_iap_card = PanelContainer.new()
+	_iap_card.custom_minimum_size = Vector2(820.0, 0.0)
+	var card_sb := StyleBoxFlat.new()
+	card_sb.bg_color = Color(0.07, 0.14, 0.25, 0.96)
+	card_sb.border_color = Color(0.98, 0.82, 0.34, 0.95)
+	card_sb.set_border_width_all(4)
+	card_sb.border_width_bottom = 8
+	card_sb.set_corner_radius_all(32)
+	card_sb.content_margin_left = 48.0
+	card_sb.content_margin_right = 48.0
+	card_sb.content_margin_top = 42.0
+	card_sb.content_margin_bottom = 42.0
+	card_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	card_sb.shadow_size = 18
+	_iap_card.add_theme_stylebox_override("panel", card_sb)
+	center.add_child(_iap_card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 22)
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	_iap_card.add_child(vbox)
+
+	_iap_title_label = Label.new()
+	_iap_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_iap_title_label.add_theme_font_size_override("font_size", 42)
+	_iap_title_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.58, 1.0))
+	vbox.add_child(_iap_title_label)
+
+	_iap_desc_label = Label.new()
+	_iap_desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_iap_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_iap_desc_label.add_theme_font_size_override("font_size", 28)
+	_iap_desc_label.add_theme_color_override("font_color", Color(0.92, 0.97, 1.0, 1.0))
+	vbox.add_child(_iap_desc_label)
+
+	_iap_status_label = Label.new()
+	_iap_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_iap_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_iap_status_label.visible = false
+	_iap_status_label.add_theme_font_size_override("font_size", 24)
+	_iap_status_label.add_theme_color_override("font_color", Color(0.62, 0.96, 0.72, 1.0))
+	vbox.add_child(_iap_status_label)
+
+	var buy_sb := StyleBoxFlat.new()
+	buy_sb.bg_color = Color(0.14, 0.62, 0.30, 1.0)
+	buy_sb.border_color = Color(0.76, 1.0, 0.70, 0.95)
+	buy_sb.set_border_width_all(3)
+	buy_sb.border_width_bottom = 6
+	buy_sb.set_corner_radius_all(28)
+	buy_sb.content_margin_top = 18.0
+	buy_sb.content_margin_bottom = 18.0
+
+	_iap_buy_btn = Button.new()
+	_iap_buy_btn.custom_minimum_size = Vector2(540.0, 96.0)
+	_iap_buy_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_iap_buy_btn.add_theme_font_size_override("font_size", 30)
+	_iap_buy_btn.add_theme_color_override("font_color", Color.WHITE)
+	_iap_buy_btn.add_theme_stylebox_override("normal", buy_sb)
+	_iap_buy_btn.add_theme_stylebox_override("hover", buy_sb)
+	_iap_buy_btn.add_theme_stylebox_override("pressed", buy_sb)
+	_iap_buy_btn.add_theme_stylebox_override("disabled", _iap_btn_disabled_sb)
+	_iap_buy_btn.pressed.connect(_on_iap_buy_remove_ads_pressed)
+	vbox.add_child(_iap_buy_btn)
+
+	var restore_sb := StyleBoxFlat.new()
+	restore_sb.bg_color = Color(0.13, 0.34, 0.58, 1.0)
+	restore_sb.border_color = Color(0.56, 0.84, 1.0, 0.90)
+	restore_sb.set_border_width_all(2)
+	restore_sb.border_width_bottom = 5
+	restore_sb.set_corner_radius_all(24)
+	restore_sb.content_margin_top = 14.0
+	restore_sb.content_margin_bottom = 14.0
+
+	_iap_restore_btn = Button.new()
+	_iap_restore_btn.custom_minimum_size = Vector2(460.0, 82.0)
+	_iap_restore_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_iap_restore_btn.add_theme_font_size_override("font_size", 24)
+	_iap_restore_btn.add_theme_color_override("font_color", Color(0.92, 0.98, 1.0, 1.0))
+	_iap_restore_btn.add_theme_stylebox_override("normal", restore_sb)
+	_iap_restore_btn.add_theme_stylebox_override("hover", restore_sb)
+	_iap_restore_btn.add_theme_stylebox_override("pressed", restore_sb)
+	_iap_restore_btn.add_theme_stylebox_override("disabled", _iap_btn_disabled_sb)
+	_iap_restore_btn.pressed.connect(_on_iap_restore_pressed)
+	vbox.add_child(_iap_restore_btn)
+
+	_iap_close_btn = Button.new()
+	_iap_close_btn.custom_minimum_size = Vector2(260.0, 70.0)
+	_iap_close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_iap_close_btn.add_theme_font_size_override("font_size", 24)
+	_iap_close_btn.text = tr("UI_NEW_GAME_CANCEL")
+	_iap_close_btn.pressed.connect(_on_iap_close_pressed)
+	vbox.add_child(_iap_close_btn)
+
+
+func _refresh_remove_ads_ui() -> void:
+	var ads_removed := GameState.is_ads_removed()
+	var billing_busy := BillingManager != null and BillingManager.is_busy()
+	if _no_ads_btn != null:
+		var btn_sb: StyleBoxFlat = _no_ads_ads_removed_sb if ads_removed else _no_ads_active_sb
+		if ads_removed:
+			_no_ads_btn.text = tr("UI_IAP_AD_FREE_SHORT")
+			_no_ads_btn.add_theme_color_override("font_color", Color(0.76, 1.0, 0.82, 1.0))
+			_no_ads_btn.disabled = true
+		else:
+			_no_ads_btn.text = tr("UI_IAP_REMOVE_ADS_SHORT")
+			_no_ads_btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.82, 1.0))
+			_no_ads_btn.disabled = false
+		if btn_sb != null:
+			_no_ads_btn.add_theme_stylebox_override("normal", btn_sb)
+			_no_ads_btn.add_theme_stylebox_override("hover", btn_sb)
+			_no_ads_btn.add_theme_stylebox_override("pressed", btn_sb)
+			_no_ads_btn.add_theme_stylebox_override("disabled", btn_sb)
+
+	if _iap_title_label != null:
+		_iap_title_label.text = tr("UI_IAP_REMOVE_ADS_TITLE")
+	if _iap_desc_label != null:
+		_iap_desc_label.text = tr("UI_IAP_REMOVE_ADS_DESC")
+	if billing_busy:
+		if _iap_buy_btn != null:
+			_iap_buy_btn.disabled = true
+		if _iap_restore_btn != null:
+			_iap_restore_btn.disabled = true
+		if _iap_close_btn != null:
+			_iap_close_btn.disabled = true
+		return
+	if _iap_buy_btn != null:
+		var price := BillingManager.get_formatted_price(BillingManager.PRODUCT_REMOVE_ADS) if BillingManager != null else ""
+		_iap_buy_btn.text = (tr("UI_IAP_BUY_REMOVE_ADS") % price) if not price.is_empty() else tr("UI_IAP_BUY_REMOVE_ADS_NO_PRICE")
+		_iap_buy_btn.disabled = ads_removed
+	if _iap_restore_btn != null:
+		_iap_restore_btn.text = tr("UI_IAP_RESTORE")
+		_iap_restore_btn.disabled = false
+	if _iap_close_btn != null:
+		_iap_close_btn.text = tr("UI_IAP_CLOSE") if ads_removed else tr("UI_NEW_GAME_CANCEL")
+		_iap_close_btn.disabled = false
+
+
+func _on_no_ads_btn_pressed() -> void:
+	if _is_traveling or GameState.is_ads_removed() or _iap_overlay == null:
+		return
+	AudioManager.play_sfx("snap", 1.0, -4.0)
+	_refresh_remove_ads_ui()
+	if _iap_status_label != null:
+		_iap_status_label.visible = false
+	ResponsiveUI.animate_modal_open(_iap_overlay, _iap_card, true)
+
+
+func _on_iap_buy_remove_ads_pressed() -> void:
+	if BillingManager == null or BillingManager.is_busy() or GameState.is_ads_removed():
+		return
+	if _iap_buy_btn != null:
+		_iap_buy_btn.disabled = true
+		_iap_buy_btn.text = tr("UI_IAP_PROCESSING")
+	if _iap_restore_btn != null:
+		_iap_restore_btn.disabled = true
+	if _iap_close_btn != null:
+		_iap_close_btn.disabled = true
+	BillingManager.purchase_remove_ads()
+
+
+func _on_iap_restore_pressed() -> void:
+	if BillingManager == null or BillingManager.is_busy():
+		return
+	if _iap_restore_btn != null:
+		_iap_restore_btn.disabled = true
+		_iap_restore_btn.text = tr("UI_IAP_PROCESSING")
+	if _iap_buy_btn != null:
+		_iap_buy_btn.disabled = true
+	if _iap_close_btn != null:
+		_iap_close_btn.disabled = true
+	BillingManager.restore_purchases()
+
+
+func _on_iap_close_pressed() -> void:
+	if BillingManager != null and BillingManager.is_busy():
+		return
+	if _iap_overlay != null:
+		ResponsiveUI.animate_modal_close(_iap_overlay, _iap_card)
+
+
+func _show_iap_status(msg: String, color: Color = Color(0.62, 0.96, 0.72, 1.0)) -> void:
+	if _iap_status_label == null:
+		return
+	_iap_status_label.text = msg
+	_iap_status_label.add_theme_color_override("font_color", color)
+	_iap_status_label.visible = true
+
+
+func _on_ads_removed_changed(_removed: bool) -> void:
+	_refresh_remove_ads_ui()
+
+
+func _on_iap_price_updated(product_id: String, _formatted_price: String) -> void:
+	if BillingManager == null:
+		return
+	if product_id == BillingManager.PRODUCT_REMOVE_ADS and not BillingManager.is_busy():
+		_refresh_remove_ads_ui()
+
+
+func _on_iap_purchase_succeeded(product_id: String) -> void:
+	if BillingManager == null:
+		return
+	if product_id != BillingManager.PRODUCT_REMOVE_ADS:
+		return
+	_refresh_remove_ads_ui()
+	_show_iap_status(tr("UI_IAP_REMOVE_ADS_OK"), Color(0.56, 1.0, 0.68, 1.0))
+
+
+func _on_iap_purchase_pending(product_id: String) -> void:
+	if BillingManager == null:
+		return
+	if product_id != BillingManager.PRODUCT_REMOVE_ADS:
+		return
+	_refresh_remove_ads_ui()
+	_show_iap_status(tr("UI_IAP_PENDING"), Color(1.0, 0.88, 0.45, 1.0))
+
+
+func _on_iap_purchase_cancelled(product_id: String) -> void:
+	if BillingManager == null:
+		return
+	if product_id != BillingManager.PRODUCT_REMOVE_ADS:
+		return
+	_refresh_remove_ads_ui()
+	_show_iap_status(tr("UI_IAP_CANCELLED"), Color(0.86, 0.90, 0.96, 1.0))
+
+
+func _on_iap_purchase_failed(product_id: String, reason: String) -> void:
+	if BillingManager == null:
+		return
+	if product_id != BillingManager.PRODUCT_REMOVE_ADS:
+		return
+	_refresh_remove_ads_ui()
+	var msg := tr("UI_IAP_UNAVAILABLE") if reason == "unavailable" else tr("UI_IAP_FAILED")
+	_show_iap_status(msg, Color(1.0, 0.56, 0.52, 1.0))
+
+
+func _on_iap_restore_completed(status: int, _reason: String) -> void:
+	if BillingManager == null:
+		return
+	_refresh_remove_ads_ui()
+	if status == BillingManager.RestoreResult.FOUND:
+		_show_iap_status(tr("UI_IAP_RESTORE_FOUND"), Color(0.56, 1.0, 0.68, 1.0))
+	elif status == BillingManager.RestoreResult.EMPTY:
+		_show_iap_status(tr("UI_IAP_RESTORE_EMPTY"), Color(0.86, 0.90, 0.96, 1.0))
+	else:
+		_show_iap_status(tr("UI_IAP_RESTORE_ERROR"), Color(1.0, 0.56, 0.52, 1.0))
+
 
 func _start_active_glow_animation() -> void:
 	if _pulse_tween and _pulse_tween.is_running():
@@ -447,6 +799,7 @@ func _notification(what: int) -> void:
 		_update_ice_planet_thaw(GameState.get_keys_collected().size())
 		if new_game_overlay != null and new_game_overlay.visible:
 			_refresh_new_game_confirm_text()
+		_refresh_remove_ads_ui()
 		_layout_planets()
 
 

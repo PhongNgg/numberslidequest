@@ -1,5 +1,7 @@
 extends Node
 
+signal ads_removed_changed(removed: bool)
+
 const SAVE_PATH := "user://koro_save.json"
 const TEST_SAVE_PATH := "user://test_save.json"
 var save_path: String = SAVE_PATH
@@ -35,6 +37,7 @@ const CHAPTER_KEY_REWARDS: Dictionary = {
 
 const DEFAULT_HINTS: int = 5
 const DEFAULT_AUTO_SOLVES: int = 2
+const MAX_STORED_PURCHASE_TOKENS: int = 50
 
 const STAR_3_PAR_RATIO: float = 1.15
 const STAR_2_PAR_RATIO: float = 1.60
@@ -282,6 +285,9 @@ func _init_default_progress() -> void:
 		"difficulty": DIFFICULTY_EASY,
 		"seen_intro": false,
 		"seen_guides": [],
+		"remove_ads": false,
+		"purchased_auto_solves": 0,
+		"consumed_purchase_tokens": [],
 		"easy": _make_default_mode_progress(),
 		"hard": _make_default_mode_progress(),
 	}
@@ -469,6 +475,9 @@ func load_save() -> void:
 	easy_mp["auto_solves_remaining"] = maxi(0, int(easy_mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
 	hard_mp["auto_solves_remaining"] = maxi(0, int(hard_mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
 	progress.erase("auto_solves_remaining")
+	progress["purchased_auto_solves"] = maxi(0, int(progress.get("purchased_auto_solves", 0)))
+	if typeof(progress.get("consumed_purchase_tokens", null)) != TYPE_ARRAY:
+		progress["consumed_purchase_tokens"] = []
 
 
 func save_game() -> void:
@@ -603,25 +612,91 @@ func add_hints(amount: int, mode: String = "") -> void:
 	save_game()
 
 
+func get_purchased_auto_solves() -> int:
+	return maxi(0, int(progress.get("purchased_auto_solves", 0)))
+
+
 func get_auto_solves_remaining(mode: String = "") -> int:
 	var mp := get_mode_progress(mode)
-	return maxi(0, int(mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
+	return maxi(0, int(mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES))) + get_purchased_auto_solves()
 
 
 func consume_auto_solve(mode: String = "") -> bool:
 	var mp := get_mode_progress(mode)
-	var cur := maxi(0, int(mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
-	if cur <= 0:
-		return false
-	mp["auto_solves_remaining"] = cur - 1
-	save_game()
-	return true
+	var free_cur := maxi(0, int(mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES)))
+	if free_cur > 0:
+		mp["auto_solves_remaining"] = free_cur - 1
+		save_game()
+		return true
+	var purchased_cur := get_purchased_auto_solves()
+	if purchased_cur > 0:
+		progress["purchased_auto_solves"] = purchased_cur - 1
+		save_game()
+		return true
+	return false
 
 
 func add_auto_solves(amount: int, mode: String = "") -> void:
 	var mp := get_mode_progress(mode)
 	mp["auto_solves_remaining"] = maxi(0, int(mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES))) + maxi(0, amount)
 	save_game()
+
+
+func grant_auto_solves_for_token(amount: int, token: String, _mode: String = "") -> bool:
+	if not token.is_empty() and has_granted_purchase_token(token):
+		return false
+	progress["purchased_auto_solves"] = get_purchased_auto_solves() + maxi(0, amount)
+	if not token.is_empty():
+		var tokens: Array = []
+		var existing: Variant = progress.get("consumed_purchase_tokens", [])
+		if existing is Array:
+			tokens = (existing as Array).duplicate()
+		if not tokens.has(token):
+			tokens.append(token)
+			while tokens.size() > MAX_STORED_PURCHASE_TOKENS:
+				tokens.pop_front()
+			progress["consumed_purchase_tokens"] = tokens
+	save_game()
+	return true
+
+
+func is_ads_removed() -> bool:
+	return bool(progress.get("remove_ads", false))
+
+
+func set_ads_removed(removed: bool, save_immediately: bool = true) -> void:
+	if is_ads_removed() == removed:
+		return
+	progress["remove_ads"] = removed
+	if save_immediately:
+		save_game()
+	ads_removed_changed.emit(removed)
+
+
+func has_granted_purchase_token(token: String) -> bool:
+	if token.is_empty():
+		return false
+	var tokens: Variant = progress.get("consumed_purchase_tokens", [])
+	if tokens is Array:
+		return (tokens as Array).has(token)
+	return false
+
+
+func mark_purchase_token_granted(token: String, save_immediately: bool = true) -> void:
+	if token.is_empty():
+		return
+	var tokens: Array = []
+	var existing: Variant = progress.get("consumed_purchase_tokens", [])
+	if existing is Array:
+		tokens = (existing as Array).duplicate()
+	if tokens.has(token):
+		return
+	tokens.append(token)
+	while tokens.size() > MAX_STORED_PURCHASE_TOKENS:
+		tokens.pop_front()
+	progress["consumed_purchase_tokens"] = tokens
+	if save_immediately:
+		save_game()
 
 
 func add_surge_charges(amount: int, mode: String = "") -> void:
@@ -769,7 +844,7 @@ func complete_level(planet_id: String, level_num: int, moves: int = 0) -> Dictio
 	if reward_surges > 0:
 		mp["surge_charges"] = get_surge_charges() + reward_surges
 	if reward_auto_solves > 0:
-		mp["auto_solves_remaining"] = get_auto_solves_remaining() + reward_auto_solves
+		mp["auto_solves_remaining"] = maxi(0, int(mp.get("auto_solves_remaining", DEFAULT_AUTO_SOLVES))) + reward_auto_solves
 
 	save_game()
 	return {

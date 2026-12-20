@@ -168,9 +168,16 @@ func _ready() -> void:
 	if _is_android_runtime:
 		_setup_sdk_listeners()
 		_request_ump_consent()
-	elif OS.is_debug_build():
+	elif OS.is_debug_build() and not _is_ads_removed():
 		_setup_mock_banner_ui()
 		_banner_loaded = true
+
+	var gs := _get_game_state()
+	if gs != null and gs.has_signal("ads_removed_changed") and not gs.is_connected("ads_removed_changed", _on_ads_removed_changed):
+		gs.connect("ads_removed_changed", _on_ads_removed_changed)
+	if _is_ads_removed():
+		_banner_visible = false
+		_banner_loaded = false
 
 	if OS.is_debug_build():
 		_setup_debug_test_panel()
@@ -203,6 +210,37 @@ func _exit_tree() -> void:
 	_destroy_pending_ad()
 	if _audio_paused_by_ad:
 		_set_ad_audio_paused(false)
+	var gs := _get_game_state()
+	if gs != null and gs.has_signal("ads_removed_changed") and gs.is_connected("ads_removed_changed", _on_ads_removed_changed):
+		gs.disconnect("ads_removed_changed", _on_ads_removed_changed)
+
+
+func _get_game_state() -> Node:
+	if _game_state_override != null:
+		return _game_state_override
+	var tree := get_tree()
+	return tree.root.get_node_or_null("GameState") if tree != null else null
+
+
+func _is_ads_removed() -> bool:
+	var gs := _get_game_state()
+	if gs != null and gs.has_method("is_ads_removed"):
+		return bool(gs.call("is_ads_removed"))
+	return false
+
+
+func _on_ads_removed_changed(removed: bool) -> void:
+	if removed:
+		destroy_banner()
+		_interstitial_loading = false
+		if _interstitial_retry_timer != null:
+			_interstitial_retry_timer.stop()
+		if not _interstitial_showing and _interstitial_show_timeout_timer != null:
+			_interstitial_show_timeout_timer.stop()
+		if _interstitial_ad != null:
+			_interstitial_ad.destroy()
+			_interstitial_ad = null
+		_emit_debug_event("Ads removed (banner & interstitial disabled)")
 
 
 func _emit_debug_event(msg: String) -> void:
@@ -240,14 +278,16 @@ func is_rewarded_loading() -> bool:
 
 
 func is_banner_visible() -> bool:
-	return _banner_visible
+	return _banner_visible and not _is_ads_removed()
 
 
 func is_banner_loaded() -> bool:
-	return _banner_loaded
+	return _banner_loaded and not _is_ads_removed()
 
 
 func get_banner_safe_height() -> int:
+	if _is_ads_removed():
+		return 0
 	return BANNER_SAFE_HEIGHT_PX if _banner_visible else 0
 
 
@@ -291,6 +331,10 @@ func open_ad_inspector() -> void:
 
 
 func show_banner() -> void:
+	if _is_ads_removed():
+		if _banner_visible or _ad_view != null:
+			destroy_banner()
+		return
 	var prev_h := get_banner_safe_height()
 	var was_visible := _banner_visible
 	_banner_visible = true
@@ -351,6 +395,10 @@ func reset_interstitial_timer() -> void:
 
 
 func try_show_interstitial(completed_level_index: int, on_closed: Callable = Callable()) -> void:
+	if _is_ads_removed():
+		_emit_debug_event("Interstitial skipped (remove_ads active)")
+		_invoke_callback(on_closed)
+		return
 	if is_ad_in_progress():
 		_emit_debug_event("Interstitial skipped (ad busy)")
 		_invoke_callback(on_closed)
@@ -390,6 +438,10 @@ func try_show_interstitial(completed_level_index: int, on_closed: Callable = Cal
 
 
 func force_show_interstitial(on_closed: Callable = Callable()) -> void:
+	if _is_ads_removed():
+		_emit_debug_event("Interstitial force skipped (remove_ads active)")
+		_invoke_callback(on_closed)
+		return
 	if is_ad_in_progress():
 		_emit_debug_event("Interstitial force skipped (ad busy)")
 		_invoke_callback(on_closed)
@@ -657,16 +709,17 @@ func _on_sdk_init_complete() -> void:
 	_is_initialized = true
 	_emit_debug_event("SDK initialized")
 	_preload_rewarded(_active_reward_kind)
-	_preload_interstitial()
-	if _banner_visible:
-		if _ad_view == null:
-			_create_and_load_banner()
-		else:
-			_ad_view.show()
+	if not _is_ads_removed():
+		_preload_interstitial()
+		if _banner_visible:
+			if _ad_view == null:
+				_create_and_load_banner()
+			else:
+				_ad_view.show()
 
 
 func _create_and_load_banner() -> void:
-	if not _is_android_runtime or not _is_initialized or not _banner_visible:
+	if _is_ads_removed() or not _is_android_runtime or not _is_initialized or not _banner_visible:
 		return
 	var unit_id := _resolve_banner_unit_id()
 	if unit_id.is_empty():
@@ -697,6 +750,8 @@ func _on_sdk_banner_loaded() -> void:
 func _on_sdk_banner_failed(reason: String) -> void:
 	_banner_loaded = false
 	_emit_debug_event("Banner load failed: %s" % reason)
+	if _is_ads_removed():
+		return
 	if _is_android_runtime and _is_initialized and _banner_visible and _banner_retry_timer != null:
 		var idx := mini(_banner_retry_attempt, BANNER_RETRY_BACKOFF_SECS.size() - 1)
 		_banner_retry_attempt += 1
@@ -711,7 +766,7 @@ func _on_banner_retry_timeout() -> void:
 
 
 func _preload_interstitial() -> void:
-	if not _is_android_runtime or not _is_initialized or _interstitial_loading or _interstitial_ad != null:
+	if _is_ads_removed() or not _is_android_runtime or not _is_initialized or _interstitial_loading or _interstitial_ad != null:
 		return
 	var unit_id := _resolve_interstitial_unit_id()
 	if unit_id.is_empty():
@@ -725,6 +780,11 @@ func _preload_interstitial() -> void:
 
 func _on_sdk_interstitial_loaded(ad: InterstitialAd) -> void:
 	_interstitial_loading = false
+	if _is_ads_removed():
+		if ad != null:
+			ad.destroy()
+		_emit_debug_event("Interstitial discarded on load (remove_ads active)")
+		return
 	_interstitial_retry_attempt = 0
 	if _interstitial_ad != null:
 		_interstitial_ad.destroy()
@@ -736,6 +796,8 @@ func _on_sdk_interstitial_loaded(ad: InterstitialAd) -> void:
 func _on_sdk_interstitial_failed_to_load(reason: String) -> void:
 	_interstitial_loading = false
 	_emit_debug_event("Interstitial load failed: %s" % reason)
+	if _is_ads_removed():
+		return
 	if _is_android_runtime and _is_initialized and _interstitial_retry_timer != null:
 		var idx := mini(_interstitial_retry_attempt, INTERSTITIAL_RETRY_BACKOFF_SECS.size() - 1)
 		_interstitial_retry_attempt += 1
@@ -1078,10 +1140,7 @@ func _finish_ad(granted: bool, fail_reason: String = "") -> void:
 	if granted:
 		_watched_rewarded_this_level = true
 		reset_interstitial_timer()
-		var gs := _game_state_override
-		if gs == null:
-			var tree := get_tree()
-			gs = tree.root.get_node_or_null("GameState") if tree != null else null
+		var gs := _get_game_state()
 		if _active_reward_kind == AdRewardKind.REVIVE_MOVES:
 			rewarded_revive_completed.emit(REWARD_REVIVE_MOVES_PER_AD)
 		elif _active_reward_kind == AdRewardKind.AUTO_SOLVE:

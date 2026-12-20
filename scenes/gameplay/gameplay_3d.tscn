@@ -171,6 +171,14 @@ content_margin_right = 26.0
 content_margin_bottom = 12.0
 modulate_color = Color(0.82, 0.90, 1.0, 1)
 
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_blue_pill_disabled"]
+texture = ExtResource("9_blue_pill")
+content_margin_left = 26.0
+content_margin_top = 12.0
+content_margin_right = 26.0
+content_margin_bottom = 14.0
+modulate_color = Color(0.55, 0.62, 0.72, 0.72)
+
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_green_pill"]
 texture = ExtResource("10_green_pill")
 content_margin_left = 36.0
@@ -732,9 +740,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -470.0
-offset_top = -346.0
+offset_top = -396.0
 offset_right = 470.0
-offset_bottom = 346.0
+offset_bottom = 396.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxTexture_hint_card")
@@ -780,17 +788,32 @@ horizontal_alignment = 1
 autowrap_mode = 3
 
 [node name="WatchAdBtn" type="Button" parent="HUD/AdHintOverlay/Card/VBox"]
-custom_minimum_size = Vector2(500, 120)
+custom_minimum_size = Vector2(540, 114)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.06, 0.26, 0.10, 1)
 theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 28
 theme_override_styles/normal = SubResource("StyleBoxTexture_green_pill")
 theme_override_styles/hover = SubResource("StyleBoxTexture_green_pill")
 theme_override_styles/pressed = SubResource("StyleBoxTexture_green_pill_pressed")
 text = "UI_AD_HINT_BTN"
+
+[node name="BuyAutoSolveBtn" type="Button" parent="HUD/AdHintOverlay/Card/VBox"]
+visible = false
+custom_minimum_size = Vector2(540, 114)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 0.96, 0.84, 1)
+theme_override_colors/font_outline_color = Color(0.05, 0.16, 0.32, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxTexture_blue_pill")
+theme_override_styles/hover = SubResource("StyleBoxTexture_blue_pill")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_blue_pill_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_blue_pill_disabled")
+text = "UI_IAP_BUY_AUTO_SOLVE_NO_PRICE"
 
 [node name="CloseXBtn" type="Button" parent="HUD/AdHintOverlay/Card"]
 layout_mode = 1
@@ -933,5 +956,6 @@ script = ExtResource("27_celebration_fx")
 [connection signal="pressed" from="HUD/GuideOverlay/Card/VBox/CloseGuideBtn" to="." method="_on_close_guide_pressed"]
 [connection signal="pressed" from="HUD/GuideOverlay/Card/CloseXBtn" to="." method="_on_close_guide_pressed"]
 [connection signal="pressed" from="HUD/AdHintOverlay/Card/VBox/WatchAdBtn" to="." method="_on_watch_ad_btn_pressed"]
+[connection signal="pressed" from="HUD/AdHintOverlay/Card/VBox/BuyAutoSolveBtn" to="." method="_on_buy_auto_solve_btn_pressed"]
 [connection signal="pressed" from="HUD/AdHintOverlay/Card/CloseXBtn" to="." method="_on_close_ad_modal_pressed"]
 [connection signal="pressed" from="HUD/VictoryOverlay/Card/VBox/NextBtn" to="." method="_on_next_btn_pressed"]

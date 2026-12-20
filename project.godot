@@ -29,6 +29,7 @@ AudioManager="*res://scripts/autoload/audio_manager.gd"
 SceneTransition="*res://scripts/autoload/scene_transition.gd"
 ResponsiveUI="*res://scripts/autoload/responsive_ui.gd"
 AdService="*res://scripts/autoload/ad_service.gd"
+BillingManager="*res://scripts/autoload/billing_manager.gd"
 PerfOverlay="*res://scripts/debug/perf_overlay.gd"
 
 [display]
@@ -43,7 +44,7 @@ window/handheld/orientation=1
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/admob/plugin.cfg")
+enabled=PackedStringArray("res://addons/admob/plugin.cfg", "res://addons/GodotGooglePlayBilling/plugin.cfg")
 
 [gui]
 
